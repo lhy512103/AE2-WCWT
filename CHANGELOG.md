@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.0
+
+### English
+
+1. Updated: Start development for version 1.4.0.
+
+### 中文
+
+1. 更新：开启新版本开发。
+
 ## v1.3.12
 
 ### English
