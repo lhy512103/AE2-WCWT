@@ -11,8 +11,9 @@ Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported license
 1. `src/main/resources/assets/wcwt/textures/**`: item and GUI textures.
 2. `src/main/resources/assets/ae2/textures/guis/wcwt/**`: terminal GUI textures.
 3. `src/main/resources/resourcepacks/dark_ae_ui/**/*.png`, including `pack.png`: textures of the built-in dark AE-UI resource pack.
+4. `art/drive_panel.bbmodel`: editable source artwork for the drive sidebar, cell workbench drawer and drive card.
 
-In the released jar, the same files are found under `assets/` and `resourcepacks/`.
+In the released jar, the exported textures are found under `assets/` and `resourcepacks/`.
 See `LICENSE-CC-BY-NC-SA-3.0.txt` for the complete license text, or
 <https://creativecommons.org/licenses/by-nc-sa/3.0/>.
 
@@ -46,8 +47,9 @@ AE2 WCWT 的以下材质采用知识共享 署名-非商业性使用-相同方�
 1. `src/main/resources/assets/wcwt/textures/**`：物品与界面材质。
 2. `src/main/resources/assets/ae2/textures/guis/wcwt/**`：终端界面材质。
 3. `src/main/resources/resourcepacks/dark_ae_ui/**/*.png`（含 `pack.png`）：内置暗色 AE-UI 资源包材质。
+4. `art/drive_panel.bbmodel`：驱动器侧栏、元件工作台抽屉与驱动器卡的可编辑贴图源文件。
 
-发布的 jar 中，这些文件位于 `assets/` 与 `resourcepacks/` 下的相同路径。
+发布的 jar 中，导出的贴图位于 `assets/` 与 `resourcepacks/` 下的相同路径。
 完整协议文本见 `LICENSE-CC-BY-NC-SA-3.0.txt`，或
 <https://creativecommons.org/licenses/by-nc-sa/3.0/>。
 

@@ -5,10 +5,12 @@
 ### English
 
 1. Updated: Start development for version 1.4.0.
+2. Added: Drive sidebar, cell workbench drawer, and drive card artwork.
 
 ### 中文
 
 1. 更新：开启新版本开发。
+2. 新增：驱动器侧栏、元件工作台抽屉和驱动器卡贴图。
 
 ## v1.3.12
 
