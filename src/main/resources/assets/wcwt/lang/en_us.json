@@ -15,6 +15,10 @@
   "gui.wcwt.extended_ui.tool_slots_box": "Card Box",
   "gui.wcwt.extended_ui.toolbox": "Card Box",
   "gui.wcwt.extended_ui.toolkit": "Toolkit",
+  "gui.wcwt.extended_ui.drive": "Drives",
+  "gui.wcwt.drive.workbench": "Cell Workbench",
+  "gui.wcwt.drive.search": "Search drives",
+  "gui.wcwt.drive.cell_hint": "Right-click to edit in the cell workbench",
   "gui.wcwt.extended_ui.resonating_lightning_pattern_coding": "Resonating Overload Encoder",
   "gui.wcwt.extended_ui.none": "Close Extended UI",
   "key.wcwt.category": "WCWT",
@@ -151,6 +155,7 @@
   "item.wcwt.curios_card": "Curios Card",
   "item.wcwt.tool_slots_box_card": "Network Tool Slot Box Card",
   "item.wcwt.toolkit_card": "Toolkit Card",
+  "item.wcwt.drive_card": "Drive Card",
   "item.wcwt.resonating_lightning_pattern_coding_card": "Resonating Overload Encoder Card",
   
   "gui.wcwt.filter.item.enabled": "Item Filter: ON",

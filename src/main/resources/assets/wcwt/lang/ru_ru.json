@@ -15,6 +15,10 @@
   "gui.wcwt.extended_ui.tool_slots_box": "Бокс карт",
   "gui.wcwt.extended_ui.toolbox": "Бокс карт",
   "gui.wcwt.extended_ui.toolkit": "Набор инструментов",
+  "gui.wcwt.extended_ui.drive": "Накопители",
+  "gui.wcwt.drive.workbench": "Верстак ячеек",
+  "gui.wcwt.drive.search": "Поиск накопителей",
+  "gui.wcwt.drive.cell_hint": "ПКМ: изменить в верстаке ячеек",
   "gui.wcwt.extended_ui.resonating_lightning_pattern_coding": "Кодировщик резонансной перегрузки",
   "gui.wcwt.extended_ui.none": "Закрыть доп. UI",
   "key.wcwt.category": "WCWT",
@@ -143,6 +147,7 @@
   "item.wcwt.curios_card": "Карта Curios",
   "item.wcwt.tool_slots_box_card": "Карта бокса сетевых инструментов",
   "item.wcwt.toolkit_card": "Карта набора инструментов",
+  "item.wcwt.drive_card": "Карта накопителей",
   "item.wcwt.resonating_lightning_pattern_coding_card": "Карта кодировщика резонансной перегрузки",
 
   "gui.wcwt.filter.item.enabled": "Фильтр предметов: ВКЛ",

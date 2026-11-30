@@ -240,5 +240,10 @@ public class WcwtPackets {
             ResonatingLightningPatternActionPacket.STREAM_CODEC,
             ResonatingLightningPatternActionPacket::handle
         );
+
+        registrar.playToClient(DriveListPacket.TYPE, DriveListPacket.STREAM_CODEC, DriveListPacket::handle);
+        registrar.playToClient(DriveCellDetailPacket.TYPE, DriveCellDetailPacket.STREAM_CODEC,
+                DriveCellDetailPacket::handle);
+        registrar.playToServer(DriveActionPacket.TYPE, DriveActionPacket.STREAM_CODEC, DriveActionPacket::handle);
     }
 }

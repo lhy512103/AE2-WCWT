@@ -13,6 +13,10 @@
   "gui.wcwt.extended_ui.tool_slots_box": "卡槽箱",
   "gui.wcwt.extended_ui.toolbox": "卡槽箱",
   "gui.wcwt.extended_ui.toolkit": "工具包",
+  "gui.wcwt.extended_ui.drive": "驅動器",
+  "gui.wcwt.drive.workbench": "元件工作台",
+  "gui.wcwt.drive.search": "搜尋驅動器",
+  "gui.wcwt.drive.cell_hint": "右鍵在元件工作台中編輯",
   "gui.wcwt.extended_ui.resonating_lightning_pattern_coding": "諧振過載編碼器",
   "gui.wcwt.extended_ui.none": "關閉擴展 UI",
   "key.wcwt.category": "WCWT",
@@ -149,6 +153,7 @@
   "item.wcwt.curios_card": "飾品欄卡",
   "item.wcwt.tool_slots_box_card": "網路工具卡槽包卡",
   "item.wcwt.toolkit_card": "工具包卡",
+  "item.wcwt.drive_card": "驅動器卡",
   "item.wcwt.resonating_lightning_pattern_coding_card": "諧振過載編碼器卡",
 
   "gui.wcwt.filter.item.enabled": "物品過濾：開",

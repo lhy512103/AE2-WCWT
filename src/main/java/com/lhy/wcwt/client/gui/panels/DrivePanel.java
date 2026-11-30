@@ -1,0 +1,851 @@
+package com.lhy.wcwt.client.gui.panels;
+
+import appeng.api.config.FuzzyMode;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
+import appeng.client.Point;
+import appeng.client.gui.Icon;
+import appeng.client.gui.style.ScreenStyle;
+import appeng.client.gui.widgets.AETextField;
+import appeng.client.gui.widgets.ITooltip;
+import appeng.client.gui.widgets.Scrollbar;
+import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.network.DriveActionPacket;
+import com.lhy.wcwt.network.DriveCellDetailPacket;
+import com.lhy.wcwt.network.DriveListPacket;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+
+/**
+ * Drive extension panel: lists the grid's ME drives (5x2 cells each) and slides up a cell workbench drawer for the
+ * right-clicked cell. All data comes from compact server summaries; the panel never asks the server for anything
+ * while idle, and edits are sent as single small actions.
+ */
+public class DrivePanel extends ExtendedUIPanel implements ITooltip {
+    private static final ResourceLocation PANEL_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_drive_panel.png");
+    private static final ResourceLocation DRAWER_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_cell_drawer.png");
+
+    public static final int PANEL_W = 134;
+    public static final int PANEL_H = 186;
+    private static final int LIST_X = 4, LIST_Y = 16, LIST_W = 111, LIST_H = 160;
+    private static final int CARD_U = 136, CARD_V = 0, CARD_W = 111, CARD_H = 53;
+    private static final int VISIBLE_CARDS = 3;
+    private static final int BAR_U = 160, BAR_V = 56, BAR_H = 32;
+    private static final int DRAWER_H = 94;
+    private static final int CONFIG_COLS = 6, CONFIG_ROWS = 3;
+    private static final int[] BUTTON_X = {66, 79, 92, 105};
+    private static final long ANIM_MS = 160L;
+    private static final int HOVER = 0x80FFFFFF;
+    private static final int SELECTED = 0xFFFFC34D;
+
+    @FunctionalInterface
+    public interface PriorityOpener {
+        void open(long pos, int priority);
+    }
+
+    private record Card(DriveListPacket.Drive drive, ItemStack[] stacks, Component name, String coords,
+                        String search) {
+    }
+
+    private final Supplier<ItemStack> carried;
+    private final Supplier<ScreenStyle> style;
+    private final PriorityOpener priorityOpener;
+
+    private List<Card> allCards = List.of();
+    private List<Card> cards = List.of();
+    private String searchText = "";
+    @Nullable
+    private AETextField searchField;
+    private Scrollbar listScrollbar;
+    private Scrollbar configScrollbar;
+
+    private boolean hasSelection;
+    private long selectedPos;
+    private int selectedSlot = -1;
+    @Nullable
+    private DriveCellDetailPacket detail;
+    private final List<AEKey> localConfig = new ArrayList<>();
+
+    private float drawerProgress;
+    private long lastAnimMs = Util.getMillis();
+
+    private List<Component> currentTooltip = List.of();
+    private Rect2i currentTooltipArea = new Rect2i(0, 0, 0, 0);
+
+    public DrivePanel(int x, int y, Supplier<ItemStack> carried, Supplier<ScreenStyle> style,
+                      PriorityOpener priorityOpener) {
+        super(x, y, PANEL_W, PANEL_H);
+        this.carried = carried;
+        this.style = style;
+        this.priorityOpener = priorityOpener;
+    }
+
+    @Override
+    public void init() {
+        children.clear();
+        configureReturnButton(width - 111, -8, 20, 20);
+        createReturnButton();
+
+        var font = Minecraft.getInstance().font;
+        searchField = new AETextField(style.get(), font, x + 44, y + 2, 64, 12);
+        searchField.setPlaceholder(Component.translatable("gui.wcwt.drive.search"));
+        searchField.setMaxLength(48);
+        searchField.setValue(searchText);
+        searchField.setResponder(text -> {
+            searchText = text;
+            refilter();
+        });
+
+        listScrollbar = new Scrollbar(Scrollbar.SMALL);
+        listScrollbar.setHeight(160);
+        listScrollbar.setCaptureMouseWheel(false);
+        configScrollbar = new Scrollbar(Scrollbar.SMALL);
+        configScrollbar.setHeight(54);
+        configScrollbar.setCaptureMouseWheel(false);
+        updateListRange();
+        updateConfigRange();
+        reposition();
+    }
+
+    @Override
+    public void setPosition(int x, int y) {
+        super.setPosition(x, y);
+        reposition();
+    }
+
+    private void reposition() {
+        if (searchField != null) {
+            searchField.move(new Point(x + 44, y + 2));
+        }
+        if (listScrollbar != null) {
+            listScrollbar.setPosition(new Point(x + 118, y + 15));
+        }
+        if (configScrollbar != null) {
+            configScrollbar.setPosition(new Point(x + 118, drawerTop() + 36));
+        }
+    }
+
+    // ───────────────────────────── data ─────────────────────────────
+
+    public void setDrives(List<DriveListPacket.Drive> drives) {
+        var built = new ArrayList<Card>(drives.size());
+        for (var drive : drives) {
+            var stacks = new ItemStack[DriveListPacket.CELLS_PER_DRIVE];
+            var search = new StringBuilder();
+            Component name = drive.name().isEmpty()
+                    ? Component.translatable("block.ae2.drive")
+                    : Component.literal(drive.name());
+            search.append(name.getString());
+            var pos = BlockPos.of(drive.pos());
+            String coords = pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
+            search.append(' ').append(coords);
+            for (int i = 0; i < stacks.length; i++) {
+                Item item = i < drive.cells().size() ? drive.cells().get(i).item() : null;
+                stacks[i] = item == null ? ItemStack.EMPTY : new ItemStack(item);
+                if (item != null) {
+                    search.append(' ').append(item.getDescription().getString());
+                }
+            }
+            built.add(new Card(drive, stacks, name, coords, search.toString().toLowerCase(Locale.ROOT)));
+        }
+        allCards = built;
+        refilter();
+        if (hasSelection && findCell(selectedPos, selectedSlot) == null) {
+            closeDrawerLocal();
+        }
+    }
+
+    public void setDetail(DriveCellDetailPacket packet) {
+        if (packet.isClosed()) {
+            detail = null;
+            localConfig.clear();
+            hasSelection = false;
+            selectedSlot = -1;
+            updateConfigRange();
+            return;
+        }
+        boolean changedCell = !hasSelection || selectedPos != packet.pos() || selectedSlot != packet.slot();
+        hasSelection = true;
+        selectedPos = packet.pos();
+        selectedSlot = packet.slot();
+        detail = packet;
+        localConfig.clear();
+        localConfig.addAll(packet.config());
+        updateConfigRange();
+        if (changedCell && configScrollbar != null) {
+            configScrollbar.setCurrentScroll(0);
+        }
+    }
+
+    private void refilter() {
+        String needle = searchText.trim().toLowerCase(Locale.ROOT);
+        if (needle.isEmpty()) {
+            cards = allCards;
+        } else {
+            var filtered = new ArrayList<Card>();
+            for (var card : allCards) {
+                if (card.search().contains(needle)) {
+                    filtered.add(card);
+                }
+            }
+            cards = filtered;
+        }
+        updateListRange();
+    }
+
+    private void updateListRange() {
+        if (listScrollbar != null) {
+            listScrollbar.setRange(0, Math.max(0, cards.size() - VISIBLE_CARDS), 1);
+        }
+    }
+
+    private void updateConfigRange() {
+        if (configScrollbar != null) {
+            int rows = (localConfig.size() + CONFIG_COLS - 1) / CONFIG_COLS;
+            configScrollbar.setRange(0, Math.max(0, rows - CONFIG_ROWS), 1);
+        }
+    }
+
+    @Nullable
+    private Card findCard(long pos) {
+        for (var card : allCards) {
+            if (card.drive().pos() == pos) {
+                return card;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private DriveListPacket.Cell findCell(long pos, int slot) {
+        var card = findCard(pos);
+        if (card == null || slot < 0 || slot >= card.drive().cells().size()) {
+            return null;
+        }
+        var cell = card.drive().cells().get(slot);
+        return cell.isEmpty() ? null : cell;
+    }
+
+    private void closeDrawerLocal() {
+        if (hasSelection) {
+            send(DriveActionPacket.Action.DESELECT, 0L, 0, 0, null);
+        }
+        hasSelection = false;
+        selectedSlot = -1;
+        detail = null;
+        localConfig.clear();
+        updateConfigRange();
+    }
+
+    public boolean isSearchFocused() {
+        return visible && searchField != null && searchField.isFocused();
+    }
+
+    public boolean charTyped(char codePoint, int modifiers) {
+        return isSearchFocused() && searchField.charTyped(codePoint, modifiers);
+    }
+
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (!isSearchFocused()) {
+            return false;
+        }
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
+                || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+            searchField.setFocused(false);
+            return true;
+        }
+        searchField.keyPressed(keyCode, scanCode, modifiers);
+        return true;
+    }
+
+    // ───────────────────────────── geometry ─────────────────────────────
+
+    private float eased() {
+        float t = drawerProgress;
+        return 1f - (1f - t) * (1f - t) * (1f - t);
+    }
+
+    private int drawerTop() {
+        return y + height - Math.round(DRAWER_H * eased());
+    }
+
+    private boolean drawerInteractive() {
+        return hasSelection && drawerProgress > 0.6f;
+    }
+
+    private int listBottom() {
+        return Math.min(y + LIST_Y + LIST_H, drawerTop());
+    }
+
+    private int cardScroll() {
+        return listScrollbar != null ? listScrollbar.getCurrentScroll() : 0;
+    }
+
+    private int configScroll() {
+        return configScrollbar != null ? configScrollbar.getCurrentScroll() : 0;
+    }
+
+    /** {visibleCardIndex, slot} where slot -1 = priority button, or null. */
+    @Nullable
+    private int[] hitList(double mx, double my) {
+        if (mx < x + LIST_X || mx >= x + LIST_X + LIST_W || my < y + LIST_Y || my >= listBottom()) {
+            return null;
+        }
+        int k = ((int) my - (y + LIST_Y)) / CARD_H;
+        int index = cardScroll() + k;
+        if (k >= VISIBLE_CARDS || index >= cards.size()) {
+            return null;
+        }
+        int relX = (int) mx - (x + LIST_X);
+        int relY = (int) my - (y + LIST_Y + k * CARD_H);
+        if (relX >= 99 && relX < 109 && relY >= 1 && relY < 11) {
+            return new int[] {index, -1};
+        }
+        if (relX >= 3 && relX < 3 + 90 && relY >= 15 && relY < 15 + 36) {
+            int col = (relX - 3) / 18;
+            int row = (relY - 15) / 18;
+            return new int[] {index, row * 5 + col};
+        }
+        return null;
+    }
+
+    private static boolean in(double mx, double my, int x0, int y0, int w, int h) {
+        return mx >= x0 && mx < x0 + w && my >= y0 && my < y0 + h;
+    }
+
+    // ───────────────────────────── rendering ─────────────────────────────
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (!visible) {
+            currentTooltip = List.of();
+            return;
+        }
+        advanceAnimation();
+        reposition();
+        currentTooltip = List.of();
+        currentTooltipArea = new Rect2i(mouseX, mouseY, 1, 1);
+        super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    private void advanceAnimation() {
+        long now = Util.getMillis();
+        float step = Math.min(1f, (now - lastAnimMs) / (float) ANIM_MS);
+        lastAnimMs = now;
+        float target = hasSelection ? 1f : 0f;
+        if (drawerProgress < target) {
+            drawerProgress = Math.min(target, drawerProgress + step);
+        } else if (drawerProgress > target) {
+            drawerProgress = Math.max(target, drawerProgress - step);
+        }
+    }
+
+    @Override
+    protected void renderBackground(GuiGraphics g) {
+        g.blit(PANEL_TEXTURE, x, y, 0, 0, width, height, 256, 256);
+    }
+
+    @Override
+    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        var font = Minecraft.getInstance().font;
+        int textColor = WcwtTextRendering.defaultTextColor();
+        WcwtTextRendering.drawString(g, font, Component.translatable("gui.wcwt.extended_ui.drive"),
+                x + 4, y + 4, textColor, false);
+        if (searchField != null) {
+            searchField.render(g, mouseX, mouseY, partialTick);
+        }
+
+        int bottom = listBottom();
+        if (bottom > y + LIST_Y) {
+            g.enableScissor(x + LIST_X, y + LIST_Y, x + LIST_X + LIST_W, bottom);
+            renderCards(g, mouseX, mouseY, textColor);
+            g.disableScissor();
+        }
+        if (listScrollbar != null) {
+            listScrollbar.drawForegroundLayer(g, listScrollbar.getBounds(), new Point(mouseX, mouseY));
+        }
+        if (drawerProgress > 0f) {
+            g.enableScissor(x, y, x + width, y + height);
+            renderDrawer(g, mouseX, mouseY, textColor);
+            g.disableScissor();
+        }
+    }
+
+    private void renderCards(GuiGraphics g, int mouseX, int mouseY, int textColor) {
+        var font = Minecraft.getInstance().font;
+        boolean darkTheme = isLight(textColor);
+        int coordColor = darkTheme ? 0xFF8FB4EC : 0xFF1F4E8C;
+        int nameColor = darkTheme ? 0xFFE0E0E6 : 0xFF303038;
+        int scroll = cardScroll();
+        var hit = hitList(mouseX, mouseY);
+        for (int k = 0; k < VISIBLE_CARDS; k++) {
+            int index = scroll + k;
+            if (index >= cards.size()) {
+                break;
+            }
+            var card = cards.get(index);
+            int cx = x + LIST_X;
+            int cy = y + LIST_Y + k * CARD_H;
+            g.blit(PANEL_TEXTURE, cx, cy, CARD_U, CARD_V, CARD_W, CARD_H, 256, 256);
+
+            float scale = WcwtTextRendering.isEnglish() ? WcwtTextRendering.ENGLISH_SCALE : 1f;
+            int coordWidth = Math.round(font.width(card.coords()) * scale);
+            int nameMax = Math.max(8, 94 - 4 - coordWidth);
+            String name = card.name().getString();
+            if (font.width(name) * scale > nameMax) {
+                name = font.plainSubstrByWidth(name, Math.max(1, (int) (nameMax / scale) - font.width("…"))) + "…";
+            }
+            int nameWidth = WcwtTextRendering.drawString(g, font, name, cx + 3, cy + 3, nameColor, false);
+            WcwtTextRendering.drawString(g, font, card.coords(), cx + 3 + nameWidth + 4, cy + 3, coordColor, false);
+
+            boolean prioHover = hit != null && hit[0] == index && hit[1] == -1;
+            var bg = prioHover ? Icon.TAB_BUTTON_BACKGROUND_FOCUS : Icon.TAB_BUTTON_BACKGROUND;
+            bg.getBlitter().dest(cx + 99, cy + 1, 10, 10).blit(g);
+            Icon.PRIORITY.getBlitter().dest(cx + 100, cy + 2, 8, 8).blit(g);
+            if (prioHover) {
+                currentTooltip = List.of(Component.translatable("gui.ae2.Priority"),
+                        Component.literal(String.valueOf(card.drive().priority())).withStyle(ChatFormatting.GRAY));
+                currentTooltipArea = new Rect2i(cx + 99, cy + 1, 10, 10);
+            }
+
+            long usedBytes = 0, totalBytes = 0, usedTypes = 0, totalTypes = 0;
+            for (int slot = 0; slot < DriveListPacket.CELLS_PER_DRIVE; slot++) {
+                int sx = cx + 3 + 18 * (slot % 5);
+                int sy = cy + 15 + 18 * (slot / 5);
+                var stack = card.stacks()[slot];
+                var cell = slot < card.drive().cells().size() ? card.drive().cells().get(slot) : DriveListPacket.Cell.EMPTY;
+                if (stack.isEmpty()) {
+                    Icon.BACKGROUND_STORAGE_CELL.getBlitter().dest(sx, sy).opacity(0.4f).blit(g);
+                } else {
+                    g.renderItem(stack, sx, sy);
+                    usedBytes += cell.usedBytes();
+                    totalBytes += cell.totalBytes();
+                    usedTypes += cell.usedTypes();
+                    totalTypes += cell.totalTypes();
+                }
+                boolean selected = hasSelection && selectedPos == card.drive().pos() && selectedSlot == slot;
+                boolean hovered = hit != null && hit[0] == index && hit[1] == slot;
+                if (selected || hovered) {
+                    var pose = g.pose();
+                    pose.pushPose();
+                    pose.translate(0, 0, 200);
+                    if (selected) {
+                        g.renderOutline(sx - 1, sy - 1, 18, 18, SELECTED);
+                    }
+                    if (hovered) {
+                        g.fill(sx, sy, sx + 16, sy + 16, HOVER);
+                    }
+                    pose.popPose();
+                }
+                if (hovered && !stack.isEmpty()) {
+                    currentTooltip = cellTooltip(stack, cell);
+                    currentTooltipArea = new Rect2i(sx, sy, 16, 16);
+                }
+            }
+            drawBar(g, cx + 97, cy + 16, BAR_U, usedBytes, totalBytes);
+            drawBar(g, cx + 104, cy + 16, BAR_U + 4, usedTypes, totalTypes);
+            if (in(mouseX, mouseY, cx + 96, cy + 15, 12, 34) && mouseY < listBottom()) {
+                currentTooltip = List.of(
+                        Component.translatable("gui.ae2.BytesUsed", usedBytes + " / " + totalBytes),
+                        Component.translatable("gui.ae2.Types").append(": " + usedTypes + " / " + totalTypes));
+                currentTooltipArea = new Rect2i(cx + 96, cy + 15, 12, 34);
+            }
+        }
+    }
+
+    private void drawBar(GuiGraphics g, int bx, int by, int u, long used, long total) {
+        if (total <= 0 || used <= 0) {
+            return;
+        }
+        int h = (int) Math.max(1, Math.min(BAR_H, Math.round(BAR_H * (double) used / total)));
+        g.blit(PANEL_TEXTURE, bx, by + BAR_H - h, u, BAR_V + BAR_H - h, 3, h, 256, 256);
+    }
+
+    private List<Component> cellTooltip(ItemStack stack, DriveListPacket.Cell cell) {
+        var lines = new ArrayList<Component>();
+        lines.add(stack.getHoverName());
+        if (cell.totalBytes() > 0) {
+            lines.add(Component.translatable("gui.ae2.BytesUsed", cell.usedBytes() + " / " + cell.totalBytes())
+                    .withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("gui.ae2.Types").append(": " + cell.usedTypes() + " / " + cell.totalTypes())
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(Component.translatable("gui.wcwt.drive.cell_hint").withStyle(ChatFormatting.DARK_GRAY));
+        return lines;
+    }
+
+    private void renderDrawer(GuiGraphics g, int mouseX, int mouseY, int textColor) {
+        var font = Minecraft.getInstance().font;
+        int dx = x;
+        int dy = drawerTop();
+        var pose = g.pose();
+        pose.pushPose();
+        // Above the list items (rendered at item depth) so the drawer covers them while sliding.
+        pose.translate(0, 0, 250);
+        g.blit(DRAWER_TEXTURE, dx, dy, 0, 0, width, DRAWER_H, 256, 256);
+        WcwtTextRendering.drawString(g, font, Component.translatable("gui.wcwt.drive.workbench"),
+                dx + 4, dy + 4, textColor, false);
+
+        boolean interactive = drawerInteractive();
+        var d = detail;
+        Icon[] icons = {Icon.COG, Icon.CLEAR,
+                d != null && d.copyKeep() ? Icon.COPY_MODE_ON : Icon.COPY_MODE_OFF,
+                fuzzyIcon(d)};
+        for (int i = 0; i < 4; i++) {
+            int bx = dx + BUTTON_X[i];
+            int by = dy + 2;
+            boolean hovered = interactive && in(mouseX, mouseY, bx, by, 12, 12);
+            (hovered ? Icon.TOOLBAR_BUTTON_BACKGROUND_HOVER : Icon.TOOLBAR_BUTTON_BACKGROUND)
+                    .getBlitter().dest(bx, by, 12, 12).blit(g);
+            float alpha = i == 3 && (d == null || !d.fuzzyAvailable()) ? 0.4f : 1f;
+            icons[i].getBlitter().dest(bx + 1, by + 1, 10, 10).opacity(alpha).blit(g);
+            if (hovered) {
+                currentTooltip = buttonTooltip(i, d);
+                currentTooltipArea = new Rect2i(bx, by, 12, 12);
+            }
+        }
+        pose.popPose();
+
+        pose.pushPose();
+        pose.translate(0, 0, 250);
+        var cell = hasSelection ? findCell(selectedPos, selectedSlot) : null;
+        var card = hasSelection ? findCard(selectedPos) : null;
+        if (cell != null && card != null) {
+            var stack = card.stacks()[selectedSlot];
+            g.renderItem(stack, dx + 4, dy + 17);
+            if (interactive && in(mouseX, mouseY, dx + 4, dy + 17, 16, 16)) {
+                currentTooltip = List.of(stack.getHoverName(),
+                        Component.literal(card.coords()).withStyle(ChatFormatting.GRAY));
+                currentTooltipArea = new Rect2i(dx + 4, dy + 17, 16, 16);
+            }
+        } else {
+            Icon.BACKGROUND_STORAGE_CELL.getBlitter().dest(dx + 4, dy + 17).opacity(0.4f).blit(g);
+        }
+
+        int upgradeSlots = d != null ? d.upgrades().size() : 0;
+        for (int i = 0; i < 4; i++) {
+            int ux = dx + 25 + 18 * i;
+            int uy = dy + 17;
+            var up = i < upgradeSlots ? d.upgrades().get(i) : ItemStack.EMPTY;
+            if (up.isEmpty()) {
+                Icon.BACKGROUND_UPGRADE.getBlitter().dest(ux, uy).opacity(i < upgradeSlots ? 0.4f : 0.15f).blit(g);
+            } else {
+                g.renderItem(up, ux, uy);
+            }
+            if (interactive && i < upgradeSlots && in(mouseX, mouseY, ux, uy, 16, 16)) {
+                g.fill(ux, uy, ux + 16, uy + 16, HOVER);
+                if (!up.isEmpty()) {
+                    currentTooltip = Screen.getTooltipFromItem(Minecraft.getInstance(), up);
+                    currentTooltipArea = new Rect2i(ux, uy, 16, 16);
+                }
+            }
+        }
+
+        if (d != null && d.totalBytes() > 0) {
+            double ratio = Math.min(1.0, (double) d.usedBytes() / d.totalBytes());
+            boolean typesFull = d.totalTypes() > 0 && d.usedTypes() >= d.totalTypes();
+            int level = ratio >= 0.95 || typesFull ? 2 : ratio >= 0.75 ? 1 : 0;
+            int w = d.usedBytes() > 0 ? (int) Math.max(1, Math.round(19 * ratio)) : 0;
+            if (w > 0) {
+                g.blit(DRAWER_TEXTURE, dx + 104, dy + 21, 0, 100 + 10 * level, w, 8, 256, 256);
+            }
+        }
+        if (interactive && d != null && in(mouseX, mouseY, dx + 102, dy + 19, 26, 12)) {
+            currentTooltip = List.of(
+                    Component.translatable("gui.ae2.BytesUsed", d.usedBytes() + " / " + d.totalBytes()),
+                    Component.translatable("gui.ae2.Types").append(": " + d.usedTypes() + " / " + d.totalTypes()));
+            currentTooltipArea = new Rect2i(dx + 102, dy + 19, 26, 12);
+        }
+
+        int scroll = configScroll();
+        for (int row = 0; row < CONFIG_ROWS; row++) {
+            for (int col = 0; col < CONFIG_COLS; col++) {
+                int idx = (scroll + row) * CONFIG_COLS + col;
+                int sx = dx + 4 + 18 * col;
+                int sy = dy + 37 + 18 * row;
+                if (idx >= localConfig.size()) {
+                    continue;
+                }
+                var key = localConfig.get(idx);
+                if (key != null) {
+                    g.renderItem(key.wrapForDisplayOrFilter(), sx, sy);
+                }
+                if (interactive && in(mouseX, mouseY, sx, sy, 16, 16)) {
+                    g.fill(sx, sy, sx + 16, sy + 16, HOVER);
+                    if (key != null) {
+                        currentTooltip = key.wrapForDisplayOrFilter().getTooltipLines(
+                                net.minecraft.world.item.Item.TooltipContext.EMPTY, Minecraft.getInstance().player,
+                                Minecraft.getInstance().options.advancedItemTooltips
+                                        ? TooltipFlag.ADVANCED : TooltipFlag.NORMAL);
+                        currentTooltipArea = new Rect2i(sx, sy, 16, 16);
+                    }
+                }
+            }
+        }
+        pose.popPose();
+
+        if (configScrollbar != null) {
+            pose.pushPose();
+            pose.translate(0, 0, 250);
+            configScrollbar.drawForegroundLayer(g, configScrollbar.getBounds(), new Point(mouseX, mouseY));
+            pose.popPose();
+        }
+    }
+
+    private static Icon fuzzyIcon(@Nullable DriveCellDetailPacket d) {
+        if (d == null) {
+            return Icon.FUZZY_IGNORE;
+        }
+        return switch (fuzzyMode(d)) {
+            case PERCENT_25 -> Icon.FUZZY_PERCENT_25;
+            case PERCENT_50 -> Icon.FUZZY_PERCENT_50;
+            case PERCENT_75 -> Icon.FUZZY_PERCENT_75;
+            case PERCENT_99 -> Icon.FUZZY_PERCENT_99;
+            case IGNORE_ALL -> Icon.FUZZY_IGNORE;
+        };
+    }
+
+    private static FuzzyMode fuzzyMode(DriveCellDetailPacket d) {
+        var values = FuzzyMode.values();
+        return d.fuzzyMode() >= 0 && d.fuzzyMode() < values.length ? values[d.fuzzyMode()] : FuzzyMode.IGNORE_ALL;
+    }
+
+    private static List<Component> buttonTooltip(int i, @Nullable DriveCellDetailPacket d) {
+        return switch (i) {
+            case 0 -> List.of(Component.translatable("gui.tooltips.ae2.PartitionStorage"),
+                    Component.translatable("gui.tooltips.ae2.PartitionStorageHint").withStyle(ChatFormatting.GRAY));
+            case 1 -> List.of(Component.translatable("gui.tooltips.ae2.Clear"));
+            case 2 -> List.of(Component.translatable("gui.ae2.CopyMode"),
+                    Component.translatable("gui.ae2.CopyModeDesc").withStyle(ChatFormatting.GRAY));
+            default -> {
+                String key = d == null ? "gui.tooltips.ae2.FZIgnoreAll" : switch (fuzzyMode(d)) {
+                    case PERCENT_25 -> "gui.tooltips.ae2.FZPercent_25";
+                    case PERCENT_50 -> "gui.tooltips.ae2.FZPercent_50";
+                    case PERCENT_75 -> "gui.tooltips.ae2.FZPercent_75";
+                    case PERCENT_99 -> "gui.tooltips.ae2.FZPercent_99";
+                    case IGNORE_ALL -> "gui.tooltips.ae2.FZIgnoreAll";
+                };
+                yield List.of(Component.translatable("gui.tooltips.ae2.FuzzyMode"),
+                        Component.translatable(key).withStyle(ChatFormatting.GRAY));
+            }
+        };
+    }
+
+    private static boolean isLight(int argb) {
+        int r = (argb >> 16) & 0xFF, gr = (argb >> 8) & 0xFF, b = argb & 0xFF;
+        return r + gr + b > 3 * 0x90;
+    }
+
+    // ───────────────────────────── input ─────────────────────────────
+
+    private void send(DriveActionPacket.Action action, long pos, int slot, int value, @Nullable AEKey key) {
+        PacketDistributor.sendToServer(new DriveActionPacket(action, pos, slot, value, key));
+    }
+
+    public boolean isMouseOverPanel(double mx, double my) {
+        return visible && in(mx, my, x, y, width, height);
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (!visible) {
+            return false;
+        }
+        if (returnButton != null && returnButton.mouseClicked(mx, my, button)) {
+            return true;
+        }
+        var point = new Point((int) mx, (int) my);
+        if (searchField != null) {
+            boolean over = searchField.isMouseOver(mx, my);
+            searchField.setFocused(over);
+            if (over) {
+                if (button == 1) {
+                    searchField.setValue("");
+                } else {
+                    searchField.mouseClicked(mx, my, button);
+                }
+                return true;
+            }
+        }
+        if (!in(mx, my, x, y, width, height)) {
+            return false;
+        }
+        if (drawerProgress > 0f && my >= drawerTop()) {
+            if (drawerInteractive()) {
+                if (configScrollbar != null && hits(configScrollbar, mx, my)
+                        && configScrollbar.onMouseDown(point, button)) {
+                    return true;
+                }
+                clickDrawer(mx, my, button);
+            }
+            return true;
+        }
+        if (listScrollbar != null && hits(listScrollbar, mx, my) && listScrollbar.onMouseDown(point, button)) {
+            return true;
+        }
+        var hit = hitList(mx, my);
+        if (hit != null) {
+            var card = cards.get(hit[0]);
+            long pos = card.drive().pos();
+            if (hit[1] == -1) {
+                if (button == 0) {
+                    priorityOpener.open(pos, card.drive().priority());
+                }
+                return true;
+            }
+            int slot = hit[1];
+            boolean filled = !card.stacks()[slot].isEmpty();
+            if (button == 1 && filled && carried.get().isEmpty()) {
+                if (hasSelection && selectedPos == pos && selectedSlot == slot) {
+                    closeDrawerLocal();
+                } else {
+                    hasSelection = true;
+                    selectedPos = pos;
+                    selectedSlot = slot;
+                    detail = null;
+                    localConfig.clear();
+                    updateConfigRange();
+                    send(DriveActionPacket.Action.SELECT, pos, slot, 0, null);
+                }
+            } else if (button == 0 || button == 1) {
+                send(DriveActionPacket.Action.CELL_CLICK, pos, slot, Screen.hasShiftDown() ? 1 : 0, null);
+            }
+        }
+        return true;
+    }
+
+    private void clickDrawer(double mx, double my, int button) {
+        int dy = drawerTop();
+        for (int i = 0; i < 4; i++) {
+            if (in(mx, my, x + BUTTON_X[i], dy + 2, 12, 12)) {
+                switch (i) {
+                    case 0 -> send(DriveActionPacket.Action.PARTITION, 0L, 0, 0, null);
+                    case 1 -> send(DriveActionPacket.Action.CLEAR, 0L, 0, 0, null);
+                    case 2 -> send(DriveActionPacket.Action.COPY_MODE, 0L, 0, 0, null);
+                    default -> {
+                        if (detail != null && detail.fuzzyAvailable()) {
+                            send(DriveActionPacket.Action.FUZZY, 0L, 0, button == 1 ? -1 : 1, null);
+                        }
+                    }
+                }
+                playClick();
+                return;
+            }
+        }
+        int upgradeSlots = detail != null ? detail.upgrades().size() : 0;
+        for (int i = 0; i < Math.min(4, upgradeSlots); i++) {
+            if (in(mx, my, x + 25 + 18 * i, dy + 17, 16, 16)) {
+                send(DriveActionPacket.Action.UPGRADE_CLICK, 0L, i, 0, null);
+                return;
+            }
+        }
+        if (in(mx, my, x + 4, dy + 37, CONFIG_COLS * 18, CONFIG_ROWS * 18)) {
+            int col = ((int) mx - (x + 4)) / 18;
+            int row = ((int) my - (dy + 37)) / 18;
+            int idx = (configScroll() + row) * CONFIG_COLS + col;
+            if (idx < 0 || idx >= localConfig.size()) {
+                return;
+            }
+            AEKey key = null;
+            var held = carried.get();
+            if (button == 0 && !held.isEmpty()) {
+                key = AEItemKey.of(held);
+            }
+            localConfig.set(idx, key);
+            send(DriveActionPacket.Action.CONFIG_SET, 0L, idx, 0, key);
+        }
+    }
+
+    private static void playClick() {
+        Minecraft.getInstance().getSoundManager().play(
+                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (!visible) {
+            return false;
+        }
+        var point = new Point((int) mx, (int) my);
+        if (listScrollbar != null) {
+            listScrollbar.onMouseUp(point, button);
+        }
+        if (configScrollbar != null) {
+            configScrollbar.onMouseUp(point, button);
+        }
+        if (returnButton != null && returnButton.isMouseOver(mx, my) && returnButton.mouseReleased(mx, my, button)) {
+            return true;
+        }
+        // Swallow releases over the panel so vanilla never treats them as "dropped outside the window".
+        return in(mx, my, x, y, width, height);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dragX, double dragY) {
+        if (!visible) {
+            return false;
+        }
+        var point = new Point((int) mx, (int) my);
+        if (listScrollbar != null && listScrollbar.onMouseDrag(point, button)) {
+            return true;
+        }
+        return configScrollbar != null && configScrollbar.onMouseDrag(point, button);
+    }
+
+    public boolean mouseScrolled(double mx, double my, double delta) {
+        if (!visible || !in(mx, my, x, y, width, height)) {
+            return false;
+        }
+        var point = new Point((int) mx, (int) my);
+        if (drawerProgress > 0f && my >= drawerTop()) {
+            if (configScrollbar != null && drawerInteractive()) {
+                configScrollbar.onMouseWheel(point, delta);
+            }
+            return true;
+        }
+        if (listScrollbar != null) {
+            listScrollbar.onMouseWheel(point, delta);
+        }
+        return true;
+    }
+
+    private static boolean hits(Scrollbar sb, double mx, double my) {
+        var b = sb.getBounds();
+        return mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + b.getHeight();
+    }
+
+    @Override
+    public List<Component> getTooltipMessage() {
+        return currentTooltip;
+    }
+
+    @Override
+    public Rect2i getTooltipArea() {
+        return currentTooltipArea;
+    }
+
+    @Override
+    public boolean isTooltipAreaVisible() {
+        return visible && !currentTooltip.isEmpty();
+    }
+}

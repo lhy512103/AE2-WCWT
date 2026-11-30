@@ -6,11 +6,13 @@
 
 1. Updated: Start development for version 1.4.0.
 2. Added: Drive sidebar, cell workbench drawer, and drive card artwork.
+3. Added: Drive card upgrade with a drive extension interface that lists network drives, moves cells and edits a cell in place through a cell workbench drawer.
 
 ### 中文
 
 1. 更新：开启新版本开发。
 2. 新增：驱动器侧栏、元件工作台抽屉和驱动器卡贴图。
+3. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
 
 ## v1.3.12
 

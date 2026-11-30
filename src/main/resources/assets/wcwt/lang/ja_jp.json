@@ -15,6 +15,10 @@
   "gui.wcwt.extended_ui.tool_slots_box": "カードボックス",
   "gui.wcwt.extended_ui.toolbox": "カードボックス",
   "gui.wcwt.extended_ui.toolkit": "ツールキット",
+  "gui.wcwt.extended_ui.drive": "ドライブ",
+  "gui.wcwt.drive.workbench": "セルワークベンチ",
+  "gui.wcwt.drive.search": "ドライブを検索",
+  "gui.wcwt.drive.cell_hint": "右クリックでセルワークベンチで編集",
   "gui.wcwt.extended_ui.resonating_lightning_pattern_coding": "共鳴過負荷エンコーダ",
   "gui.wcwt.extended_ui.none": "拡張 UI を閉じる",
   "key.wcwt.category": "WCWT",
@@ -141,6 +145,7 @@
   "item.wcwt.curios_card": "Curios カード",
   "item.wcwt.tool_slots_box_card": "ネットワークツールカードボックスカード",
   "item.wcwt.toolkit_card": "ツールキットカード",
+  "item.wcwt.drive_card": "ドライブカード",
   "item.wcwt.resonating_lightning_pattern_coding_card": "共鳴過負荷エンコーダカード",
 
   "gui.wcwt.filter.item.enabled": "物品フィルタ: ON",
