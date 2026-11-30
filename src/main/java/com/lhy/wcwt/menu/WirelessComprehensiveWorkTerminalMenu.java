@@ -2116,6 +2116,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Nullable
     private appeng.api.networking.IGrid getMenuGrid() {
+        if (menuHost instanceof appeng.api.networking.security.IActionHost host) {
+            var node = host.getActionableNode();
+            if (node != null) {
+                return node.getGrid();
+            }
+        }
         Object target = getTarget();
         if (target instanceof appeng.api.networking.security.IActionHost host
                 && host.getActionableNode() != null) {
