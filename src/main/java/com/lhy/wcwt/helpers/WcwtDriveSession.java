@@ -97,7 +97,7 @@ public final class WcwtDriveSession {
 
     public void handle(ServerPlayer player, AbstractContainerMenu menu, @Nullable IGrid grid,
                        DriveActionPacket packet) {
-        if (grid == null || !open) {
+        if (grid == null) {
             return;
         }
         switch (packet.action()) {
@@ -416,6 +416,18 @@ public final class WcwtDriveSession {
         for (var drive : grid.getMachines(DriveBlockEntity.class)) {
             if (!drive.isRemoved() && drive.getBlockPos().asLong() == pos) {
                 return drive;
+            }
+        }
+        for (var machineClass : grid.getMachineClasses()) {
+            if (!DriveBlockEntity.class.isAssignableFrom(machineClass)
+                    || machineClass == DriveBlockEntity.class) {
+                continue;
+            }
+            for (var node : grid.getMachineNodes(machineClass)) {
+                if (node.getOwner() instanceof DriveBlockEntity drive && !drive.isRemoved()
+                        && drive.getBlockPos().asLong() == pos) {
+                    return drive;
+                }
             }
         }
         return null;

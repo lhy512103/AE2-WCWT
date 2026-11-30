@@ -84,6 +84,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     @Nullable
     private DriveCellDetailPacket detail;
     private final List<AEKey> localConfig = new ArrayList<>();
+    private int draggedConfigIndex = -1;
 
     private float drawerProgress;
     private long lastAnimMs = Util.getMillis();
@@ -443,6 +444,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     totalBytes += cell.totalBytes();
                     usedTypes += cell.usedTypes();
                     totalTypes += cell.totalTypes();
+                    drawCellUsage(g, sx, sy, cell);
                 }
                 boolean selected = hasSelection && selectedPos == card.drive().pos() && selectedSlot == slot;
                 boolean hovered = hit != null && hit[0] == index && hit[1] == slot;
@@ -465,11 +467,13 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             }
             drawBar(g, cx + 97, cy + 16, BAR_U, usedBytes, totalBytes);
             drawBar(g, cx + 104, cy + 16, BAR_U + 4, usedTypes, totalTypes);
-            if (in(mouseX, mouseY, cx + 96, cy + 15, 12, 34) && mouseY < listBottom()) {
+            if (in(mouseX, mouseY, cx + 96, cy + 15, 5, 34) && mouseY < listBottom()) {
+                currentTooltip = List.of(Component.translatable("gui.ae2.BytesUsed", usedBytes + " / " + totalBytes));
+                currentTooltipArea = new Rect2i(cx + 96, cy + 15, 5, 34);
+            } else if (in(mouseX, mouseY, cx + 103, cy + 15, 5, 34) && mouseY < listBottom()) {
                 currentTooltip = List.of(
-                        Component.translatable("gui.ae2.BytesUsed", usedBytes + " / " + totalBytes),
                         Component.translatable("gui.ae2.Types").append(": " + usedTypes + " / " + totalTypes));
-                currentTooltipArea = new Rect2i(cx + 96, cy + 15, 12, 34);
+                currentTooltipArea = new Rect2i(cx + 103, cy + 15, 5, 34);
             }
         }
     }
@@ -480,6 +484,23 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         }
         int h = (int) Math.max(1, Math.min(BAR_H, Math.round(BAR_H * (double) used / total)));
         g.blit(PANEL_TEXTURE, bx, by + BAR_H - h, u, BAR_V + BAR_H - h, 3, h, 256, 256);
+    }
+
+    private static void drawCellUsage(GuiGraphics g, int sx, int sy, DriveListPacket.Cell cell) {
+        int barX = sx + 1;
+        int barWidth = 14;
+        int byteWidth = cell.totalBytes() > 0
+                ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedBytes() / cell.totalBytes())) : 0;
+        int typeWidth = cell.totalTypes() > 0
+                ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedTypes() / cell.totalTypes())) : 0;
+        g.fill(barX, sy + 16, barX + barWidth, sy + 17, 0xB0202430);
+        g.fill(barX, sy + 17, barX + barWidth, sy + 18, 0xB0202430);
+        if (byteWidth > 0) {
+            g.fill(barX, sy + 16, barX + byteWidth, sy + 17, 0xFF6DBA78);
+        }
+        if (typeWidth > 0) {
+            g.fill(barX, sy + 17, barX + typeWidth, sy + 18, 0xFF65A9E8);
+        }
     }
 
     private List<Component> cellTooltip(ItemStack stack, DriveListPacket.Cell cell) {
@@ -591,6 +612,9 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 if (key != null) {
                     g.renderItem(key.wrapForDisplayOrFilter(), sx, sy);
                 }
+                if (idx == draggedConfigIndex && interactive) {
+                    g.renderOutline(sx, sy, 16, 16, SELECTED);
+                }
                 if (interactive && in(mouseX, mouseY, sx, sy, 16, 16)) {
                     g.fill(sx, sy, sx + 16, sy + 16, HOVER);
                     if (key != null) {
@@ -674,6 +698,10 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         }
         if (returnButton != null && returnButton.mouseClicked(mx, my, button)) {
             return true;
+        }
+        if (hasSelection && drawerProgress > 0f
+                && !in(mx, my, x, drawerTop(), width, y + height - drawerTop())) {
+            closeDrawerLocal();
         }
         var point = new Point((int) mx, (int) my);
         if (searchField != null) {
@@ -773,6 +801,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 key = AEItemKey.of(held);
             }
             localConfig.set(idx, key);
+            draggedConfigIndex = idx;
             send(DriveActionPacket.Action.CONFIG_SET, 0L, idx, 0, key);
         }
     }
@@ -798,6 +827,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (returnButton != null && returnButton.isMouseOver(mx, my) && returnButton.mouseReleased(mx, my, button)) {
             return true;
         }
+        draggedConfigIndex = -1;
         // Swallow releases over the panel so vanilla never treats them as "dropped outside the window".
         return in(mx, my, x, y, width, height);
     }
@@ -808,6 +838,19 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             return false;
         }
         var point = new Point((int) mx, (int) my);
+        if (drawerInteractive() && button == 0 && !carried.get().isEmpty()
+                && in(mx, my, x + 4, drawerTop() + 37, CONFIG_COLS * 18, CONFIG_ROWS * 18)) {
+            int col = ((int) mx - (x + 4)) / 18;
+            int row = ((int) my - (drawerTop() + 37)) / 18;
+            int idx = (configScroll() + row) * CONFIG_COLS + col;
+            if (idx >= 0 && idx < localConfig.size() && idx != draggedConfigIndex) {
+                AEKey key = AEItemKey.of(carried.get());
+                localConfig.set(idx, key);
+                draggedConfigIndex = idx;
+                send(DriveActionPacket.Action.CONFIG_SET, 0L, idx, 0, key);
+            }
+            return true;
+        }
         if (listScrollbar != null && listScrollbar.onMouseDrag(point, button)) {
             return true;
         }
