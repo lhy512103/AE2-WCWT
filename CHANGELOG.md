@@ -7,14 +7,14 @@
 1. Updated: Start development for version 1.4.0.
 2. Added: Drive sidebar, cell workbench drawer, and drive card artwork.
 3. Added: Drive card upgrade with a drive extension interface that lists network drives, moves cells and edits a cell in place through a cell workbench drawer.
-4. Fixed: The drive panel uses the wireless terminal's active grid to discover ME drives and the search selection highlight matches the terminal palette.
+4. Fixed: Drive search fields use AE2's native text-field rendering and the drive list includes compatible drive subclasses on the active grid.
 
 ### 中文
 
 1. 更新：开启新版本开发。
 2. 新增：驱动器侧栏、元件工作台抽屉和驱动器卡贴图。
 3. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
-4. 修复：驱动器面板从无线终端有效网络读取驱动器，搜索选中高亮统一为终端配色。
+4. 修复：驱动器搜索框使用AE2原版样式，驱动器列表兼容有效网络中的驱动器子类。
 
 ## v1.3.12
 

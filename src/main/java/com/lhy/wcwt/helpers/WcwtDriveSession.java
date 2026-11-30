@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -422,9 +423,24 @@ public final class WcwtDriveSession {
 
     private static List<DriveBlockEntity> collectDrives(IGrid grid) {
         var drives = new ArrayList<DriveBlockEntity>();
+        var seenPositions = new HashSet<Long>();
         for (var drive : grid.getMachines(DriveBlockEntity.class)) {
-            if (!drive.isRemoved()) {
+            if (!drive.isRemoved() && seenPositions.add(drive.getBlockPos().asLong())) {
                 drives.add(drive);
+            }
+        }
+        // Grid.getMachines uses an exact owner-class index. Include compatible drive subclasses too, which AE2
+        // stores under their concrete owner class and therefore omits from getMachines(DriveBlockEntity.class).
+        for (var machineClass : grid.getMachineClasses()) {
+            if (!DriveBlockEntity.class.isAssignableFrom(machineClass)
+                    || machineClass == DriveBlockEntity.class) {
+                continue;
+            }
+            for (var node : grid.getMachineNodes(machineClass)) {
+                if (node.getOwner() instanceof DriveBlockEntity drive && !drive.isRemoved()
+                        && seenPositions.add(drive.getBlockPos().asLong())) {
+                    drives.add(drive);
+                }
             }
         }
         drives.sort(Comparator.comparingLong(d -> d.getBlockPos().asLong()));

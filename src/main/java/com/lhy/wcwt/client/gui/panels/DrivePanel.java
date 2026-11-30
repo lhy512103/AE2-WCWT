@@ -107,8 +107,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
         var font = Minecraft.getInstance().font;
         searchField = new AETextField(style.get(), font, x + 44, y + 2, 64, 12);
-        // Keep AE2's native field texture while matching the terminal's blue-gray selection highlight.
-        searchField.setSelectionColor(0xFF8F9CB8);
+        // AE2's screen-style factory disables vanilla's black EditBox fill under its own field texture.
+        searchField.setBordered(false);
         searchField.setPlaceholder(Component.translatable("gui.wcwt.drive.search"));
         searchField.setMaxLength(48);
         searchField.setValue(searchText);
