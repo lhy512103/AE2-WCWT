@@ -90,6 +90,16 @@ public final class WcwtTerminalPullService {
         }
         if (targetMode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
             menu.moveManualWorkspaceToNetwork(targetMode);
+        } else if (targetMode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+            InternalInventory stonecutterInv = getPullTargetInventory(menu, targetMode);
+            if (stonecutterInv != null && !stonecutterInv.getStackInSlot(0).isEmpty()
+                    && !requestedIngredients.isEmpty()) {
+                var firstRequested = requestedIngredients.getFirst();
+                var wideIngredient = WcwtMeIngredientExtraction.ingredientFromItemStacks(firstRequested.alternatives());
+                if (!matchesAnyAlternative(stonecutterInv.getStackInSlot(0), firstRequested.alternatives(), wideIngredient)) {
+                    menu.moveManualWorkspaceToNetwork(targetMode);
+                }
+            }
         }
         InternalInventory craftingGrid = getPullTargetInventory(menu, targetMode);
 

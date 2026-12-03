@@ -98,7 +98,7 @@ public class ExtendedUIButton extends Button implements ITooltip {
             case TOOL_SLOTS_BOX  -> 224;                    // 卡槽箱图标
             case TOOLKIT         -> 32;                     // 工具包图标
             case RESONATING_LIGHTNING_PATTERN_CODING -> 240;
-            case DRIVE           -> 192;                    // 驱动器图标
+            case DRIVE           -> 144;                    // 驱动器图标（第 4 排第 10 个）
             default              -> 0;
         };
     }
@@ -108,7 +108,7 @@ public class ExtendedUIButton extends Button implements ITooltip {
         return switch (uiType) {
             case TOOLKIT -> 16;
             case RESONATING_LIGHTNING_PATTERN_CODING -> 0;
-            case DRIVE -> 176;
+            case DRIVE -> 48;
             default -> 0;
         };
     }

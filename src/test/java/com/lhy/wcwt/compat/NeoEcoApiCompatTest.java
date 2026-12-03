@@ -2,14 +2,32 @@ package com.lhy.wcwt.compat;
 
 import appeng.api.networking.IGrid;
 import appeng.helpers.patternprovider.PatternContainer;
+import appeng.helpers.patternprovider.PatternProviderLogicHost;
+import cn.dancingsnow.neoecoae.api.IECOPatternStorage;
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class NeoEcoApiCompatTest {
+    @Test
+    void excludesPatternProviderLogicHostsFromEcoCraftingSystems() {
+        var craftingBus = (PatternContainer) Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[]{PatternContainer.class, IECOPatternStorage.class},
+                (proxy, method, args) -> false);
+        var workingStationInterface = (PatternContainer) Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[]{PatternContainer.class, PatternProviderLogicHost.class, IECOPatternStorage.class},
+                (proxy, method, args) -> false);
+
+        assertTrue(NeoEcoApiCompat.isEcoCraftingPatternBus(craftingBus));
+        assertFalse(NeoEcoApiCompat.isEcoCraftingPatternBus(workingStationInterface));
+    }
+
     @Test
     void absentEcoDoesNotLinkItsApiOrBlockOtherUploadSystems() throws Exception {
         String target = NeoEcoApiCompat.class.getName();

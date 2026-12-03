@@ -154,6 +154,17 @@ final class WcwtEmiPullItemsWidget extends Widget {
         boolean craftMissing = Screen.hasControlDown();
         PacketDistributor.sendToServer(new WcwtPullRecipeInputsPacket(maxTransfer, craftMissing,
                 requested, menu.getManualWorkspaceMode().ordinal()));
+        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+            var firstInput = requested.isEmpty() || requested.getFirst().alternatives().isEmpty()
+                    ? net.minecraft.world.item.ItemStack.EMPTY
+                    : requested.getFirst().alternatives().getFirst();
+            var firstOutput = recipe.getOutputs().isEmpty()
+                    ? net.minecraft.world.item.ItemStack.EMPTY
+                    : recipe.getOutputs().getFirst().getItemStack();
+            var stonecutterRecipeId = WcwtManualWorkspaceRecipeSwitch.resolveStonecutterRecipeId(
+                    player.level(), recipe.getBackingRecipe(), recipe.getId(), firstInput, firstOutput);
+            WcwtManualWorkspaceRecipeSwitch.selectManualStonecutterRecipe(menu, stonecutterRecipeId);
+        }
         if (craftMissing && mode == EncodingMode.CRAFTING && recipe.getBackingRecipe() != null) {
             Ae2HelpersCompat.watchMissingCraftingSlots(menu, recipe.getBackingRecipe().value());
         }

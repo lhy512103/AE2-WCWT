@@ -229,6 +229,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     @Nullable
     private ResourceLocation manualStonecutterRecipeId;
     private int manualStonecutterSelectedIndex = -1;
+    private int manualStonecutterPendingSyncedIndex = -1;
     private boolean syncedTerminalCollapsed = true;
     private long lastManualStonecutterSoundTime = Long.MIN_VALUE;
     private long lastManualSmithingSoundTime = Long.MIN_VALUE;
@@ -615,6 +616,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
             @Override
             public void set(int value) {
+                manualStonecutterPendingSyncedIndex = value;
                 if (manualStonecutterSelectedIndex != value) {
                     manualStonecutterSelectedIndex = value;
                     syncManualStonecutterRecipeIdFromIndex();
@@ -1871,6 +1873,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     public void setManualStonecutterRecipeId(@Nullable ResourceLocation recipeId) {
+        manualStonecutterPendingSyncedIndex = -1;
         updateManualStonecutterRecipes();
         if (recipeId == null) {
             manualStonecutterRecipeId = null;
@@ -1928,6 +1931,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         var recipeInput = new SingleRecipeInput(inputStack.copyWithCount(1));
         manualStonecutterRecipes.addAll(
                 level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING, recipeInput, level));
+        if (manualStonecutterRecipeId == null && manualStonecutterSelectedIndex < 0
+                && manualStonecutterPendingSyncedIndex >= 0
+                && manualStonecutterPendingSyncedIndex < manualStonecutterRecipes.size()) {
+            manualStonecutterSelectedIndex = manualStonecutterPendingSyncedIndex;
+            manualStonecutterPendingSyncedIndex = -1;
+        }
         validateManualStonecutterSelection();
     }
 
@@ -2675,6 +2684,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 return true;
             }
             if (!matrixUploadResult.state().allowsProviderFallback()) {
+                if (matrixUploadResult.state() == WcwtPatternUploadTargets.MatrixUploadState.AMBIGUOUS
+                        && getPlayer() instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.sendSystemMessage(Component.translatable("message.wcwt.auto_upload_ambiguous"));
+                }
                 logEncode("matrix upload stopped result={}, mode={}, encoded={}",
                         matrixUploadResult.state(), mode, encodedPattern);
                 return false;

@@ -16,6 +16,7 @@
 10. Optimized: Compact collapsed processing multiplier buttons now match the 8x8 toolbar button style and flank both sides of the processing output slots; the drive panel groups each drive or Neo ECO AE storage subsystem as a single variable-height entry for its real slot count (including 20-slot extended drives) with immediate priority sync, draws high-contrast per-cell usage bars inside each slot, fits the white border and right-side usage bars tightly to the actual slot layout, and uses the Neo ECO AE cell slot silhouette for empty ECO drive slots.
 11. Fixed: Extracting cells from Neo ECO AE storage drives clears the drive with null and verifies removal before handing the cell to the player to prevent item duplication; adds the MEGA Cells bulk compression cutoff button to the drive workbench drawer, routes Shift-clicked storage cells from the player inventory into the first compatible currently displayed drive while the drive panel is open, centers the encode pattern button between the blank and encoded pattern slots in collapsed mode, defaults newly created terminals to the collapsed layout, and enables Just Enough Characters pinyin matching in the drive panel search box.
 12. Updated: Upgrades JEI to 19.76.1.484, LDLib2 to 2.2.48, and ExtendedAE Plus to 1.6.4.2 alongside Neo ECO AE 21.3.0, adds ExtendedAE Plus 1.6.4+ hover lookup compatibility, and replaces reflection in NeoEcoDriveCompat with direct Neo ECO AE public storage API calls.
+13. Added: Updates the drive button icon to row 4 column 10 on the sprite sheet, fixes Neo ECO AE working station interfaces being miscounted as ECO crafting systems during crafting pattern auto-upload (and notifies the player when multiple crafting systems make auto-upload ambiguous), auto-selects the matching stonecutter recipe when pulling stonecutting recipes from JEI or EMI into the manual workspace, and adds an interactive spotlight onboarding guide button with a custom icon to the left of Wireless Terminal Settings covering all terminal areas including detailed ExtendedAE Plus upload and recipe-type mapping instructions.
 
 ### 中文
 
@@ -31,6 +32,7 @@
 10. 优化与修复：将折叠模式处理样板双列倍增按钮改为同款八像素工具栏底图并分布于输出槽左右两侧，驱动器面板改为按实际槽位数合并为单组动态高度卡片以完整显示二十格扩展驱动器与多槽生态存储子系统并即时同步真实优先级，将元件容量条移入槽位内部并提升配色对比度，按实际槽位形状紧贴绘制白框并与右侧双竖条等高对齐，生态驱动器空槽改用原生元件槽位底图。
 11. 修复与新增：修复生态存储驱动器提取元件时未清空槽位导致可无限拿出的问题，驱动器元件工作台抽屉新增大宗存储元件压缩截断切换按钮，打开驱动器界面时按住快捷移动键优先将元件存入当前显示且可容纳的驱动器，调整折叠界面编写样板按钮居中位于空白与输出样板槽之间，默认界面改为折叠终端，并为驱动器搜索框接入通用拼音搜索支持。
 12. 更新与优化：升级物品管理器、界面依赖库与扩展应用能源增强附属至最新兼容版本，补齐扩展应用能源增强新版悬停查词兼容，并将驱动器面板的生态存储子系统兼容由反射重构为直接调用公开接口。
+13. 新增与修复：调整驱动器扩展按钮图标至精灵图第四排第十格，修复生态大型集成工作站通信接口被误判为合成系统导致合成样板无法自动上传并在多系统冲突时给出提示，新增从配方管理器拉取切石配方到手动合成区时自动点选对应切石配方，并在无线终端设置左侧新增自绘图标的交互式聚光灯新手指南覆盖层与详尽样板上传映射教程。
 
 ## v1.3.12
 

@@ -235,6 +235,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private ManualModeTabButton manualTabSmithing;
     private ManualModeTabButton manualTabStonecutting;
     private Scrollbar manualStonecutterScrollbar;
+    @Nullable
+    private ResourceLocation lastAutoScrolledManualStonecutterRecipeId;
     private EditBox manualAnvilNameField;
     private boolean syncingManualAnvilNameField;
     private @Nullable AbstractWidget clearCraftingGridButton;
@@ -257,9 +259,12 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private FluidDisplayButton fluidDisplayButton;
     private OtherTypesDisplayButton otherTypesDisplayButton;
     private TopActionButton muteButton;
+    private TopActionButton onboardingGuideButton;
     private TopActionButton wirelessTerminalSettingsButton;
     private TopActionButton magnetCardMenuButton;
     private TopActionButton trashButton;
+    private final com.lhy.wcwt.client.gui.WcwtOnboardingOverlay onboardingOverlay =
+            new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay(this::locateOnboardingTarget);
     
     // 扩展UI面板
     private AdvancedCodingPanel advancedCodingPanel;
@@ -465,6 +470,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_tools.png");
     private static final ResourceLocation WCWT_STATES_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_states.png");
+    private static final ResourceLocation TUTORIAL_GUIDE_ICON =
+            ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "textures/guis/tutorial_guide_icon.png");
     private static final int SELECTED_PATTERN_BG_U = 32;
     private static final int SELECTED_PATTERN_BG_V = 128;
     private static final int SELECTED_PATTERN_BG_SIZE = 18;
@@ -820,6 +827,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 Component.translatable("gui.wcwt.top_action.mute"), btn -> openExtremeSoundMuffler());
         muteButton.visible = ModList.get().isLoaded("extremesoundmuffler");
         widgets.add("turn_off_sound_button", muteButton);
+
+        onboardingGuideButton = new TopActionButton(TUTORIAL_GUIDE_ICON, 0, 0, 10, 10, 10, 10,
+                Component.translatable("gui.wcwt.top_action.guide"), btn -> onboardingOverlay.open());
+        widgets.add("onboardingGuideButton", onboardingGuideButton);
 
         wirelessTerminalSettingsButton = new TopActionButton(AE2_STATES_TEXTURE, 32, 65, 16, 15, 256, 256,
                 Component.translatable("gui.ae2wtlib.wireless_terminal_settings_title"),
@@ -2686,6 +2697,29 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         manualStonecutterScrollbar.setPosition(new Point(rect.left(), rect.top()));
         manualStonecutterScrollbar.setHeight(Math.max(16, rect.height()));
         manualStonecutterScrollbar.setVisible(visible && rows > MANUAL_STONECUTTER_ROWS);
+        if (visible) {
+            ResourceLocation selectedId = menu.getManualStonecutterRecipeId();
+            if (selectedId != null && !selectedId.equals(lastAutoScrolledManualStonecutterRecipeId)) {
+                lastAutoScrolledManualStonecutterRecipeId = selectedId;
+                var recipes = menu.getManualStonecutterRecipes();
+                for (int i = 0; i < recipes.size(); i++) {
+                    if (recipes.get(i).id().equals(selectedId)) {
+                        int selectedRow = i / MANUAL_STONECUTTER_COLS;
+                        int scroll = manualStonecutterScrollbar.getCurrentScroll();
+                        if (selectedRow < scroll) {
+                            manualStonecutterScrollbar.setCurrentScroll(selectedRow);
+                        } else if (selectedRow >= scroll + MANUAL_STONECUTTER_ROWS) {
+                            manualStonecutterScrollbar.setCurrentScroll(
+                                    Math.min(Math.max(0, rows - MANUAL_STONECUTTER_ROWS),
+                                            selectedRow - MANUAL_STONECUTTER_ROWS + 1));
+                        }
+                        break;
+                    }
+                }
+            } else if (selectedId == null) {
+                lastAutoScrolledManualStonecutterRecipeId = null;
+            }
+        }
     }
 
     private void updateSingleSemanticSlot(appeng.menu.SlotSemantic semantic, boolean visible, int x, int y) {
@@ -5607,6 +5641,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (onboardingOverlay.isActive()) {
+            return onboardingOverlay.mouseClicked(mouseX, mouseY, button);
+        }
         if (DEBUG_SLOT_HIT) {
             logSlotHitDebug(mouseX, mouseY, button, "before");
         }
@@ -5916,6 +5953,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
+        if (onboardingOverlay.isActive()) {
+            return onboardingOverlay.charTyped(codePoint, modifiers);
+        }
         if (drivePanel != null && drivePanel.charTyped(codePoint, modifiers)) {
             return true;
         }
@@ -5932,6 +5972,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (onboardingOverlay.isActive()) {
+            return onboardingOverlay.keyPressed(keyCode, scanCode, modifiers);
+        }
         if (drivePanel != null && drivePanel.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
         }
@@ -6661,6 +6704,138 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     @Override
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        if (onboardingOverlay.isActive()) {
+            super.render(guiGraphics, -9999, -9999, partialTicks);
+            onboardingOverlay.render(guiGraphics, this.font, this.width, this.height, mouseX, mouseY);
+            return;
+        }
+        super.render(guiGraphics, mouseX, mouseY, partialTicks);
+    }
+
+    private com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea locateOnboardingTarget(
+            com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step step) {
+        int meBottomOffset = collapsedLayout ? 191 : 235;
+        int meGridBottomY = Math.max(topPos + 36, topPos + imageHeight - meBottomOffset);
+        return switch (step) {
+            case OVERVIEW -> {
+                Rect2i toggleRect = widgetRect(collapseToggleButton, 3);
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                        toggleRect != null ? toggleRect : new Rect2i(leftPos, topPos, imageWidth, imageHeight));
+            }
+            case TOP_AND_STORAGE -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    new Rect2i(leftPos + 4, topPos + 1, imageWidth - 8, Math.max(40, meGridBottomY - topPos)));
+            case MANUAL_WORKSPACE -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    new Rect2i(leftPos + 5, topPos + imageHeight - meBottomOffset, 166, collapsedLayout ? 88 : 80));
+            case PATTERN_ENCODING -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    new Rect2i(leftPos + 173, topPos + imageHeight - meBottomOffset, 178, 80));
+            case EXPANDED_CACHE_BATCH -> {
+                if (!collapsedLayout) {
+                    yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                            new Rect2i(leftPos + 5, topPos + imageHeight - 155, 346, 56));
+                }
+                yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
+                        widgetRect(collapseToggleButton, 3),
+                        Component.translatable("gui.wcwt.guide.hint.collapsed_expand_to_see"));
+            }
+            case PATTERN_MANAGEMENT_OVERVIEW -> {
+                int top = Math.min(patternManagementSearchFieldRect.top(), patternManagementDisplayModeButton.top()) - 3;
+                int bottom = patternManagementPage.top() + patternManagementPage.height() + 3;
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                        new Rect2i(leftPos + 173, topPos + top, 180, Math.max(48, bottom - top)));
+            }
+            case EAEP_UPLOAD_AND_UNIQUE -> {
+                int top = patternManagementDisplayModeButton.top() - 3;
+                int bottom = patternManagementPage.top() + patternManagementPage.height() + 3;
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                        new Rect2i(leftPos + 173, topPos + top, 180, Math.max(48, bottom - top)));
+            }
+            case EAEP_MAPPING_GUIDE -> {
+                int left = patternManagementSearchFieldRect.left() - 3;
+                int top = patternManagementSearchFieldRect.top() - 3;
+                int right = Math.max(
+                        patternManagementCancelButton.left() + patternManagementCancelButton.width(),
+                        patternManagementReloadButton.left() + patternManagementReloadButton.width()) + 3;
+                int bottom = Math.max(
+                        patternManagementMappingFieldRect.top() + patternManagementMappingFieldRect.height(),
+                        patternManagementDeleteButton.top() + patternManagementDeleteButton.height()) + 3;
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                        new Rect2i(leftPos + left, topPos + top, Math.max(60, right - left), Math.max(24, bottom - top)));
+            }
+            case EXTENDED_BAR_AND_UPGRADES -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    extendedRightBarRect());
+            case DRIVE_AND_WORKBENCH -> {
+                if (drivePanel != null && drivePanel.isVisible()) {
+                    yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(drivePanel.getBounds());
+                }
+                Rect2i btn = widgetRect(driveButton, 3);
+                if (btn != null) {
+                    yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
+                            btn, Component.translatable("gui.wcwt.guide.hint.click_drive_button"));
+                }
+                yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
+                        extendedRightBarRect(), Component.translatable("gui.wcwt.guide.hint.install_drive_card"));
+            }
+            case TOOLKIT_AND_EXTRABAR -> {
+                if (toolkitPanel != null && toolkitPanel.isVisible()) {
+                    yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(toolkitPanel.getBounds());
+                }
+                Rect2i btn = widgetRect(toolkitButton, 3);
+                if (btn != null) {
+                    yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
+                            btn, Component.translatable("gui.wcwt.guide.hint.click_toolkit_button"));
+                }
+                yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
+                        extendedRightBarRect(), Component.translatable("gui.wcwt.guide.hint.install_toolkit_card"));
+            }
+            case ADVANCED_CODING_AND_TIPS -> {
+                if (advancedCodingPanel != null && advancedCodingPanel.isVisible()) {
+                    yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(advancedCodingPanel.getBounds());
+                }
+                Rect2i btn = widgetRect(advancedCodingButton, 3);
+                if (btn != null) {
+                    yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
+                            btn, Component.translatable("gui.wcwt.guide.hint.click_advanced_coding_button"));
+                }
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                        widgetRect(onboardingGuideButton, 3));
+            }
+        };
+    }
+
+    @Nullable
+    private static Rect2i widgetRect(@Nullable net.minecraft.client.gui.components.AbstractWidget widget, int pad) {
+        if (widget == null || !widget.visible) {
+            return null;
+        }
+        return new Rect2i(widget.getX() - pad, widget.getY() - pad,
+                widget.getWidth() + pad * 2, widget.getHeight() + pad * 2);
+    }
+
+    private Rect2i extendedRightBarRect() {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        net.minecraft.client.gui.components.AbstractWidget[] candidates = {
+                collapseToggleButton, advancedCodingButton, cosmeticArmorButton, curiosButton,
+                toolboxButton, toolkitButton, resonatingLightningPatternCodingButton, driveButton
+        };
+        for (var w : candidates) {
+            if (w != null && w.visible) {
+                minX = Math.min(minX, w.getX() - 4);
+                minY = Math.min(minY, w.getY() - 4);
+                maxX = Math.max(maxX, w.getX() + w.getWidth() + 4);
+                maxY = Math.max(maxY, w.getY() + w.getHeight() + 4);
+            }
+        }
+        if (minX < maxX && minY < maxY) {
+            return new Rect2i(minX, minY, maxX - minX, maxY - minY);
+        }
+        return new Rect2i(leftPos + imageWidth - 4, topPos, 30, Math.min(imageHeight, 160));
+    }
+
+    @Override
     protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         renderCosmeticArmorToggleOverlay(guiGraphics);
         if (drivePanel != null && drivePanel.renderRichTooltip(guiGraphics, mouseX, mouseY)) {
@@ -6962,6 +7137,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (onboardingOverlay.isActive()) {
+            return onboardingOverlay.mouseScrolled(mouseX, mouseY, scrollY);
+        }
         if (drivePanel != null && drivePanel.isVisible() && drivePanel.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
