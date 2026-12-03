@@ -230,6 +230,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private ResourceLocation manualStonecutterRecipeId;
     private int manualStonecutterSelectedIndex = -1;
     private boolean syncedTerminalCollapsed;
+    private long lastManualStonecutterSoundTime = Long.MIN_VALUE;
+    private long lastManualSmithingSoundTime = Long.MIN_VALUE;
+    private long lastManualAnvilSoundTime = Long.MIN_VALUE;
     private PatternTermSlot patternPreviewSlot;
     private RestrictedInputSlot blankPatternSlot;
     private RestrictedInputSlot encodedPatternSlot;
@@ -1315,9 +1318,13 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             this.resultSlots.setItem(0, stack.copy());
             resultSlot.remove(stack.getCount());
             resultSlot.onTake(player, stack);
-            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1.0F,
-                    player.level().random.nextFloat() * 0.1F + 0.9F);
+            long gameTime = player.level().getGameTime();
+            if (lastManualSmithingSoundTime != gameTime) {
+                lastManualSmithingSoundTime = gameTime;
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1.0F,
+                        player.level().random.nextFloat() * 0.1F + 0.9F);
+            }
             if (inv != null) {
                 for (int i = 0; i < 3; i++) {
                     inv.setItemDirect(i, this.inputSlots.getItem(i).copy());
@@ -1374,9 +1381,13 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
             // 直接走 AnvilMenu.onTake，确保原版经验消耗与输入扣除逻辑生效。
             this.onTake(player, stack);
-            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F,
-                    player.level().random.nextFloat() * 0.1F + 0.9F);
+            long gameTime = player.level().getGameTime();
+            if (lastManualAnvilSoundTime != gameTime) {
+                lastManualAnvilSoundTime = gameTime;
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F,
+                        player.level().random.nextFloat() * 0.1F + 0.9F);
+            }
             if (inv != null) {
                 inv.setItemDirect(0, this.inputSlots.getItem(0).copy());
                 inv.setItemDirect(1, this.inputSlots.getItem(1).copy());
@@ -1963,10 +1974,20 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         ItemStack remaining = current.copy();
         remaining.shrink(1);
         inv.setItemDirect(0, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.UI_STONECUTTER_TAKE_RESULT, SoundSource.BLOCKS, 1.0F, 1.0F);
-        restockManualWorkspaceInputsAeStyle(inv, before);
+        playManualStonecutterSound(player);
+        if (remaining.isEmpty()) {
+            restockManualWorkspaceInputsAeStyle(inv, before);
+        }
         updateManualStonecutterResult();
+    }
+
+    private void playManualStonecutterSound(Player player) {
+        long gameTime = player.level().getGameTime();
+        if (lastManualStonecutterSoundTime != gameTime) {
+            lastManualStonecutterSoundTime = gameTime;
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.UI_STONECUTTER_TAKE_RESULT, SoundSource.BLOCKS, 1.0F, 1.0F);
+        }
     }
 
     private static String normalizeManualAnvilName(String name) {
@@ -3610,20 +3631,17 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
             if (sourceSlot == manualAnvilResultSlot) {
                 ItemStack result = quickMoveManualAnvilResult(player);
-                updateManualWorkspaceResults();
-                broadcastChanges();
+                updateManualAnvilResult();
                 return result;
             }
             if (sourceSlot == manualSmithingResultSlot) {
                 ItemStack result = quickMoveManualSmithingResult(player);
-                updateManualWorkspaceResults();
-                broadcastChanges();
+                updateManualSmithingResult();
                 return result;
             }
             if (sourceSlot == manualStonecutterResultSlot) {
                 ItemStack result = quickMoveManualStonecutterResult(player);
-                updateManualWorkspaceResults();
-                broadcastChanges();
+                updateManualStonecutterResult();
                 return result;
             }
             if (sourceSlot instanceof PatternProviderSlot patternProviderSlot) {
@@ -3744,17 +3762,102 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private ItemStack quickMoveManualStonecutterResult(Player player) {
         if (manualStonecutterResultSlot == null
                 || !manualStonecutterResultSlot.hasItem()
-                || !manualStonecutterResultSlot.mayPickup(player)) {
+                || !manualStonecutterResultSlot.mayPickup(player)
+                || menuHost == null) {
+            return ItemStack.EMPTY;
+        }
+        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
+        if (inv == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack input = inv.getStackInSlot(0);
+        if (input.isEmpty()) {
             return ItemStack.EMPTY;
         }
 
-        ItemStack resultStack = manualStonecutterResultSlot.getItem().copy();
-        if (!moveWholeStackToPlayerInventory(resultStack)) {
+        ItemStack unitResult = manualStonecutterResultSlot.getItem().copy();
+        int perCraft = Math.max(1, unitResult.getCount());
+        int maxStackSize = Math.max(1, unitResult.getMaxStackSize());
+        int roomInPlayer = countInventoryCapacityFor(unitResult);
+        int maxCraftsByRoom = roomInPlayer / perCraft;
+        if (maxCraftsByRoom <= 0) {
             return ItemStack.EMPTY;
         }
 
-        takeManualStonecutterResult(player, resultStack.copy());
-        return resultStack;
+        // Batch up to one full output stack (at least 1 craft) per quickMoveStack call so shift-clicking
+        // a full inventory avoids thousands of per-item inventory snapshots and AE extractions.
+        int targetCrafts = Math.min(maxCraftsByRoom, Math.max(1, maxStackSize / perCraft));
+        int fromSlot = Math.min(input.getCount(), targetCrafts);
+        int fromNetwork = 0;
+        AEItemKey inputKey = AEItemKey.of(input);
+        if (fromSlot < targetCrafts && !isClientSide() && inputKey != null) {
+            var filter = ViewCellItem.createItemFilter(getViewCells());
+            if (filter == null || filter.isListed(inputKey)) {
+                long extracted = StorageHelper.poweredExtraction(energySource, storage, inputKey,
+                        targetCrafts - fromSlot, getActionSource());
+                fromNetwork = (int) Math.min(extracted, targetCrafts - fromSlot);
+            }
+        }
+
+        int totalCrafts = fromSlot + fromNetwork;
+        if (totalCrafts <= 0) {
+            return ItemStack.EMPTY;
+        }
+
+        int totalOutputs = totalCrafts * perCraft;
+        int playerStart = getPlayerInventoryStartMenuIndex();
+        int playerEnd = slots.size();
+        int remainingOutputs = totalOutputs;
+        while (remainingOutputs > 0) {
+            int chunk = Math.min(maxStackSize, remainingOutputs);
+            ItemStack chunkStack = unitResult.copyWithCount(chunk);
+            chunkStack.onCraftedBy(player.level(), player, chunk);
+            moveItemStackTo(chunkStack, playerStart, playerEnd, true);
+            remainingOutputs -= (chunk - chunkStack.getCount());
+            if (!chunkStack.isEmpty()) {
+                // Unexpectedly ran out of room; return any excess we couldn't insert.
+                int uncraftedOutputs = remainingOutputs + chunkStack.getCount();
+                int refundCrafts = uncraftedOutputs / perCraft;
+                if (refundCrafts > 0 && inputKey != null && !isClientSide()) {
+                    returnExtracted(energySource, storage, inputKey, refundCrafts);
+                }
+                totalCrafts -= refundCrafts;
+                break;
+            }
+        }
+        if (totalCrafts <= 0) {
+            return ItemStack.EMPTY;
+        }
+
+        int consumeFromSlot = Math.min(fromSlot, totalCrafts);
+        ItemStack[] before = new ItemStack[] { input.copy() };
+        manualStonecutterResultContainer.awardUsedRecipes(player, List.of(input.copy()));
+        ItemStack remainingInput = input.copy();
+        remainingInput.shrink(consumeFromSlot);
+        inv.setItemDirect(0, remainingInput.isEmpty() ? ItemStack.EMPTY : remainingInput);
+        playManualStonecutterSound(player);
+        if (remainingInput.isEmpty()) {
+            restockManualWorkspaceInputsAeStyle(inv, before);
+        }
+        return unitResult;
+    }
+
+    private int countInventoryCapacityFor(ItemStack template) {
+        int start = getPlayerInventoryStartMenuIndex();
+        if (start < 0 || template.isEmpty()) {
+            return 0;
+        }
+        int maxStack = Math.max(1, template.getMaxStackSize());
+        int capacity = 0;
+        for (int i = start; i < slots.size(); i++) {
+            ItemStack existing = slots.get(i).getItem();
+            if (existing.isEmpty()) {
+                capacity += maxStack;
+            } else if (ItemStack.isSameItemSameComponents(existing, template) && existing.getCount() < maxStack) {
+                capacity += maxStack - existing.getCount();
+            }
+        }
+        return capacity;
     }
 
     /**

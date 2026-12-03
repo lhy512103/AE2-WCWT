@@ -125,7 +125,7 @@ public final class WcwtDriveSession {
                     if (copyKeep && !keptConfig.isEmpty()) {
                         editSelected(grid, (stack, cwi) -> {
                             var config = cwi.getConfigInventory(stack);
-                            if (!config.isEmpty()) {
+                            if (config == null || !config.isEmpty()) {
                                 return false;
                             }
                             for (int i = 0; i < Math.min(config.size(), keptConfig.size()); i++) {
@@ -145,6 +145,9 @@ public final class WcwtDriveSession {
             }
             case PARTITION -> editSelected(grid, (stack, cwi) -> {
                 var config = cwi.getConfigInventory(stack);
+                if (config == null) {
+                    return false;
+                }
                 var cellInv = StorageCells.getCellInventory(stack, null);
                 int slot = 0;
                 if (cellInv != null) {
@@ -161,7 +164,11 @@ public final class WcwtDriveSession {
                 return true;
             });
             case CLEAR -> editSelected(grid, (stack, cwi) -> {
-                cwi.getConfigInventory(stack).clear();
+                var config = cwi.getConfigInventory(stack);
+                if (config == null) {
+                    return false;
+                }
+                config.clear();
                 return true;
             });
             case COPY_MODE -> {
@@ -186,7 +193,7 @@ public final class WcwtDriveSession {
             case CONFIG_SET -> editSelected(grid, (stack, cwi) -> {
                 var config = cwi.getConfigInventory(stack);
                 int idx = packet.slot();
-                if (idx < 0 || idx >= config.size()) {
+                if (config == null || idx < 0 || idx >= config.size()) {
                     return false;
                 }
                 AEKey key = packet.key();
@@ -202,7 +209,7 @@ public final class WcwtDriveSession {
             case UPGRADE_CLICK -> editSelected(grid, (stack, cwi) -> {
                 var upgrades = cwi.getUpgrades(stack);
                 int idx = packet.slot();
-                if (idx < 0 || idx >= upgrades.size()) {
+                if (upgrades == null || idx < 0 || idx >= upgrades.size()) {
                     return false;
                 }
                 var carried = menu.getCarried();
@@ -323,6 +330,10 @@ public final class WcwtDriveSession {
         var stack = drive.getInternalInventory().getStackInSlot(selectedSlot);
         if (stack.getItem() instanceof ICellWorkbenchItem cwi) {
             var config = cwi.getConfigInventory(stack);
+            if (config == null) {
+                keptConfig = List.of();
+                return;
+            }
             var kept = new ArrayList<GenericStack>(config.size());
             for (int i = 0; i < config.size(); i++) {
                 kept.add(config.getStack(i));
@@ -364,14 +375,14 @@ public final class WcwtDriveSession {
             return null;
         }
         var config = cwi.getConfigInventory(stack);
-        int configSize = Math.min(config.size(), DriveCellDetailPacket.MAX_CONFIG);
+        int configSize = config != null ? Math.min(config.size(), DriveCellDetailPacket.MAX_CONFIG) : 0;
         var keys = new ArrayList<AEKey>(configSize);
         for (int i = 0; i < configSize; i++) {
             var s = config.getStack(i);
             keys.add(s != null ? s.what() : null);
         }
         var upgradeInv = cwi.getUpgrades(stack);
-        int upgradeSize = Math.min(upgradeInv.size(), DriveCellDetailPacket.MAX_UPGRADES);
+        int upgradeSize = upgradeInv != null ? Math.min(upgradeInv.size(), DriveCellDetailPacket.MAX_UPGRADES) : 0;
         var upgrades = new ArrayList<ItemStack>(upgradeSize);
         for (int i = 0; i < upgradeSize; i++) {
             upgrades.add(upgradeInv.getStackInSlot(i).copy());
@@ -383,8 +394,11 @@ public final class WcwtDriveSession {
             usedTypes = basic.getStoredItemTypes();
             totalTypes = basic.getTotalItemTypes();
         }
+        var fuzzyMode = cwi.getFuzzyMode(stack);
+        int fuzzyOrdinal = fuzzyMode != null ? fuzzyMode.ordinal() : FuzzyMode.IGNORE_ALL.ordinal();
+        boolean fuzzyAvailable = upgradeInv != null && upgradeInv.isInstalled(AEItems.FUZZY_CARD);
         return new DriveCellDetailPacket(selectedPos, selectedSlot, keys, upgrades,
-                cwi.getFuzzyMode(stack).ordinal(), upgradeInv.isInstalled(AEItems.FUZZY_CARD), copyKeep,
+                fuzzyOrdinal, fuzzyAvailable, copyKeep,
                 usedBytes, totalBytes, usedTypes, totalTypes);
     }
 

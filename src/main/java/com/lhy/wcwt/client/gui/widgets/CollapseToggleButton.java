@@ -31,8 +31,8 @@ public class CollapseToggleButton extends Button implements ITooltip {
     private static final int ICON_COLLAPSE_U = 112;
     private static final int ICON_EXPAND_U = 128;
     private static final int ICON_V = 48;
-    private static final int ICON_W = 16;
-    private static final int ICON_H = 16;
+    private static final int ICON_W = 14;
+    private static final int ICON_H = 14;
 
     private final BooleanSupplier collapsedSupplier;
 
@@ -54,8 +54,8 @@ public class CollapseToggleButton extends Button implements ITooltip {
         guiGraphics.blit(TEXTURE, getX() - 1, getY(), btnU, BTN_V, BTN_W, BTN_H, 256, 256);
 
         int iconU = collapsed ? ICON_EXPAND_U : ICON_COLLAPSE_U;
-        int iconOffsetX = (BTN_W - ICON_W) / 2;
-        int iconOffsetY = (BTN_H - ICON_H) / 2;
+        int iconOffsetX = (BTN_W - ICON_W) / 2 - 1;
+        int iconOffsetY = (BTN_H - ICON_H) / 2 - 1;
         int pressOffsetY = highlighted ? 1 : 0;
         guiGraphics.blit(TEXTURE, getX() - 1 + iconOffsetX, getY() + iconOffsetY + pressOffsetY,
                 iconU, ICON_V, ICON_W, ICON_H, 256, 256);

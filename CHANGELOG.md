@@ -9,6 +9,7 @@
 3. Added: Drive card upgrade with a drive extension interface that lists network drives, moves cells and edits a cell in place through a cell workbench drawer.
 4. Fixed: Drive storage cells can be removed and edited, each cell shows its own usage, usage tooltips identify the selected metric, and clicking outside the workbench closes it.
 5. Added: Terminal collapse mode toggled from the first extended button with a compact layout that hides batch processing and pattern cache, routes encoding, editing, extended tools, and provider uploads through the encoded pattern slot, adds a manual stonecutter workspace with bottom mode tabs, and adds a provider filter for non-empty pattern providers.
+6. Fixed: Drive workbench detail sync no longer crashes when a modded cell returns a null fuzzy mode, config inventory, or upgrade inventory; bulk crafting in manual stonecutter, smithing, and anvil throttles sound per tick and batches stonecutter shift-crafting without per-item menu broadcasts; collapsed terminals sync their initial state on menu open without flashing the expanded layout; and collapse, expand, and drive button icons match the monochrome extended UI button style.
 
 ### 中文
 
@@ -17,6 +18,7 @@
 3. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
 4. 修复：驱动器元件可取出和编辑，逐个显示元件占用并区分状态提示，点击工作台外关闭抽屉。
 5. 新增：终端折叠模式与首颗固定折叠按钮，折叠后隐藏批处理区与样板缓存区并复用样板编辑槽，新增手动切石机工作区、底部四模式切换标签与已有样板供应器筛选模式。
+6. 修复：驱动器面板兼容模糊模式为空的元件避免崩溃，修复手动切石/锻造/铁砧批量合成音效重复与卡顿，修复折叠模式打开终端首帧闪现未折叠界面，优化折叠与驱动器按钮图标风格。
 
 ## v1.3.12
 

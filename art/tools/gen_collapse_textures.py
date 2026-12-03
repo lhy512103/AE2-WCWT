@@ -42,30 +42,36 @@ TAB_UNSELECTED, TAB_SELECTED = (64, 192, 25, 12), (97, 192, 25, 12)
 SHIFT = 44
 
 COLLAPSE = [
-    '....AA....',
-    '....AA....',
     '..AAAAAA..',
     '...AAAA...',
     '....AA....',
+    'AAAA..AAAA',
     '..........',
     '....AA....',
     '...AAAA...',
     '..AAAAAA..',
-    '....AA....',
-    '....AA....',
 ]
 EXPAND = [
     '....AA....',
     '...AAAA...',
     '..AAAAAA..',
-    '....AA....',
-    '....AA....',
     '..........',
-    '....AA....',
-    '....AA....',
+    'AAAAAAAAAA',
+    '..........',
     '..AAAAAA..',
     '...AAAA...',
     '....AA....',
+]
+DRIVE = [
+    'AAAAAAAAAA',
+    'A........A',
+    'A.AA..AA.A',
+    'A........A',
+    'A.AA..AA.A',
+    'A........A',
+    'A.AA..AA.A',
+    'A........A',
+    'AAAAAAAAAA',
 ]
 
 
@@ -85,10 +91,10 @@ def draw_icon(image, origin, rows):
             px[origin[0] + x, origin[1] + y] = (0, 0, 0, 0)
     cells = {(x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c == 'A'}
     for x, y in cells:
-        px[origin[0] + 3 + x, origin[1] + 2 + y] = WHITE + (255,)
+        px[origin[0] + 3 + x, origin[1] + 3 + y] = WHITE + (255,)
     for x, y in cells:
         if (x, y + 1) not in cells:
-            px[origin[0] + 3 + x, origin[1] + 3 + y] = ICON_SHADOW + (255,)
+            px[origin[0] + 3 + x, origin[1] + 4 + y] = ICON_SHADOW + (255,)
 
 
 def dark_stonecutter(light, dark):
