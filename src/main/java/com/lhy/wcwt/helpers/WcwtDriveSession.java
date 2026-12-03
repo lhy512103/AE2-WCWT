@@ -148,6 +148,10 @@ public final class WcwtDriveSession {
                 var host = findHost(grid, packet.pos());
                 if (host != null && host.priority() != packet.value()) {
                     host.setPriority(packet.value());
+                    lastListSignature = Long.MIN_VALUE;
+                    var drives = summarize(collectHosts(grid));
+                    lastListSignature = listSignature(drives);
+                    PacketDistributor.sendToPlayer(player, new DriveListPacket(drives));
                 }
             }
             case CHAT_COORDS -> {
@@ -525,7 +529,10 @@ public final class WcwtDriveSession {
     private static List<DriveListPacket.Drive> summarize(List<WcwtDriveHost> hosts) {
         var result = new ArrayList<DriveListPacket.Drive>(hosts.size());
         for (var host : hosts) {
-            int totalSlots = Math.max(0, host.totalSlots());
+            if (result.size() >= DriveListPacket.MAX_DRIVES) {
+                break;
+            }
+            int totalSlots = Math.min(Math.max(0, host.totalSlots()), DriveListPacket.MAX_CELLS_PER_DRIVE);
             if (totalSlots == 0) {
                 continue;
             }
@@ -533,81 +540,65 @@ public final class WcwtDriveSession {
             String dimension = level != null ? level.dimension().location().toString() : "";
             String baseName = host.customName();
             ItemStack blockIcon = host.blockIcon();
-            int pages = (totalSlots + DriveListPacket.CELLS_PER_DRIVE - 1) / DriveListPacket.CELLS_PER_DRIVE;
-            for (int page = 0; page < pages; page++) {
-                if (result.size() >= DriveListPacket.MAX_DRIVES) {
-                    return result;
+            var cells = new ArrayList<DriveListPacket.Cell>(totalSlots);
+            for (int slot = 0; slot < totalSlots; slot++) {
+                var stack = host.getCellStack(slot);
+                if (stack.isEmpty()) {
+                    cells.add(DriveListPacket.Cell.EMPTY);
+                    continue;
                 }
-                int slotOffset = page * DriveListPacket.CELLS_PER_DRIVE;
-                int slotCount = Math.min(DriveListPacket.CELLS_PER_DRIVE, totalSlots - slotOffset);
-                var cells = new ArrayList<DriveListPacket.Cell>(DriveListPacket.CELLS_PER_DRIVE);
-                for (int local = 0; local < DriveListPacket.CELLS_PER_DRIVE; local++) {
-                    if (local >= slotCount) {
-                        cells.add(DriveListPacket.Cell.EMPTY);
-                        continue;
-                    }
-                    int globalSlot = slotOffset + local;
-                    var stack = host.getCellStack(globalSlot);
-                    if (stack.isEmpty()) {
-                        cells.add(DriveListPacket.Cell.EMPTY);
-                        continue;
-                    }
-                    var stats = host.getCellStats(globalSlot);
-                    boolean editable = isWorkbenchEditable(stack);
-                    List<ItemStack> upgrades = List.of();
-                    List<GenericStack> contentPreview = List.of();
-                    boolean hasMoreContent = false;
-                    boolean preformatted = false;
-                    boolean whitelist = true;
-                    boolean fuzzy = false;
-                    if (host.getCellInventory(globalSlot) instanceof BasicCellInventory basic) {
-                        preformatted = basic.isPreformatted();
-                        whitelist = basic.getPartitionListMode() == IncludeExclude.WHITELIST;
-                        fuzzy = basic.isFuzzy();
-                        var upList = new ArrayList<ItemStack>();
-                        for (var up : basic.getUpgradesInventory()) {
-                            if (!up.isEmpty()) {
-                                upList.add(up.copyWithCount(1));
-                            }
+                var stats = host.getCellStats(slot);
+                boolean editable = isWorkbenchEditable(stack);
+                List<ItemStack> upgrades = List.of();
+                List<GenericStack> contentPreview = List.of();
+                boolean hasMoreContent = false;
+                boolean preformatted = false;
+                boolean whitelist = true;
+                boolean fuzzy = false;
+                if (host.getCellInventory(slot) instanceof BasicCellInventory basic) {
+                    preformatted = basic.isPreformatted();
+                    whitelist = basic.getPartitionListMode() == IncludeExclude.WHITELIST;
+                    fuzzy = basic.isFuzzy();
+                    var upList = new ArrayList<ItemStack>();
+                    for (var up : basic.getUpgradesInventory()) {
+                        if (!up.isEmpty()) {
+                            upList.add(up.copyWithCount(1));
                         }
-                        upgrades = upList;
-                        var available = basic.getAvailableStacks();
-                        var preview = new ArrayList<GenericStack>();
-                        for (var entry : available) {
-                            preview.add(new GenericStack(entry.getKey(), entry.getLongValue()));
-                        }
-                        int maxShown = 5;
-                        if (preview.size() < maxShown && whitelist) {
-                            var cfg = basic.getConfigInventory();
-                            if (cfg != null) {
-                                for (int ci = 0; ci < cfg.size() && preview.size() <= maxShown; ci++) {
-                                    var what = cfg.getKey(ci);
-                                    if (what != null && available.get(what) <= 0) {
-                                        preview.add(new GenericStack(what, 0));
-                                    }
+                    }
+                    upgrades = upList;
+                    var available = basic.getAvailableStacks();
+                    var preview = new ArrayList<GenericStack>();
+                    for (var entry : available) {
+                        preview.add(new GenericStack(entry.getKey(), entry.getLongValue()));
+                    }
+                    int maxShown = 5;
+                    if (preview.size() < maxShown && whitelist) {
+                        var cfg = basic.getConfigInventory();
+                        if (cfg != null) {
+                            for (int ci = 0; ci < cfg.size() && preview.size() <= maxShown; ci++) {
+                                var what = cfg.getKey(ci);
+                                if (what != null && available.get(what) <= 0) {
+                                    preview.add(new GenericStack(what, 0));
                                 }
                             }
                         }
-                        preview.sort(Comparator.comparingLong(GenericStack::amount).reversed());
-                        hasMoreContent = preview.size() > maxShown;
-                        if (hasMoreContent) {
-                            preview = new ArrayList<>(preview.subList(0, maxShown));
-                        }
-                        contentPreview = preview;
                     }
-                    cells.add(new DriveListPacket.Cell(
-                            stack.getItem(), stack.copy(), true, host.getCellState(globalSlot).ordinal(),
-                            stats.usedBytes(), stats.totalBytes(), stats.usedTypes(), stats.totalTypes(),
-                            stats.infiniteFull(), editable, upgrades, contentPreview,
-                            hasMoreContent, preformatted, whitelist, fuzzy));
+                    preview.sort(Comparator.comparingLong(GenericStack::amount).reversed());
+                    hasMoreContent = preview.size() > maxShown;
+                    if (hasMoreContent) {
+                        preview = new ArrayList<>(preview.subList(0, maxShown));
+                    }
+                    contentPreview = preview;
                 }
-                String pageName = pages > 1 && !baseName.isEmpty()
-                        ? baseName + " #" + (page + 1)
-                        : baseName;
-                result.add(new DriveListPacket.Drive(
-                        host.pos(), slotOffset, slotCount, pageName, dimension,
-                        host.priority(), blockIcon.copy(), cells));
+                cells.add(new DriveListPacket.Cell(
+                        stack.getItem(), stack.copy(), true, host.getCellState(slot).ordinal(),
+                        stats.usedBytes(), stats.totalBytes(), stats.usedTypes(), stats.totalTypes(),
+                        stats.infiniteFull(), editable, upgrades, contentPreview,
+                        hasMoreContent, preformatted, whitelist, fuzzy));
             }
+            result.add(new DriveListPacket.Drive(
+                    host.pos(), baseName, dimension, host.priority(), host.isEcoDrive(),
+                    blockIcon.copy(), cells));
         }
         return result;
     }
@@ -616,11 +607,11 @@ public final class WcwtDriveSession {
         long h = drives.size();
         for (var drive : drives) {
             h = h * 31 + drive.pos();
-            h = h * 31 + drive.slotOffset();
-            h = h * 31 + drive.slotCount();
+            h = h * 31 + drive.cells().size();
             h = h * 31 + drive.name().hashCode();
             h = h * 31 + drive.dimension().hashCode();
             h = h * 31 + drive.priority();
+            h = h * 31 + (drive.ecoDrive() ? 1 : 0);
             h = h * 31 + ItemStack.hashItemAndComponents(drive.blockIcon());
             for (var cell : drive.cells()) {
                 h = h * 31 + (cell.isEmpty() ? 0 : ItemStack.hashItemAndComponents(cell.stack()));
@@ -658,7 +649,7 @@ public final class WcwtDriveSession {
 
         @Override
         public int totalSlots() {
-            return Math.min(drive.getCellCount(), DriveListPacket.CELLS_PER_DRIVE);
+            return Math.max(0, drive.getCellCount());
         }
 
         @Override

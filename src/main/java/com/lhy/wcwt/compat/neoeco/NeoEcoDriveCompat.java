@@ -269,6 +269,11 @@ public final class NeoEcoDriveCompat {
         }
 
         @Override
+        public boolean isEcoDrive() {
+            return true;
+        }
+
+        @Override
         public ItemStack getCellStack(int slot) {
             BlockEntity drive = driveAt(slot);
             if (drive == null) {

@@ -22,13 +22,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Server -> client: summary of ME drives (and compatible Neo ECO AE storage subsystems) on the terminal's grid.
- * Carries real cell ItemStacks within a safe packet byte budget so every mod's cell tooltip & image renders
- * automatically, falling back to compact summaries if a gigantic network approaches the budget.
+ * Server -> client: summary of every storage drive host (ME Drive, Extended Drive, optional Neo ECO AE
+ * storage subsystem) on the terminal's grid. Each physical drive/subsystem is sent as one variable-sized
+ * group containing its exact slot count.
  */
 public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload {
     public static final int MAX_DRIVES = 512;
-    public static final int CELLS_PER_DRIVE = 10;
+    public static final int MAX_CELLS_PER_DRIVE = 128;
     public static final int MAX_NAME_LENGTH = 64;
     public static final int MAX_DIMENSION_LENGTH = 96;
     private static final int STACK_BYTE_BUDGET = 512 * 1024;
@@ -51,14 +51,15 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
         buf.writeVarInt(packet.drives.size());
         for (var drive : packet.drives) {
             buf.writeLong(drive.pos());
-            buf.writeVarInt(Math.max(0, drive.slotOffset()));
-            buf.writeVarInt(Math.max(0, Math.min(CELLS_PER_DRIVE, drive.slotCount())));
             buf.writeUtf(WcwtPacketLimits.truncate(drive.name(), MAX_NAME_LENGTH), MAX_NAME_LENGTH);
             buf.writeUtf(WcwtPacketLimits.truncate(drive.dimension(), MAX_DIMENSION_LENGTH), MAX_DIMENSION_LENGTH);
             buf.writeInt(drive.priority());
+            buf.writeBoolean(drive.ecoDrive());
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, drive.blockIcon());
-            for (int i = 0; i < CELLS_PER_DRIVE; i++) {
-                Cell cell = i < drive.cells().size() ? drive.cells().get(i) : Cell.EMPTY;
+            int cellCount = Math.min(drive.cells().size(), MAX_CELLS_PER_DRIVE);
+            buf.writeVarInt(cellCount);
+            for (int i = 0; i < cellCount; i++) {
+                Cell cell = drive.cells().get(i);
                 buf.writeBoolean(!cell.isEmpty());
                 if (!cell.isEmpty()) {
                     ITEM_CODEC.encode(buf, cell.item());
@@ -100,14 +101,14 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
         var drives = new ArrayList<Drive>(count);
         for (int d = 0; d < count; d++) {
             long pos = buf.readLong();
-            int slotOffset = Math.max(0, buf.readVarInt());
-            int slotCount = Math.max(0, Math.min(CELLS_PER_DRIVE, buf.readVarInt()));
             String name = buf.readUtf(MAX_NAME_LENGTH);
             String dimension = buf.readUtf(MAX_DIMENSION_LENGTH);
             int priority = buf.readInt();
+            boolean ecoDrive = buf.readBoolean();
             ItemStack blockIcon = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
-            var cells = new ArrayList<Cell>(CELLS_PER_DRIVE);
-            for (int i = 0; i < CELLS_PER_DRIVE; i++) {
+            int cellCount = WcwtPacketLimits.readCount(buf, MAX_CELLS_PER_DRIVE, "drive_cells");
+            var cells = new ArrayList<Cell>(cellCount);
+            for (int i = 0; i < cellCount; i++) {
                 if (!buf.readBoolean()) {
                     cells.add(Cell.EMPTY);
                     continue;
@@ -151,7 +152,7 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
                             infiniteFull, editable, upgrades, preview, hasMoreContent, preformatted, whitelist, fuzzy));
                 }
             }
-            drives.add(new Drive(pos, slotOffset, slotCount, name, dimension, priority, blockIcon, cells));
+            drives.add(new Drive(pos, name, dimension, priority, ecoDrive, blockIcon, cells));
         }
         return new DriveListPacket(drives);
     }
@@ -170,8 +171,8 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
         }
     }
 
-    public record Drive(long pos, int slotOffset, int slotCount, String name, String dimension,
-                        int priority, ItemStack blockIcon, List<Cell> cells) {
+    public record Drive(long pos, String name, String dimension, int priority, boolean ecoDrive,
+                        ItemStack blockIcon, List<Cell> cells) {
     }
 
     /** {@code state} is a {@link appeng.api.storage.cells.CellState} ordinal. */

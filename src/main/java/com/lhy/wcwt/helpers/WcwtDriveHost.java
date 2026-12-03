@@ -45,6 +45,10 @@ public interface WcwtDriveHost {
 
     ItemStack blockIcon();
 
+    default boolean isEcoDrive() {
+        return false;
+    }
+
     /** Flushes deferred cell persistence and returns a live/copy ItemStack for the given global slot. */
     ItemStack getCellStack(int slot);
 

@@ -44,8 +44,9 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Drive extension panel: lists the grid's ME drives (and optional Neo ECO AE storage subsystems, 5x2 cells per card)
- * and slides up a cell workbench drawer for the right-clicked editable cell.
+ * Drive extension panel: lists every storage drive host (AE2 ME Drives, Extended Drives, optional Neo ECO AE
+ * storage subsystems) as a single variable-height group matching its real slot count, and slides up a cell
+ * workbench drawer for the right-clicked editable cell.
  */
 public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     private static final ResourceLocation PANEL_TEXTURE =
@@ -54,13 +55,18 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_cell_drawer.png");
     private static final ResourceLocation ECO_UPLOAD_ICON =
             ResourceLocation.fromNamespaceAndPath("neoecoae", "textures/gui/widget/upload.png");
+    private static final ResourceLocation ECO_STORAGE_WIDGET =
+            ResourceLocation.fromNamespaceAndPath("neoecoae", "textures/guis/storage/storage_widget.png");
 
     public static final int PANEL_W = 134;
     public static final int PANEL_H = 186;
     private static final int LIST_X = 4, LIST_Y = 16, LIST_W = 111, LIST_H = 160;
-    private static final int CARD_U = 136, CARD_V = 0, CARD_W = 111, CARD_H = 53;
-    private static final int VISIBLE_CARDS = 3;
-    private static final int BAR_U = 160, BAR_V = 56, BAR_H = 32;
+    private static final int CARD_U = 136, CARD_V = 0, CARD_W = 111;
+    private static final int CARD_HEADER_H = 14;
+    private static final int CARD_BOTTOM_PAD = 3;
+    private static final int SLOT_COLS = 5;
+    private static final int SLOT_PITCH = 18;
+    private static final int SCROLL_STEP_PX = 18;
     private static final int DRAWER_H = 94;
     private static final int CONFIG_COLS = 6, CONFIG_ROWS = 3;
     private static final int[] BUTTON_X = {65, 78, 91, 104, 117};
@@ -76,7 +82,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     private record Card(DriveListPacket.Drive drive, ItemStack[] stacks, ItemStack iconStack,
-                        Component name, String coords, String search) {
+                        Component name, String coords, String search, int rows, int height) {
     }
 
     private final Supplier<ItemStack> carried;
@@ -85,6 +91,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
     private List<Card> allCards = List.of();
     private List<Card> cards = List.of();
+    private int totalListHeight;
+    private int lastListVisibleHeight = LIST_H;
     private String searchText = "";
     @Nullable
     private AETextField searchField;
@@ -175,25 +183,21 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     public void setDrives(List<DriveListPacket.Drive> drives) {
         var sorted = new ArrayList<>(drives);
         sorted.sort(Comparator.comparingInt(DriveListPacket.Drive::priority).reversed()
-                .thenComparingLong(DriveListPacket.Drive::pos)
-                .thenComparingInt(DriveListPacket.Drive::slotOffset));
+                .thenComparingLong(DriveListPacket.Drive::pos));
         if (defaultDriveIconStack == null) {
             defaultDriveIconStack = AEBlocks.DRIVE.stack();
         }
         var built = new ArrayList<Card>(sorted.size());
         for (var drive : sorted) {
-            var stacks = new ItemStack[DriveListPacket.CELLS_PER_DRIVE];
+            int slotCount = drive.cells().size();
+            var stacks = new ItemStack[slotCount];
             var search = new StringBuilder();
             ItemStack iconStack = drive.blockIcon().isEmpty() ? defaultDriveIconStack : drive.blockIcon();
             Component name;
             if (!drive.name().isEmpty()) {
                 name = Component.literal(drive.name());
             } else if (!drive.blockIcon().isEmpty()) {
-                String base = drive.blockIcon().getHoverName().getString();
-                if (drive.slotOffset() > 0) {
-                    base = base + " #" + (drive.slotOffset() / DriveListPacket.CELLS_PER_DRIVE + 1);
-                }
-                name = Component.literal(base);
+                name = drive.blockIcon().getHoverName();
             } else {
                 name = Component.translatable("block.ae2.drive");
             }
@@ -201,8 +205,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             var pos = BlockPos.of(drive.pos());
             String coords = pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
             search.append(' ').append(coords);
-            for (int i = 0; i < stacks.length; i++) {
-                var cell = i < drive.cells().size() ? drive.cells().get(i) : DriveListPacket.Cell.EMPTY;
+            for (int i = 0; i < slotCount; i++) {
+                var cell = drive.cells().get(i);
                 if (cell.isEmpty()) {
                     stacks[i] = ItemStack.EMPTY;
                 } else {
@@ -210,7 +214,10 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     search.append(' ').append(stacks[i].getHoverName().getString());
                 }
             }
-            built.add(new Card(drive, stacks, iconStack, name, coords, search.toString().toLowerCase(Locale.ROOT)));
+            int rows = Math.max(1, (slotCount + SLOT_COLS - 1) / SLOT_COLS);
+            int cardHeight = CARD_HEADER_H + rows * SLOT_PITCH + CARD_BOTTOM_PAD;
+            built.add(new Card(drive, stacks, iconStack, name, coords,
+                    search.toString().toLowerCase(Locale.ROOT), rows, cardHeight));
         }
         allCards = built;
         refilter();
@@ -254,12 +261,25 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             }
             cards = filtered;
         }
+        int total = 0;
+        for (var card : cards) {
+            total += card.height();
+        }
+        totalListHeight = total;
         updateListRange();
+    }
+
+    private int visibleListHeight() {
+        return Math.max(1, listBottom() - (y + LIST_Y));
     }
 
     private void updateListRange() {
         if (listScrollbar != null) {
-            listScrollbar.setRange(0, Math.max(0, cards.size() - VISIBLE_CARDS), 1);
+            int visibleH = visibleListHeight();
+            lastListVisibleHeight = visibleH;
+            int overflow = Math.max(0, totalListHeight - visibleH);
+            int maxSteps = (overflow + SCROLL_STEP_PX - 1) / SCROLL_STEP_PX;
+            listScrollbar.setRange(0, maxSteps, 1);
         }
     }
 
@@ -271,11 +291,9 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     @Nullable
-    private Card findCardForSlot(long pos, int globalSlot) {
+    private Card findCard(long pos) {
         for (var card : allCards) {
-            int offset = card.drive().slotOffset();
-            int count = card.drive().slotCount();
-            if (card.drive().pos() == pos && globalSlot >= offset && globalSlot < offset + count) {
+            if (card.drive().pos() == pos) {
                 return card;
             }
         }
@@ -283,16 +301,12 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     @Nullable
-    private DriveListPacket.Cell findCell(long pos, int globalSlot) {
-        var card = findCardForSlot(pos, globalSlot);
-        if (card == null) {
+    private DriveListPacket.Cell findCell(long pos, int slot) {
+        var card = findCard(pos);
+        if (card == null || slot < 0 || slot >= card.drive().cells().size()) {
             return null;
         }
-        int local = globalSlot - card.drive().slotOffset();
-        if (local < 0 || local >= card.drive().cells().size()) {
-            return null;
-        }
-        var cell = card.drive().cells().get(local);
+        var cell = card.drive().cells().get(slot);
         return cell.isEmpty() ? null : cell;
     }
 
@@ -379,40 +393,55 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         return Math.min(y + LIST_Y + LIST_H, drawerTop());
     }
 
-    private int cardScroll() {
-        return listScrollbar != null ? listScrollbar.getCurrentScroll() : 0;
+    private int scrollPixelOffset() {
+        if (listScrollbar == null) {
+            return 0;
+        }
+        int maxPx = Math.max(0, totalListHeight - visibleListHeight());
+        return Math.min(maxPx, Math.max(0, listScrollbar.getCurrentScroll() * SCROLL_STEP_PX));
     }
 
     private int configScroll() {
         return configScrollbar != null ? configScrollbar.getCurrentScroll() : 0;
     }
 
-    /** {visibleCardIndex, slot} where slot -1 = priority button, -2 = header, 0..9 = local cell slot, or null. */
+    /** {cardIndex, slot} where slot -1 = priority button, -2 = header, 0..N-1 = cell slot, or null. */
     @Nullable
     private int[] hitList(double mx, double my) {
         if (mx < x + LIST_X || mx >= x + LIST_X + LIST_W || my < y + LIST_Y || my >= listBottom()) {
             return null;
         }
-        int k = ((int) my - (y + LIST_Y)) / CARD_H;
-        int index = cardScroll() + k;
-        if (k >= VISIBLE_CARDS || index >= cards.size()) {
-            return null;
-        }
         int relX = (int) mx - (x + LIST_X);
-        int relY = (int) my - (y + LIST_Y + k * CARD_H);
-        if (relX >= 99 && relX < 109 && relY >= 1 && relY < 11) {
-            return new int[] {index, HIT_PRIORITY};
-        }
-        if (relX >= 2 && relX < 98 && relY >= 1 && relY < 13) {
-            return new int[] {index, HIT_HEADER};
-        }
-        if (relX >= 3 && relX < 3 + 90 && relY >= 15 && relY < 15 + 36) {
-            int col = (relX - 3) / 18;
-            int row = (relY - 15) / 18;
-            int slot = row * 5 + col;
-            if (slot < cards.get(index).drive().slotCount()) {
-                return new int[] {index, slot};
+        int cursorY = y + LIST_Y - scrollPixelOffset();
+        for (int i = 0; i < cards.size(); i++) {
+            var card = cards.get(i);
+            int cardTop = cursorY;
+            int cardBottom = cardTop + card.height();
+            cursorY = cardBottom;
+            if (my < cardTop || my >= cardBottom) {
+                continue;
             }
+            int relY = (int) my - cardTop;
+            if (relX >= 99 && relX < 109 && relY >= 1 && relY < 11) {
+                return new int[] {i, HIT_PRIORITY};
+            }
+            if (relX >= 2 && relX < 98 && relY >= 1 && relY < 13) {
+                return new int[] {i, HIT_HEADER};
+            }
+            int gridH = card.rows() * SLOT_PITCH;
+            if (relX >= 3 && relX < 3 + SLOT_COLS * SLOT_PITCH && relY >= 15 && relY < 15 + gridH) {
+                int localX = relX - 3;
+                int localY = relY - 15;
+                if (localX % SLOT_PITCH < 16 && localY % SLOT_PITCH < 16) {
+                    int col = localX / SLOT_PITCH;
+                    int row = localY / SLOT_PITCH;
+                    int slot = row * SLOT_COLS + col;
+                    if (slot < card.drive().cells().size()) {
+                        return new int[] {i, slot};
+                    }
+                }
+            }
+            return null;
         }
         return null;
     }
@@ -443,6 +472,10 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         }
         advanceAnimation();
         reposition();
+        int visibleH = visibleListHeight();
+        if (visibleH != lastListVisibleHeight) {
+            updateListRange();
+        }
         currentTooltip = List.of();
         currentTooltipArea = new Rect2i(mouseX, mouseY, 1, 1);
         hoveredCellStack = ItemStack.EMPTY;
@@ -481,7 +514,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         int bottom = listBottom();
         if (bottom > y + LIST_Y) {
             g.enableScissor(x + LIST_X, y + LIST_Y, x + LIST_X + LIST_W, bottom);
-            renderCards(g, mouseX, mouseY, textColor);
+            renderCards(g, mouseX, mouseY, textColor, bottom);
             g.disableScissor();
         }
         if (listScrollbar != null) {
@@ -494,24 +527,38 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         }
     }
 
-    private void renderCards(GuiGraphics g, int mouseX, int mouseY, int textColor) {
+    private void renderCards(GuiGraphics g, int mouseX, int mouseY, int textColor, int visibleBottom) {
         var font = Minecraft.getInstance().font;
         boolean darkTheme = isLight(textColor);
         int nameColor = darkTheme ? 0xFFE0E0E6 : 0xFF303038;
-        int borderColor = darkTheme ? 0xFF8E8E8E : 0xFFF2F2F2;
-        int scroll = cardScroll();
+        int borderColor = darkTheme ? 0xFF9EA4B8 : 0xFFF2F2F2;
+        int bodyBgColor = darkTheme ? 0xFF3E4250 : 0xFF8C92A8;
+        int slotBgColor = darkTheme ? 0xFF565B6C : 0xFFADB0C4;
+        int dividerColor = darkTheme ? 0xFF282B36 : 0xFF696D88;
+        boolean ecoLoaded = NeoEcoDriveCompat.isLoaded();
+
+        int visibleTop = y + LIST_Y;
+        int cursorY = visibleTop - scrollPixelOffset();
         var hit = hitList(mouseX, mouseY);
-        for (int k = 0; k < VISIBLE_CARDS; k++) {
-            int index = scroll + k;
-            if (index >= cards.size()) {
-                break;
-            }
+        for (int index = 0; index < cards.size(); index++) {
             var card = cards.get(index);
             int cx = x + LIST_X;
-            int cy = y + LIST_Y + k * CARD_H;
-            g.blit(PANEL_TEXTURE, cx, cy, CARD_U, CARD_V, CARD_W, CARD_H, 256, 256);
+            int cy = cursorY;
+            int ch = card.height();
+            cursorY += ch;
+            if (cy + ch <= visibleTop) {
+                continue;
+            }
+            if (cy >= visibleBottom) {
+                break;
+            }
 
-            // Render 3D Drive / ECO Storage System icon on the left of the card header
+            // Header bar from panel atlas + dynamic-height body background.
+            g.blit(PANEL_TEXTURE, cx, cy, CARD_U, CARD_V, CARD_W, CARD_HEADER_H, 256, 256);
+            g.fill(cx, cy + CARD_HEADER_H, cx + CARD_W, cy + ch - 1, bodyBgColor);
+            g.hLine(cx, cx + CARD_W - 1, cy + ch - 1, dividerColor);
+
+            // Render 3D Drive / ECO Storage System icon on the left of the card header.
             var iconPose = g.pose();
             iconPose.pushPose();
             iconPose.translate(cx + 2, cy + 2, 0);
@@ -552,19 +599,22 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
             long usedBytes = 0, totalBytes = 0, usedTypes = 0, totalTypes = 0;
             boolean hasInfiniteCell = false;
-            int slotCount = card.drive().slotCount();
-            int slotOffset = card.drive().slotOffset();
-            for (int slot = 0; slot < DriveListPacket.CELLS_PER_DRIVE; slot++) {
-                int sx = cx + 3 + 18 * (slot % 5);
-                int sy = cy + 15 + 18 * (slot / 5);
-                if (slot >= slotCount) {
-                    g.fill(sx, sy, sx + 16, sy + 16, DISABLED_SLOT_SHADE);
-                    continue;
-                }
+            int slotCount = card.drive().cells().size();
+            boolean useEcoSlotBg = card.drive().ecoDrive() && ecoLoaded;
+            for (int slot = 0; slot < slotCount; slot++) {
+                int sx = cx + 3 + SLOT_PITCH * (slot % SLOT_COLS);
+                int sy = cy + 15 + SLOT_PITCH * (slot / SLOT_COLS);
+                // Draw slot background cell square.
+                g.fill(sx, sy, sx + 16, sy + 16, slotBgColor);
+
                 var stack = card.stacks()[slot];
-                var cell = slot < card.drive().cells().size() ? card.drive().cells().get(slot) : DriveListPacket.Cell.EMPTY;
+                var cell = card.drive().cells().get(slot);
                 if (stack.isEmpty()) {
-                    Icon.BACKGROUND_STORAGE_CELL.getBlitter().dest(sx, sy).opacity(0.4f).blit(g);
+                    if (useEcoSlotBg) {
+                        g.blit(ECO_STORAGE_WIDGET, sx, sy, 0, 52, 16, 16, 256, 256);
+                    } else {
+                        Icon.BACKGROUND_STORAGE_CELL.getBlitter().dest(sx, sy).opacity(0.4f).blit(g);
+                    }
                 } else {
                     g.renderItem(stack, sx, sy);
                     usedBytes += cell.usedBytes();
@@ -576,13 +626,12 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     }
                     drawCellUsage(g, sx, sy, cell);
                 }
-                boolean selected = hasSelection && selectedPos == card.drive().pos()
-                        && selectedSlot == slotOffset + slot;
+                boolean selected = hasSelection && selectedPos == card.drive().pos() && selectedSlot == slot;
                 boolean hovered = hit != null && hit[0] == index && hit[1] == slot;
                 if (selected) {
                     var pose = g.pose();
                     pose.pushPose();
-                    pose.translate(0, 0, 200);
+                    pose.translate(0, 0, 210);
                     g.renderOutline(sx - 1, sy - 1, 18, 18, SELECTED);
                     pose.popPose();
                 }
@@ -595,62 +644,126 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     hoveredDrawerCoords = null;
                 }
             }
-            // White outer border specifically around the 5x2 cell slot grid.
-            g.renderOutline(cx + 2, cy + 14, 92, 38, borderColor);
 
-            if (totalBytes > 0) {
-                drawBar(g, cx + 97, cy + 16, BAR_U, usedBytes, totalBytes);
-            } else if (hasInfiniteCell) {
-                drawBar(g, cx + 97, cy + 16, BAR_U, 1, 1);
-            }
-            if (totalTypes > 0) {
-                drawBar(g, cx + 104, cy + 16, BAR_U + 4, usedTypes, totalTypes);
-            } else if (hasInfiniteCell) {
-                drawBar(g, cx + 104, cy + 16, BAR_U + 4, 1, 1);
-            }
+            // Tight dynamic white border hugging ONLY the actual slots (zero bottom/right gap).
+            drawTightSlotGridBorder(g, cx, cy, slotCount, borderColor);
 
-            if (in(mouseX, mouseY, cx + 96, cy + 15, 5, 34) && mouseY < listBottom()) {
-                String bytesStr = totalBytes > 0 ? (usedBytes + " / " + totalBytes) : (hasInfiniteCell ? "∞" : "0 / 0");
-                currentTooltip = List.of(Component.translatable("gui.ae2.BytesUsed", bytesStr));
-                currentTooltipArea = new Rect2i(cx + 96, cy + 15, 5, 34);
-            } else if (in(mouseX, mouseY, cx + 103, cy + 15, 5, 34) && mouseY < listBottom()) {
-                String typesStr = totalTypes > 0 ? (usedTypes + " / " + totalTypes) : (hasInfiniteCell ? "∞" : "0 / 0");
-                currentTooltip = List.of(Component.translatable("gui.ae2.Types").append(": " + typesStr));
-                currentTooltipArea = new Rect2i(cx + 103, cy + 15, 5, 34);
+            // Two vertical usage bars on the right, pixel-for-pixel matching the white border height.
+            int barTop = cy + 14;
+            int barOuterH = card.rows() * SLOT_PITCH;
+            drawVerticalBar(g, cx + 96, barTop, barOuterH, borderColor,
+                    totalBytes > 0 ? (double) usedBytes / totalBytes : (hasInfiniteCell ? 1.0 : 0.0),
+                    true, hasInfiniteCell && totalBytes <= 0);
+            drawVerticalBar(g, cx + 103, barTop, barOuterH, borderColor,
+                    totalTypes > 0 ? (double) usedTypes / totalTypes : (hasInfiniteCell ? 1.0 : 0.0),
+                    false, hasInfiniteCell && totalTypes <= 0);
+
+            if (mouseY >= visibleTop && mouseY < visibleBottom) {
+                if (in(mouseX, mouseY, cx + 96, barTop, 5, barOuterH)) {
+                    String bytesStr = totalBytes > 0 ? (usedBytes + " / " + totalBytes) : (hasInfiniteCell ? "∞" : "0 / 0");
+                    currentTooltip = List.of(Component.translatable("gui.ae2.BytesUsed", bytesStr));
+                    currentTooltipArea = new Rect2i(cx + 96, barTop, 5, barOuterH);
+                } else if (in(mouseX, mouseY, cx + 103, barTop, 5, barOuterH)) {
+                    String typesStr = totalTypes > 0 ? (usedTypes + " / " + totalTypes) : (hasInfiniteCell ? "∞" : "0 / 0");
+                    currentTooltip = List.of(Component.translatable("gui.ae2.Types").append(": " + typesStr));
+                    currentTooltipArea = new Rect2i(cx + 103, barTop, 5, barOuterH);
+                }
             }
         }
     }
 
-    private void drawBar(GuiGraphics g, int bx, int by, int u, long used, long total) {
-        if (total <= 0 || used <= 0) {
+    /**
+     * Draws a tight 1px white outline around exactly {@code slotCount} slots arranged in 5-column rows.
+     * Supports single partial rows (e.g. 3 slots -> 54x18), full rectangles, and multi-row stepped polygons
+     * (e.g. 13 slots -> 5+5+3).
+     */
+    private static void drawTightSlotGridBorder(GuiGraphics g, int cx, int cy, int slotCount, int borderColor) {
+        if (slotCount <= 0) {
             return;
         }
-        int h = (int) Math.max(1, Math.min(BAR_H, Math.round(BAR_H * (double) used / total)));
-        g.blit(PANEL_TEXTURE, bx, by + BAR_H - h, u, BAR_V + BAR_H - h, 3, h, 256, 256);
+        int rows = (slotCount + SLOT_COLS - 1) / SLOT_COLS;
+        int lastCols = slotCount % SLOT_COLS == 0 ? SLOT_COLS : slotCount % SLOT_COLS;
+        int left = cx + 2;
+        int top = cy + 14;
+        int bottom = cy + 14 + rows * SLOT_PITCH - 1;
+        if (rows == 1) {
+            int w = lastCols * SLOT_PITCH;
+            g.renderOutline(left, top, w, SLOT_PITCH, borderColor);
+            return;
+        }
+        int fullRight = cx + 2 + SLOT_COLS * SLOT_PITCH - 1;
+        if (lastCols == SLOT_COLS) {
+            g.renderOutline(left, top, SLOT_COLS * SLOT_PITCH, rows * SLOT_PITCH, borderColor);
+            return;
+        }
+        int partialRight = cx + 2 + lastCols * SLOT_PITCH - 1;
+        int midY = cy + 14 + (rows - 1) * SLOT_PITCH - 1;
+        g.hLine(left, fullRight, top, borderColor);
+        g.vLine(left, top, bottom, borderColor);
+        g.vLine(fullRight, top, midY, borderColor);
+        g.hLine(partialRight, fullRight, midY, borderColor);
+        g.vLine(partialRight, midY, bottom, borderColor);
+        g.hLine(left, partialRight, bottom, borderColor);
     }
 
+    private static void drawVerticalBar(GuiGraphics g, int bx, int by, int outerH, int borderColor,
+                                        double ratio, boolean isBytes, boolean infiniteFull) {
+        if (outerH < 4) {
+            return;
+        }
+        g.renderOutline(bx, by, 5, outerH, borderColor);
+        int innerH = outerH - 2;
+        g.fill(bx + 1, by + 1, bx + 4, by + 1 + innerH, 0xFF4F556B);
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        if (clamped <= 0.0) {
+            return;
+        }
+        int fillH = Math.max(1, Math.min(innerH, (int) Math.round(innerH * clamped)));
+        int fillColor;
+        if (infiniteFull) {
+            fillColor = isBytes ? 0xFF3CE85A : 0xFF33C4FF;
+        } else if (isBytes) {
+            fillColor = clamped >= 0.95 ? 0xFFFF4545 : clamped >= 0.75 ? 0xFFFFB830 : 0xFF3CE85A;
+        } else {
+            fillColor = clamped >= 1.0 ? 0xFFFF4545 : 0xFF33C4FF;
+        }
+        g.fill(bx + 1, by + 1 + innerH - fillH, bx + 4, by + 1 + innerH, fillColor);
+    }
+
+    /** Renders a high-contrast 2px capacity bar inside the bottom of the 16x16 slot (above the item icon). */
     private static void drawCellUsage(GuiGraphics g, int sx, int sy, DriveListPacket.Cell cell) {
         int barX = sx + 1;
         int barWidth = 14;
-        int byteWidth;
-        int typeWidth;
+        double byteRatio;
+        double typeRatio;
         if (cell.infiniteFull() && cell.totalBytes() <= 0) {
-            byteWidth = barWidth;
-            typeWidth = barWidth;
+            byteRatio = 1.0;
+            typeRatio = 1.0;
         } else {
-            byteWidth = cell.totalBytes() > 0
-                    ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedBytes() / cell.totalBytes())) : 0;
-            typeWidth = cell.totalTypes() > 0
-                    ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedTypes() / cell.totalTypes())) : 0;
+            byteRatio = cell.totalBytes() > 0 ? Math.min(1.0, (double) cell.usedBytes() / cell.totalBytes()) : 0.0;
+            typeRatio = cell.totalTypes() > 0 ? Math.min(1.0, (double) cell.usedTypes() / cell.totalTypes()) : 0.0;
         }
-        g.fill(barX, sy + 16, barX + barWidth, sy + 17, 0xB0202430);
-        g.fill(barX, sy + 17, barX + barWidth, sy + 18, 0xB0202430);
+        int byteWidth = byteRatio > 0.0 ? Math.max(1, Math.min(barWidth, (int) Math.round(barWidth * byteRatio))) : 0;
+        int typeWidth = typeRatio > 0.0 ? Math.max(1, Math.min(barWidth, (int) Math.round(barWidth * typeRatio))) : 0;
+
+        int byteColor = (cell.infiniteFull() && cell.totalBytes() <= 0)
+                ? 0xFF3CE85A
+                : (byteRatio >= 0.95 ? 0xFFFF4545 : byteRatio >= 0.75 ? 0xFFFFB830 : 0xFF3CE85A);
+        int typeColor = (cell.infiniteFull() && cell.totalBytes() <= 0)
+                ? 0xFF33C4FF
+                : (typeRatio >= 1.0 ? 0xFFFF4545 : 0xFF33C4FF);
+
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 200);
+        g.fill(barX, sy + 14, barX + barWidth, sy + 16, 0xE0141822);
         if (byteWidth > 0) {
-            g.fill(barX, sy + 16, barX + byteWidth, sy + 17, 0xFF6DBA78);
+            g.fill(barX, sy + 14, barX + byteWidth, sy + 15, byteColor);
         }
         if (typeWidth > 0) {
-            g.fill(barX, sy + 17, barX + typeWidth, sy + 18, 0xFF65A9E8);
+            g.fill(barX, sy + 15, barX + typeWidth, sy + 16, typeColor);
         }
+        pose.popPose();
     }
 
     public boolean renderRichTooltip(GuiGraphics g, int mouseX, int mouseY) {
@@ -759,15 +872,12 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         }
 
         var cell = hasSelection ? findCell(selectedPos, selectedSlot) : null;
-        var card = hasSelection ? findCardForSlot(selectedPos, selectedSlot) : null;
+        var card = hasSelection ? findCard(selectedPos) : null;
         ItemStack drawerCellStack = ItemStack.EMPTY;
         if (d != null && !d.cellStack().isEmpty()) {
             drawerCellStack = d.cellStack();
-        } else if (cell != null && card != null) {
-            int localSlot = selectedSlot - card.drive().slotOffset();
-            if (localSlot >= 0 && localSlot < card.stacks().length) {
-                drawerCellStack = card.stacks()[localSlot];
-            }
+        } else if (cell != null && card != null && selectedSlot >= 0 && selectedSlot < card.stacks().length) {
+            drawerCellStack = card.stacks()[selectedSlot];
         }
         if (!drawerCellStack.isEmpty()) {
             g.renderItem(drawerCellStack, dx + 4, dy + 17);
@@ -777,6 +887,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 hoveredCell = cell;
                 hoveredDrawerCoords = card != null ? card.coords() : BlockPos.of(selectedPos).toShortString();
             }
+        } else if (card != null && card.drive().ecoDrive() && ecoLoaded) {
+            g.blit(ECO_STORAGE_WIDGET, dx + 4, dy + 17, 0, 52, 16, 16, 256, 256);
         } else {
             Icon.BACKGROUND_STORAGE_CELL.getBlitter().dest(dx + 4, dy + 17).opacity(0.4f).blit(g);
         }
@@ -987,13 +1099,12 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 }
                 return true;
             }
-            int localSlot = hit[1];
-            int globalSlot = card.drive().slotOffset() + localSlot;
-            var cell = localSlot < card.drive().cells().size()
-                    ? card.drive().cells().get(localSlot) : DriveListPacket.Cell.EMPTY;
+            int slot = hit[1];
+            var cell = slot < card.drive().cells().size()
+                    ? card.drive().cells().get(slot) : DriveListPacket.Cell.EMPTY;
             boolean filled = !cell.isEmpty();
             if (button == 1 && filled && carried.get().isEmpty()) {
-                if (prevHasSelection && prevSelectedPos == pos && prevSelectedSlot == globalSlot) {
+                if (prevHasSelection && prevSelectedPos == pos && prevSelectedSlot == slot) {
                     // Already closed above — right-clicking the selected cell toggles it closed.
                     return true;
                 }
@@ -1002,13 +1113,13 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 }
                 hasSelection = true;
                 selectedPos = pos;
-                selectedSlot = globalSlot;
+                selectedSlot = slot;
                 detail = null;
                 localConfig.clear();
                 updateConfigRange();
-                send(DriveActionPacket.Action.SELECT, pos, globalSlot, 0, null);
+                send(DriveActionPacket.Action.SELECT, pos, slot, 0, null);
             } else if (button == 0 || button == 1) {
-                send(DriveActionPacket.Action.CELL_CLICK, pos, globalSlot, Screen.hasShiftDown() ? 1 : 0, null);
+                send(DriveActionPacket.Action.CELL_CLICK, pos, slot, Screen.hasShiftDown() ? 1 : 0, null);
             }
         }
         return true;

@@ -1,5 +1,6 @@
 package com.lhy.wcwt.client.gui.widgets;
 
+import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.ITooltip;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,12 +13,12 @@ import java.util.List;
 
 /**
  * 样板倍增/除法按钮
- * 用于调整样板编码中的数量
+ * 用于调整样板编码中的数量；支持常规 17x16 与折叠紧凑 8x8 两种尺寸。
  */
 public class PatternMultiplierButton extends Button implements ITooltip {
-    private static final ResourceLocation TEXTURE = 
-        ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_states.png");
-    
+    private static final ResourceLocation TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_states.png");
+
     public enum MultiplierType {
         SWAP("⇄", "gui.wcwt.multiplier.swap"),       // 主副切换
         TIMES_2("×2", "gui.wcwt.multiplier.times2"), // x2
@@ -27,26 +28,26 @@ public class PatternMultiplierButton extends Button implements ITooltip {
         DIVIDE_2("÷2", "gui.wcwt.multiplier.divide2"), // /2
         DIVIDE_3("÷3", "gui.wcwt.multiplier.divide3"), // /3
         DIVIDE_5("÷5", "gui.wcwt.multiplier.divide5"); // /5
-        
+
         private final String display;
         private final String translationKey;
-        
+
         MultiplierType(String display, String translationKey) {
             this.display = display;
             this.translationKey = translationKey;
         }
-        
+
         public String getDisplay() {
             return display;
         }
-        
+
         public String getTranslationKey() {
             return translationKey;
         }
     }
-    
+
     private final MultiplierType type;
-    
+
     public PatternMultiplierButton(MultiplierType type, OnPress onPress) {
         this(type, 17, 16, onPress);
     }
@@ -67,30 +68,116 @@ public class PatternMultiplierButton extends Button implements ITooltip {
             int bgSrcX = pressedLook ? 224 : 192;
             int bgSrcY = 160;
             guiGraphics.blit(TEXTURE, getX(), getY(), bgSrcX, bgSrcY, 17, 16, 256, 256);
-        } else {
-            int x0 = getX();
-            int y0 = getY();
-            int fill = pressedLook ? 0xFF6B7390 : 0xFF8B91AC;
-            int topLight = pressedLook ? 0xFF474C63 : 0xFFB8BDD2;
-            int bottomDark = pressedLook ? 0xFFB0B5CA : 0xFF555B75;
-            guiGraphics.fill(x0, y0, x0 + w, y0 + h, 0xFF3E4257);
-            guiGraphics.fill(x0 + 1, y0 + 1, x0 + w - 1, y0 + h - 1, fill);
-            guiGraphics.hLine(x0 + 1, x0 + w - 2, y0 + 1, topLight);
-            guiGraphics.vLine(x0 + 1, y0 + 1, y0 + h - 2, topLight);
-            guiGraphics.hLine(x0 + 1, x0 + w - 2, y0 + h - 2, bottomDark);
-            guiGraphics.vLine(x0 + w - 2, y0 + 1, y0 + h - 2, bottomDark);
+
+            var font = net.minecraft.client.Minecraft.getInstance().font;
+            var text = type.getDisplay();
+            int textColor = pressedLook ? 0xA0A0A0 : 0xFFFFFF;
+            float scale = WcwtTextRendering.scale(1.0F);
+            float textX = getX() + (17 - font.width(text) * scale) / 2.0F;
+            float textY = getY() + (16 - font.lineHeight * scale) / 2.0F + (pressedLook ? 1 : 0);
+            WcwtTextRendering.drawString(guiGraphics, font, text, textX, textY, textColor, true);
+            return;
         }
 
-        // 在按钮上绘制文本
-        var font = net.minecraft.client.Minecraft.getInstance().font;
-        var text = type.getDisplay();
-        int textColor = pressedLook ? 0xE6E6E6 : 0xFFFFFF;
+        // Compact 8x8 button matching AE2 toolbar button style (same as uncollapsed manual mode buttons).
+        Icon bgIcon = pressedLook ? Icon.TOOLBAR_BUTTON_BACKGROUND_HOVER : Icon.TOOLBAR_BUTTON_BACKGROUND;
+        bgIcon.getBlitter().dest(getX(), getY(), w, h).blit(guiGraphics);
 
-        float baseScale = (w == 17 && h == 16) ? 1.0F : 0.72F;
-        float scale = WcwtTextRendering.scale(baseScale);
-        float textX = getX() + (w - font.width(text) * scale) / 2.0F;
-        float textY = getY() + (h - font.lineHeight * scale) / 2.0F + (pressedLook ? 0.5F : 0.0F);
-        WcwtTextRendering.drawString(guiGraphics, font, text, textX, textY, textColor, true);
+        renderMiniGlyph(guiGraphics, getX(), getY(), w, h, pressedLook);
+    }
+
+    private void renderMiniGlyph(GuiGraphics g, int x, int y, int w, int h, boolean hovered) {
+        String[] glyph = miniGlyphPattern(type);
+        int glyphH = glyph.length;
+        int glyphW = glyph[0].length();
+        int color = hovered ? 0xFFF2F6FF : 0xFFFFFFFF;
+        int shadow = 0xAA2A2E3D;
+        var pose = g.pose();
+        pose.pushPose();
+        // Draw at 0.5x GUI scale inside the 6x6 inner region -> 12x12 sub-pixel canvas for razor-sharp symbols.
+        float drawX = x + (w - glyphW * 0.5F) * 0.5F;
+        float drawY = y + (h - glyphH * 0.5F) * 0.5F;
+        pose.translate(drawX, drawY, 0);
+        pose.scale(0.5F, 0.5F, 1.0F);
+        for (int row = 0; row < glyphH; row++) {
+            String line = glyph[row];
+            for (int col = 0; col < glyphW; col++) {
+                if (line.charAt(col) == '#') {
+                    g.fill(col + 1, row + 1, col + 2, row + 2, shadow);
+                }
+            }
+        }
+        for (int row = 0; row < glyphH; row++) {
+            String line = glyph[row];
+            for (int col = 0; col < glyphW; col++) {
+                if (line.charAt(col) == '#') {
+                    g.fill(col, row, col + 1, row + 1, color);
+                }
+            }
+        }
+        pose.popPose();
+    }
+
+    private static String[] miniGlyphPattern(MultiplierType type) {
+        return switch (type) {
+            case EQUALS_1 -> new String[] {
+                    "......#..",
+                    "####.##..",
+                    "......#..",
+                    "####..#..",
+                    ".....###."
+            };
+            case SWAP -> new String[] {
+                    ".....#...",
+                    "#######..",
+                    ".....#...",
+                    "..#......",
+                    ".#######.",
+                    "..#......"
+            };
+            case TIMES_2 -> new String[] {
+                    "......###",
+                    "#...#...#",
+                    ".#.#..###",
+                    "..#...#..",
+                    ".#.#..###"
+            };
+            case TIMES_3 -> new String[] {
+                    "......###",
+                    "#...#...#",
+                    ".#.#..###",
+                    "..#.....#",
+                    ".#.#..###"
+            };
+            case TIMES_5 -> new String[] {
+                    "......###",
+                    "#...#.#..",
+                    ".#.#..###",
+                    "..#.....#",
+                    ".#.#..###"
+            };
+            case DIVIDE_2 -> new String[] {
+                    "..#...###",
+                    "........#",
+                    "#####.###",
+                    "......#..",
+                    "..#...###"
+            };
+            case DIVIDE_3 -> new String[] {
+                    "..#...###",
+                    "........#",
+                    "#####.###",
+                    "........#",
+                    "..#...###"
+            };
+            case DIVIDE_5 -> new String[] {
+                    "..#...###",
+                    "......#..",
+                    "#####.###",
+                    "........#",
+                    "..#...###"
+            };
+        };
     }
 
     @Override
@@ -102,12 +189,12 @@ public class PatternMultiplierButton extends Button implements ITooltip {
     public Rect2i getTooltipArea() {
         return new Rect2i(getX(), getY(), getWidth(), getHeight());
     }
-    
+
     @Override
     public boolean isTooltipAreaVisible() {
         return visible;
     }
-    
+
     public MultiplierType getType() {
         return type;
     }

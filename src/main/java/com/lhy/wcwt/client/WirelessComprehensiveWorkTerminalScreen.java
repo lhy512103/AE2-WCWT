@@ -1254,7 +1254,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         collapsedMultiplierButtons = new PatternMultiplierButton[types.length];
         for (int i = 0; i < types.length; i++) {
             var type = types[i];
-            var btn = new PatternMultiplierButton(type, 14, 10,
+            var btn = new PatternMultiplierButton(type, 8, 8,
                     b -> PacketDistributor.sendToServer(new PatternMultiplierPacket(type, true)));
             btn.visible = false;
             btn.active = false;
@@ -3099,8 +3099,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 for (var drive : lastDriveList) {
                     if (drive.pos() == pos) {
                         updated.add(new com.lhy.wcwt.network.DriveListPacket.Drive(
-                                drive.pos(), drive.slotOffset(), drive.slotCount(),
-                                drive.name(), drive.dimension(), value, drive.blockIcon(), drive.cells()));
+                                drive.pos(), drive.name(), drive.dimension(), value,
+                                drive.ecoDrive(), drive.blockIcon(), drive.cells()));
                     } else {
                         updated.add(drive);
                     }
@@ -3241,19 +3241,20 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             encodePatternButton.visible = true;
         }
         updatePatternEncodingOptionButtons();
+        boolean showCollapsedMultipliers = collapsedLayout && patternEncodingMode == EncodingMode.PROCESSING;
         if (cycleProcessingOutputButton != null) {
-            cycleProcessingOutputButton.visible = menu.canCycleProcessingOutputs();
+            cycleProcessingOutputButton.visible = !showCollapsedMultipliers && menu.canCycleProcessingOutputs();
             var bg = getPatternEncodingBackgroundOrigin();
             cycleProcessingOutputButton.setX(leftPos + bg.left() + 90);
             cycleProcessingOutputButton.setY(topPos + bg.top() + 6);
         }
         if (collapsedMultiplierButtons != null) {
-            boolean showCollapsedMultipliers = collapsedLayout && patternEncodingMode == EncodingMode.PROCESSING;
             var outBase = mainLayout.slot("PROCESSING_OUTPUTS",
                     new ExtendedPanelLayout.Rect(277, imageHeight - 170, 16, 16), imageWidth, imageHeight);
-            int col0X = leftPos + outBase.left() - 30;
-            int col1X = leftPos + outBase.left() - 15;
-            int baseY = topPos + outBase.top() + 10;
+            int shiftedOutX = outBase.left() - 4;
+            int leftColX = leftPos + shiftedOutX - 11;
+            int rightColX = leftPos + shiftedOutX + 18;
+            int baseY = topPos + outBase.top() + 4;
             for (int i = 0; i < collapsedMultiplierButtons.length; i++) {
                 var btn = collapsedMultiplierButtons[i];
                 if (btn == null) {
@@ -3261,8 +3262,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 }
                 int col = i / 4;
                 int row = i % 4;
-                btn.setX(col == 0 ? col0X : col1X);
-                btn.setY(baseY + row * 11);
+                btn.setX(col == 0 ? leftColX : rightColX);
+                btn.setY(baseY + row * 13);
                 btn.visible = showCollapsedMultipliers;
                 btn.active = showCollapsedMultipliers;
             }
@@ -3298,8 +3299,13 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             processingMaterialsMergeButton.active = showMerge;
             processingMaterialsMergeButton.setMergeEnabled(menu.isProcessingMaterialsMerge());
             if (showMerge && clearPatternEncodingButton != null && clearPatternEncodingButton.visible) {
-                processingMaterialsMergeButton.setX(clearPatternEncodingButton.getX() + 10);
-                processingMaterialsMergeButton.setY(clearPatternEncodingButton.getY());
+                if (collapsedLayout) {
+                    processingMaterialsMergeButton.setX(clearPatternEncodingButton.getX());
+                    processingMaterialsMergeButton.setY(clearPatternEncodingButton.getY() + 10);
+                } else {
+                    processingMaterialsMergeButton.setX(clearPatternEncodingButton.getX() + 10);
+                    processingMaterialsMergeButton.setY(clearPatternEncodingButton.getY());
+                }
             }
         }
 
@@ -3450,6 +3456,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private void updatePatternEncodingOutputSlots(List<Slot> slots, boolean visible, int scroll) {
         var base = mainLayout.slot("PROCESSING_OUTPUTS",
                 new ExtendedPanelLayout.Rect(270, imageHeight - 216, 18, 18), imageWidth, imageHeight);
+        int outputX = collapsedLayout ? base.left() - 4 : base.left();
         for (int i = 0; i < slots.size(); i++) {
             var slot = slots.get(i);
             int effectiveRow = i - scroll;
@@ -3458,7 +3465,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 appEngSlot.setActive(slotVisible);
             }
             if (slotVisible) {
-                slot.x = base.left();
+                slot.x = outputX;
                 slot.y = base.top() + effectiveRow * 18;
             } else {
                 hidePatternEncodingSlot(slot);
@@ -4685,10 +4692,19 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             case STONECUTTING -> 140;
         };
         int topCrop = collapsedLayout ? 2 : 0;
-        guiGraphics.blit(AE2_PATTERN_MODES_TEXTURE,
-                offsetX + inputBase.left() + PATTERN_ENCODING_BG_X_OFFSET_FROM_INPUT,
-                offsetY + inputBase.top() + PATTERN_ENCODING_BG_Y_OFFSET_FROM_INPUT + topCrop,
-                srcX, srcY + topCrop, PATTERN_ENCODING_BG_WIDTH, PATTERN_ENCODING_BG_HEIGHT - topCrop, 256, 256);
+        int bgX = offsetX + inputBase.left() + PATTERN_ENCODING_BG_X_OFFSET_FROM_INPUT;
+        int bgY = offsetY + inputBase.top() + PATTERN_ENCODING_BG_Y_OFFSET_FROM_INPUT + topCrop;
+        int drawH = PATTERN_ENCODING_BG_HEIGHT - topCrop;
+        if (collapsedLayout && patternEncodingMode == EncodingMode.PROCESSING) {
+            // Shift the processing output column 4px left so two 8x8 multiplier columns fit cleanly on both sides.
+            guiGraphics.blit(AE2_PATTERN_MODES_TEXTURE, bgX, bgY, srcX, srcY + topCrop, 96, drawH, 256, 256);
+            guiGraphics.blit(AE2_PATTERN_MODES_TEXTURE, bgX + 96, bgY, srcX + 100, srcY + topCrop, 18, drawH, 256, 256);
+            guiGraphics.blit(AE2_PATTERN_MODES_TEXTURE, bgX + 114, bgY, srcX + 118, srcY + topCrop, 6, drawH, 256, 256);
+            guiGraphics.blit(AE2_PATTERN_MODES_TEXTURE, bgX + 120, bgY, srcX + 120, srcY + topCrop, 4, drawH, 256, 256);
+        } else {
+            guiGraphics.blit(AE2_PATTERN_MODES_TEXTURE,
+                    bgX, bgY, srcX, srcY + topCrop, PATTERN_ENCODING_BG_WIDTH, drawH, 256, 256);
+        }
         if (patternEncodingMode == EncodingMode.STONECUTTING) {
             renderStonecuttingResults(guiGraphics, offsetX, offsetY, inputBase);
         }

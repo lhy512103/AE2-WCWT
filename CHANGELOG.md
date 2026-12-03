@@ -13,6 +13,7 @@
 7. Updated: Just Enough Characters runtime dependency updated to file 9163765 and enabled in runClientEMI.
 8. Fixed: Manual stonecutter, smithing, and anvil result clicks match AE2 crafting semantics (Shift crafts one stack, Space crafts a full inventory, right-click crafts one stack to cursor); collapsed smithing clear buttons match anvil layout, uncollapsed mode buttons restore button backgrounds with stonecutter controls shifted left 4px, and collapsed pattern encoding trims 2px off the top background bar; drive panel immediately reflects priority edits, sorts drives by descending priority, renders a 3D drive icon and white border per card, uses standard slot hover highlights and rich AE2 cell tooltips with stored item previews, supports JEI and EMI green drop highlights in the workbench drawer, and fixes workbench ghost tooltips rendering behind items.
 9. Fixed: Manual stonecutter space-click crafting fills the player inventory reliably by aligning result slots with AE2 pickup guards and player inventory insertion, resizes uncollapsed manual mode buttons to match the clear button while displaying the active mode, shifts uncollapsed stonecutter controls 1px left, adds self-contained two-column processing multiplier buttons in collapsed mode, moves the drive panel white outline to the cell grid, switches hover highlights to AE2 style, syncs full cell stacks for complete tooltips in both the drive list and cell workbench drawer, shows full usage bars and workbench battery for infinite cells, blocks non-editable cells from opening the workbench and toggles the drawer closed on repeated right-click, dims disabled workbench slots, adds header coordinate tooltips with clickable teleport chat links and custom-name compatibility, adds optional Neo ECO AE storage subsystem support, and adds a bookmark import button to the cell workbench drawer.
+10. Optimized: Compact collapsed processing multiplier buttons now match the 8x8 toolbar button style and flank both sides of the processing output slots; the drive panel groups each drive or Neo ECO AE storage subsystem as a single variable-height entry for its real slot count (including 20-slot extended drives) with immediate priority sync, draws high-contrast per-cell usage bars inside each slot, fits the white border and right-side usage bars tightly to the actual slot layout, and uses the Neo ECO AE cell slot silhouette for empty ECO drive slots.
 
 ### 中文
 
@@ -25,6 +26,7 @@
 7. 更新：升级拼音搜索模组运行时依赖版本并在本地客户端环境启用。
 8. 修复：对齐原版手工合成的快捷批量合成键位，调整折叠锻造台、未折叠切换按钮底图与切石机按钮布局及折叠编码区顶边裁切，修复驱动器优先级实时刷新、按优先级降序排序、标题三维图标、列表白框、标准悬停高亮、完整元件提示、拖拽绿色高亮与标记提示被遮挡问题。
 9. 新增与修复：修复手动切石机空格批量合成至装满背包的问题，调整未折叠模式按钮尺寸为与取走按钮一致并显示当前模式及切石机按钮左移一像素，新增折叠模式独立双列处理样板倍增按钮，将驱动器白框移至元件槽区域并对齐应用能源悬停高亮，同步完整元件数据以自动兼容各类元件在列表与工作台中的完整提示并修复无限元件容量条与电池显示，禁止不可编辑元件打开工作台且再次右键已选元件时关闭抽屉并灰显未启用配置槽，支持驱动器标题悬停显示坐标、点击发送可传送坐标与重命名兼容，新增生态存储子系统驱动器兼容及一键导入收藏栏至元件配置按钮。
+10. 优化与修复：将折叠模式处理样板双列倍增按钮改为同款八像素工具栏底图并分布于输出槽左右两侧，驱动器面板改为按实际槽位数合并为单组动态高度卡片以完整显示二十格扩展驱动器与多槽生态存储子系统并即时同步真实优先级，将元件容量条移入槽位内部并提升配色对比度，按实际槽位形状紧贴绘制白框并与右侧双竖条等高对齐，生态驱动器空槽改用原生元件槽位底图。
 
 ## v1.3.12
 

@@ -32,7 +32,10 @@ public class WcwtDrivePrioritySubScreen
         this.lastSent = current;
 
         var icon = getMenu().getHost().getMainMenuIcon();
-        widgets.add("back", new TabButton(Icon.BACK, icon.getHoverName(), btn -> returnToParent()));
+        widgets.add("back", new TabButton(Icon.BACK, icon.getHoverName(), btn -> {
+            save();
+            returnToParent();
+        }));
 
         priority = widgets.addNumberEntryWidget("priority", NumberEntryType.UNITLESS);
         priority.setTextFieldStyle(style.getWidget("priorityInput"));
