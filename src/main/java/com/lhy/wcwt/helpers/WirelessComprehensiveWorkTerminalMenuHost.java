@@ -85,6 +85,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     public static final ResourceLocation INV_RESONATING_PATTERN_CACHE = ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "resonating_pattern_cache");
     public static final ResourceLocation INV_MANUAL_SMITHING = ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "manual_smithing");
     public static final ResourceLocation INV_MANUAL_ANVIL = ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "manual_anvil");
+    public static final ResourceLocation INV_MANUAL_STONECUTTER = ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "manual_stonecutter");
     public static final ResourceLocation INV_TRASH = ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "trash");
     /** 缠绕态奇点槽位库存标识（与 ae2wtlib 保持一致，复用其 ResourceLocation） */
     public static final ResourceLocation INV_SINGULARITY = ResourceLocation.fromNamespaceAndPath("ae2wtlib", "singularity");
@@ -134,6 +135,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private final SupplierInternalInventory<InternalInventory> manualSmithingInv;
     // 左上手动铁砧工作区 - 2个槽位
     private final SupplierInternalInventory<InternalInventory> manualAnvilInv;
+    // 左上手动切石机工作区 - 1个槽位
+    private final SupplierInternalInventory<InternalInventory> manualStonecutterInv;
     private final AppEngInternalInventory trashInv = new AppEngInternalInventory(27);
     private final ConfigInventory magnetPickupConfig = ConfigInventory.configTypes(27)
             .changeListener(this::updateMagnetPickupConfig)
@@ -178,6 +181,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private boolean processingMaterialsMerge;
     /** 左上铁砧工作区当前命名文本。 */
     private String manualAnvilName;
+    /** 终端界面是否折叠，持久化到终端物品自身。 */
+    private boolean terminalCollapsed;
     
     public WirelessComprehensiveWorkTerminalMenuHost(ItemWT item, Player player,
                                                       ItemMenuHostLocator locator,
@@ -253,6 +258,10 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
                 new StackDependentSupplier<>(
                         this::getItemStack,
                         stack -> createInventory(player, stack, "manual_anvil", 2)));
+        this.manualStonecutterInv = new SupplierInternalInventory<>(
+                new StackDependentSupplier<>(
+                        this::getItemStack,
+                        stack -> createInventory(player, stack, "manual_stonecutter", 1)));
         patternEncodingLogic.readFromNBT(getItemStack().getOrDefault(AE2wtlibComponents.PATTERN_ENCODING_LOGIC, new net.minecraft.nbt.CompoundTag()),
                 player.registryAccess());
         magnetPickupConfig.readFromChildTag(getItemStack().getOrDefault(AE2wtlibComponents.PICKUP_CONFIG, new CompoundTag()),
@@ -275,6 +284,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         this.processingMaterialsMerge = getItemStack().getOrDefault(
                 ModComponents.PROCESSING_MATERIALS_MERGE.get(), false);
         this.manualAnvilName = getItemStack().getOrDefault(ModComponents.MANUAL_ANVIL_NAME.get(), "");
+        this.terminalCollapsed = getItemStack().getOrDefault(ModComponents.TERMINAL_COLLAPSED.get(), false);
         if (DEBUG_TOOLKIT) {
             WcwtMod.LOGGER.info("WCWT toolkit debug: host init player={}, locator={}",
                     player.getScoreboardName(), locator);
@@ -905,6 +915,15 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         this.manualAnvilName = name == null ? "" : name;
         getItemStack().set(ModComponents.MANUAL_ANVIL_NAME.get(), this.manualAnvilName);
     }
+
+    public boolean isTerminalCollapsed() {
+        return terminalCollapsed;
+    }
+
+    public void setTerminalCollapsed(boolean collapsed) {
+        this.terminalCollapsed = collapsed;
+        getItemStack().set(ModComponents.TERMINAL_COLLAPSED.get(), collapsed);
+    }
     
     private static InternalInventory createCraftingInventory(Player player, ItemStack stack) {
         var inventory = new AppEngInternalInventory(new InternalInventoryHost() {
@@ -954,6 +973,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
             return manualSmithingInv;
         } else if (id.equals(INV_MANUAL_ANVIL)) {
             return manualAnvilInv;
+        } else if (id.equals(INV_MANUAL_STONECUTTER)) {
+            return manualStonecutterInv;
         } else if (id.equals(INV_TRASH)) {
             return trashInv;
         } else {
@@ -1243,6 +1264,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
             case "resonating_pattern_cache" -> ModComponents.RESONATING_PATTERN_CACHE_INV.get();
             case "manual_smithing" -> ModComponents.MANUAL_SMITHING_INV.get();
             case "manual_anvil" -> ModComponents.MANUAL_ANVIL_INV.get();
+            case "manual_stonecutter" -> ModComponents.MANUAL_STONECUTTER_INV.get();
             default -> throw new IllegalArgumentException("Unknown inventory name: " + inventoryName);
         };
         

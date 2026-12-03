@@ -245,5 +245,9 @@ public class WcwtPackets {
         registrar.playToClient(DriveCellDetailPacket.TYPE, DriveCellDetailPacket.STREAM_CODEC,
                 DriveCellDetailPacket::handle);
         registrar.playToServer(DriveActionPacket.TYPE, DriveActionPacket.STREAM_CODEC, DriveActionPacket::handle);
+        registrar.playToServer(ManualStonecutterRecipePacket.TYPE, ManualStonecutterRecipePacket.STREAM_CODEC,
+                ManualStonecutterRecipePacket::handle);
+        registrar.playToServer(TerminalCollapsePacket.TYPE, TerminalCollapsePacket.STREAM_CODEC,
+                TerminalCollapsePacket::handle);
     }
 }

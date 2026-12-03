@@ -178,7 +178,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     public enum ManualWorkspaceMode {
         CRAFTING,
         SMITHING,
-        ANVIL;
+        ANVIL,
+        STONECUTTER;
 
         public static ManualWorkspaceMode fromOrdinal(int ordinal) {
             if (ordinal < 0 || ordinal >= values().length) {
@@ -217,6 +218,18 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private AppEngSlot manualAnvilLeftSlot;
     private AppEngSlot manualAnvilRightSlot;
     private Slot manualAnvilResultSlot;
+    private AppEngSlot manualStonecutterInputSlot;
+    private Slot manualStonecutterResultSlot;
+    private final ResultContainer manualStonecutterResultContainer = new ResultContainer();
+    private final List<RecipeHolder<StonecutterRecipe>> manualStonecutterRecipes = new ArrayList<>();
+    @Nullable
+    private AEItemKey manualStonecutterRecipesInputKey;
+    @Nullable
+    private RecipeManager manualStonecutterRecipesManager;
+    @Nullable
+    private ResourceLocation manualStonecutterRecipeId;
+    private int manualStonecutterSelectedIndex = -1;
+    private boolean syncedTerminalCollapsed;
     private PatternTermSlot patternPreviewSlot;
     private RestrictedInputSlot blankPatternSlot;
     private RestrictedInputSlot encodedPatternSlot;
@@ -575,6 +588,37 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 syncedManualAnvilCost = value;
             }
         });
+        addDataSlot(new net.minecraft.world.inventory.DataSlot() {
+            @Override
+            public int get() {
+                return menuHost != null
+                        ? (menuHost.isTerminalCollapsed() ? 1 : 0)
+                        : (syncedTerminalCollapsed ? 1 : 0);
+            }
+
+            @Override
+            public void set(int value) {
+                syncedTerminalCollapsed = value != 0;
+                if (isClientSide() && menuHost != null) {
+                    menuHost.setTerminalCollapsed(syncedTerminalCollapsed);
+                }
+            }
+        });
+        addDataSlot(new net.minecraft.world.inventory.DataSlot() {
+            @Override
+            public int get() {
+                return manualStonecutterSelectedIndex;
+            }
+
+            @Override
+            public void set(int value) {
+                if (manualStonecutterSelectedIndex != value) {
+                    manualStonecutterSelectedIndex = value;
+                    syncManualStonecutterRecipeIdFromIndex();
+                    updateManualStonecutterResult();
+                }
+            }
+        });
         registerClientAction(TOP_ACTION, TopActionPacket.Action.class, this::handleTopAction);
         registerClientAction(ACTION_CLEAR_MANUAL_TO_PLAYER, this::clearManualWorkspaceToPlayerInventory);
 
@@ -583,6 +627,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (menuHost != null) {
             manualAnvilName = menuHost.getManualAnvilName();
             syncedManualWorkspaceMode = menuHost.getManualWorkspaceMode();
+            syncedTerminalCollapsed = menuHost.isTerminalCollapsed();
         }
         applyManualWorkspaceSlotActivation(ManualWorkspaceMode.fromOrdinal(syncedManualWorkspaceMode));
         updateManualWorkspaceResults();
@@ -762,6 +807,16 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         manualAnvilResultSlot = new ManualAnvilResultSlot();
         addSlot(manualAnvilResultSlot, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RESULT);
+
+        var stonecutterInv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
+        if (stonecutterInv != null) {
+            manualStonecutterInputSlot = new ManualWorkspaceAppEngSlot(stonecutterInv, 0, stack -> true);
+            manualStonecutterInputSlot.setActive(false);
+            addSlot(manualStonecutterInputSlot, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT);
+        }
+
+        manualStonecutterResultSlot = new ManualStonecutterResultSlot();
+        addSlot(manualStonecutterResultSlot, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT);
     }
 
     private static class PlayerArmorSlot extends Slot implements WcwtActivatableSlot {
@@ -1184,6 +1239,41 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
+    private final class ManualStonecutterResultSlot extends Slot implements WcwtActivatableSlot {
+        private boolean active;
+
+        private ManualStonecutterResultSlot() {
+            super(manualStonecutterResultContainer, 0, 0, 0);
+            this.active = false;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return active && !getItem().isEmpty();
+        }
+
+        @Override
+        public void onTake(Player player, ItemStack stack) {
+            takeManualStonecutterResult(player, stack);
+            updateManualWorkspaceResults();
+        }
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public void setWcwtActive(boolean active) {
+            this.active = active;
+        }
+    }
+
     private final class ManualSmithingMenuBridge extends SmithingMenu {
         private ManualSmithingMenuBridge() {
             super(-1, WirelessComprehensiveWorkTerminalMenu.this.getPlayerInventory(), ContainerLevelAccess.NULL);
@@ -1520,6 +1610,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 addIfNotNull(slots, manualAnvilLeftSlot);
                 addIfNotNull(slots, manualAnvilRightSlot);
             }
+            case STONECUTTER -> addIfNotNull(slots, manualStonecutterInputSlot);
         }
         return slots;
     }
@@ -1589,6 +1680,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         updateManualCraftingResult();
         updateManualSmithingResult();
         updateManualAnvilResult();
+        updateManualStonecutterResult();
     }
 
 
@@ -1596,6 +1688,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         boolean crafting = mode == ManualWorkspaceMode.CRAFTING;
         boolean smithing = mode == ManualWorkspaceMode.SMITHING;
         boolean anvil = mode == ManualWorkspaceMode.ANVIL;
+        boolean stonecutter = mode == ManualWorkspaceMode.STONECUTTER;
 
         setManualSlotActive(manualSmithingTemplateSlot, smithing);
         setManualSlotActive(manualSmithingBaseSlot, smithing);
@@ -1605,6 +1698,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         setManualSlotActive(manualAnvilLeftSlot, anvil);
         setManualSlotActive(manualAnvilRightSlot, anvil);
         setManualSlotActive(manualAnvilResultSlot, anvil);
+
+        setManualSlotActive(manualStonecutterInputSlot, stonecutter);
+        setManualSlotActive(manualStonecutterResultSlot, stonecutter);
 
         for (var slot : getSlots(SlotSemantics.CRAFTING_GRID)) {
             setManualSlotActive(slot, crafting);
@@ -1708,6 +1804,169 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         manualAnvilBridge.syncFrom(left, right, manualAnvilName);
         manualAnvilCost = manualAnvilBridge.getCost();
+    }
+
+    public boolean isTerminalCollapsed() {
+        if (menuHost != null) {
+            return menuHost.isTerminalCollapsed();
+        }
+        return syncedTerminalCollapsed;
+    }
+
+    public void setTerminalCollapsed(boolean collapsed) {
+        syncedTerminalCollapsed = collapsed;
+        if (menuHost != null) {
+            menuHost.setTerminalCollapsed(collapsed);
+        }
+        if (!isClientSide()) {
+            broadcastChanges();
+        }
+    }
+
+    @Nullable
+    public Slot getEncodedPatternSlot() {
+        return encodedPatternSlot;
+    }
+
+    public List<RecipeHolder<StonecutterRecipe>> getManualStonecutterRecipes() {
+        updateManualStonecutterRecipes();
+        return manualStonecutterRecipes;
+    }
+
+    @Nullable
+    public ResourceLocation getManualStonecutterRecipeId() {
+        updateManualStonecutterRecipes();
+        return manualStonecutterRecipeId;
+    }
+
+    public void setManualStonecutterRecipeId(@Nullable ResourceLocation recipeId) {
+        updateManualStonecutterRecipes();
+        if (recipeId == null) {
+            manualStonecutterRecipeId = null;
+            manualStonecutterSelectedIndex = -1;
+        } else {
+            int found = -1;
+            for (int i = 0; i < manualStonecutterRecipes.size(); i++) {
+                if (manualStonecutterRecipes.get(i).id().equals(recipeId)) {
+                    found = i;
+                    break;
+                }
+            }
+            manualStonecutterSelectedIndex = found;
+            manualStonecutterRecipeId = found >= 0 ? manualStonecutterRecipes.get(found).id() : null;
+        }
+        updateManualStonecutterResult();
+        if (!isClientSide()) {
+            broadcastChanges();
+        }
+    }
+
+    private void syncManualStonecutterRecipeIdFromIndex() {
+        updateManualStonecutterRecipes();
+        if (manualStonecutterSelectedIndex >= 0 && manualStonecutterSelectedIndex < manualStonecutterRecipes.size()) {
+            manualStonecutterRecipeId = manualStonecutterRecipes.get(manualStonecutterSelectedIndex).id();
+        } else {
+            manualStonecutterRecipeId = null;
+        }
+    }
+
+    private void updateManualStonecutterRecipes() {
+        ItemStack inputStack = ItemStack.EMPTY;
+        if (menuHost != null) {
+            var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
+            if (inv != null) {
+                inputStack = inv.getStackInSlot(0);
+            }
+        }
+        AEItemKey inputKey = inputStack.isEmpty() ? null : AEItemKey.of(inputStack);
+        RecipeManager recipeManager = inputKey == null ? null : getPlayer().level().getRecipeManager();
+        if (Objects.equals(inputKey, manualStonecutterRecipesInputKey)
+                && recipeManager == manualStonecutterRecipesManager) {
+            validateManualStonecutterSelection();
+            return;
+        }
+        manualStonecutterRecipesInputKey = inputKey;
+        manualStonecutterRecipesManager = recipeManager;
+        manualStonecutterRecipes.clear();
+        if (inputKey == null) {
+            manualStonecutterRecipeId = null;
+            manualStonecutterSelectedIndex = -1;
+            return;
+        }
+        var level = getPlayer().level();
+        var recipeInput = new SingleRecipeInput(inputStack.copyWithCount(1));
+        manualStonecutterRecipes.addAll(
+                level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING, recipeInput, level));
+        validateManualStonecutterSelection();
+    }
+
+    private void validateManualStonecutterSelection() {
+        if (manualStonecutterRecipes.isEmpty()) {
+            manualStonecutterRecipeId = null;
+            manualStonecutterSelectedIndex = -1;
+            return;
+        }
+        if (manualStonecutterRecipeId != null) {
+            for (int i = 0; i < manualStonecutterRecipes.size(); i++) {
+                if (manualStonecutterRecipes.get(i).id().equals(manualStonecutterRecipeId)) {
+                    manualStonecutterSelectedIndex = i;
+                    return;
+                }
+            }
+        }
+        if (manualStonecutterSelectedIndex >= 0 && manualStonecutterSelectedIndex < manualStonecutterRecipes.size()) {
+            manualStonecutterRecipeId = manualStonecutterRecipes.get(manualStonecutterSelectedIndex).id();
+            return;
+        }
+        manualStonecutterRecipeId = null;
+        manualStonecutterSelectedIndex = -1;
+    }
+
+    private void updateManualStonecutterResult() {
+        updateManualStonecutterRecipes();
+        if (menuHost == null) {
+            manualStonecutterResultContainer.setItem(0, ItemStack.EMPTY);
+            return;
+        }
+        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
+        if (inv == null || inv.getStackInSlot(0).isEmpty()
+                || manualStonecutterSelectedIndex < 0
+                || manualStonecutterSelectedIndex >= manualStonecutterRecipes.size()) {
+            manualStonecutterResultContainer.setItem(0, ItemStack.EMPTY);
+            return;
+        }
+        var recipe = manualStonecutterRecipes.get(manualStonecutterSelectedIndex);
+        var level = getPlayer().level();
+        ItemStack result = recipe.value().assemble(
+                new SingleRecipeInput(inv.getStackInSlot(0).copyWithCount(1)), level.registryAccess());
+        if (!result.isItemEnabled(level.enabledFeatures())) {
+            manualStonecutterResultContainer.setItem(0, ItemStack.EMPTY);
+            return;
+        }
+        manualStonecutterResultContainer.setRecipeUsed(recipe);
+        manualStonecutterResultContainer.setItem(0, result);
+    }
+
+    private void takeManualStonecutterResult(Player player, ItemStack stack) {
+        var inv = menuHost == null ? null
+                : menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
+        if (inv == null) {
+            return;
+        }
+        ItemStack current = inv.getStackInSlot(0);
+        if (current.isEmpty()) {
+            return;
+        }
+        ItemStack[] before = new ItemStack[] { current.copy() };
+        stack.onCraftedBy(player.level(), player, stack.getCount());
+        manualStonecutterResultContainer.awardUsedRecipes(player, List.of(current.copy()));
+        ItemStack remaining = current.copy();
+        remaining.shrink(1);
+        inv.setItemDirect(0, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_STONECUTTER_TAKE_RESULT, SoundSource.BLOCKS, 1.0F, 1.0F);
+        restockManualWorkspaceInputsAeStyle(inv, before);
+        updateManualStonecutterResult();
     }
 
     private static String normalizeManualAnvilName(String name) {
@@ -2307,7 +2566,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
         }
 
-        boolean preferEditSlot = uploadEnabled && fallbackToEditSlot;
+        boolean preferEditSlot = isTerminalCollapsed() || (uploadEnabled && fallbackToEditSlot);
         if (!preferEditSlot && !editingExisting) {
             Slot cacheSlot = findEmptyPatternCacheSlot();
             if (cacheSlot != null) {
@@ -2754,6 +3013,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             case CRAFTING -> getCraftingMatrix();
             case SMITHING -> menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_SMITHING);
             case ANVIL -> menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_ANVIL);
+            case STONECUTTER -> menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
         };
     }
 
@@ -3360,6 +3620,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 broadcastChanges();
                 return result;
             }
+            if (sourceSlot == manualStonecutterResultSlot) {
+                ItemStack result = quickMoveManualStonecutterResult(player);
+                updateManualWorkspaceResults();
+                broadcastChanges();
+                return result;
+            }
             if (sourceSlot instanceof PatternProviderSlot patternProviderSlot) {
                 return quickMovePatternProviderSlot(player, patternProviderSlot);
             }
@@ -3472,6 +3738,22 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
 
         manualAnvilBridge.takeResult(player, resultStack.copy());
+        return resultStack;
+    }
+
+    private ItemStack quickMoveManualStonecutterResult(Player player) {
+        if (manualStonecutterResultSlot == null
+                || !manualStonecutterResultSlot.hasItem()
+                || !manualStonecutterResultSlot.mayPickup(player)) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack resultStack = manualStonecutterResultSlot.getItem().copy();
+        if (!moveWholeStackToPlayerInventory(resultStack)) {
+            return ItemStack.EMPTY;
+        }
+
+        takeManualStonecutterResult(player, resultStack.copy());
         return resultStack;
     }
 
@@ -3663,6 +3945,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT) {
             return mode != ManualWorkspaceMode.ANVIL;
         }
+        if (semantic == WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT) {
+            return mode != ManualWorkspaceMode.STONECUTTER;
+        }
         return false;
     }
 
@@ -3671,7 +3956,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 || semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_BASE
                 || semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_ADDITION
                 || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT;
+                || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT
+                || semantic == WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT;
     }
 
     private boolean shouldHandleManualCraftingResultAction(InventoryAction action, int slotIndex) {
@@ -4160,6 +4446,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 && isManualSmithingOrAnvilInputSemantic(candidateSemantic)) {
             return false;
         }
+        if (candidateSemantic == WcwtSlotSemantics.WCWT_PATTERN_CACHE && isTerminalCollapsed()) {
+            return false;
+        }
         if (isExtendedUiSlotUnavailable(candidateSemantic)) {
             return false;
         }
@@ -4404,7 +4693,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 || slot == manualSmithingBaseSlot
                 || slot == manualSmithingAdditionSlot
                 || slot == manualAnvilLeftSlot
-                || slot == manualAnvilRightSlot) {
+                || slot == manualAnvilRightSlot
+                || slot == manualStonecutterInputSlot) {
             updateManualWorkspaceResults();
         }
         updatePatternPreview(getPatternEncodingMode());
@@ -4475,7 +4765,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             applyMultiplierToCurrentProcessingConfig(scale, divide);
         }
 
-        for (var slot : getPatternCacheSlots()) {
+        var targetSlots = isTerminalCollapsed()
+                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
+                : getPatternCacheSlots();
+        for (var slot : targetSlots) {
             var stack = slot.getItem();
             var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
 
@@ -4622,20 +4915,21 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (host == null) {
             return;
         }
-        var cacheSlots = getPatternCacheSlots();
+        var selectedSlot = getSelectedPatternCacheSlot();
         var copySlots = getSlots(WcwtSlotSemantics.COPY_PATTERN);
-        int selectedIndex = host.getSelectedPatternIndex();
-        if (selectedIndex < 0 || selectedIndex >= cacheSlots.size() || copySlots.isEmpty()) {
-            logAdvanced("copy invalid selection selectedIndex={} cacheSize={} copySlots={}",
-                    selectedIndex, cacheSlots.size(), copySlots.size());
+        if (selectedSlot == null || copySlots.isEmpty()) {
+            logAdvanced("copy invalid selection collapsed={} selectedIndex={} copySlots={}",
+                    isTerminalCollapsed(), host.getSelectedPatternIndex(), copySlots.size());
             return;
         }
 
-        var source = cacheSlots.get(selectedIndex).getItem();
+        var source = selectedSlot.getItem();
         if (source.isEmpty() || PatternDetailsHelper.decodePattern(source, getPlayer().level()) == null) {
-            logAdvanced("copy source invalid selectedIndex={} source={}",
-                    selectedIndex, source);
-            host.clearSelection();
+            logAdvanced("copy source invalid collapsed={} source={}",
+                    isTerminalCollapsed(), source);
+            if (!isTerminalCollapsed()) {
+                host.clearSelection();
+            }
             broadcastChanges();
             return;
         }
@@ -4655,8 +4949,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (existing.isEmpty()) {
             consumeBlankPatternForEncoding();
             outputSlot.set(copy);
-            logAdvanced("copy copied pattern into empty output slot, selectedIndex={}",
-                    selectedIndex);
+            logAdvanced("copy copied pattern into empty output slot, collapsed={}",
+                    isTerminalCollapsed());
             broadcastChanges();
             return;
         }
@@ -4665,8 +4959,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             consumeBlankPatternForEncoding();
             existing.grow(1);
             outputSlot.set(existing);
-            logAdvanced("copy stacked copied pattern into output slot, selectedIndex={}, newCount={}",
-                    selectedIndex, existing.getCount());
+            logAdvanced("copy stacked copied pattern into output slot, collapsed={}, newCount={}",
+                    isTerminalCollapsed(), existing.getCount());
             broadcastChanges();
         }
     }
@@ -4712,10 +5006,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 || host.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING) {
             return;
         }
-        var cacheSlots = getPatternCacheSlots();
+        var sourceSlots = isTerminalCollapsed()
+                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
+                : getPatternCacheSlots();
         int converted = 0;
         boolean storageFull = false;
-        for (var cacheSlot : cacheSlots) {
+        for (var cacheSlot : sourceSlots) {
             ItemStack source = cacheSlot.getItem();
             if (source.isEmpty()) {
                 continue;
@@ -4747,9 +5043,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return;
         }
 
-        int selectedIndex = host.getSelectedPatternIndex();
-        if (selectedIndex >= 0 && selectedIndex < cacheSlots.size() && cacheSlots.get(selectedIndex).getItem().isEmpty()) {
-            host.clearSelection();
+        if (!isTerminalCollapsed()) {
+            var cacheSlots = getPatternCacheSlots();
+            int selectedIndex = host.getSelectedPatternIndex();
+            if (selectedIndex >= 0 && selectedIndex < cacheSlots.size() && cacheSlots.get(selectedIndex).getItem().isEmpty()) {
+                host.clearSelection();
+            }
         }
 
         notifyPlayer("message.wcwt.rlpc.resonating_converted", converted);
@@ -4810,20 +5109,19 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             logAdvanced("direction host is null");
             return;
         }
-        var cacheSlots = getPatternCacheSlots();
-        int selectedIndex = host.getSelectedPatternIndex();
-        if (selectedIndex < 0 || selectedIndex >= cacheSlots.size()) {
-            logAdvanced("direction invalid selection selectedIndex={} cacheSize={}",
-                    selectedIndex, cacheSlots.size());
+        var slot = getSelectedPatternCacheSlot();
+        if (slot == null) {
+            logAdvanced("direction invalid selection collapsed={} selectedIndex={}",
+                    isTerminalCollapsed(), host.getSelectedPatternIndex());
             return;
         }
 
-        var slot = cacheSlots.get(selectedIndex);
         var stack = slot.getItem();
         if (stack.isEmpty()) {
-            logAdvanced("direction selected slot empty selectedIndex={}",
-                    selectedIndex);
-            host.clearSelection();
+            logAdvanced("direction selected slot empty collapsed={}", isTerminalCollapsed());
+            if (!isTerminalCollapsed()) {
+                host.clearSelection();
+            }
             broadcastChanges();
             return;
         }
@@ -4836,12 +5134,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
         if (newStack != null && !newStack.isEmpty()) {
             slot.set(newStack);
-            logAdvanced("direction updated selectedIndex={} key={} dir={} old={} new={}",
-                    selectedIndex, key, dir, stack, newStack);
+            logAdvanced("direction updated collapsed={} key={} dir={} old={} new={}",
+                    isTerminalCollapsed(), key, dir, stack, newStack);
             broadcastChanges();
         } else {
-            logAdvanced("direction applyDirection returned null/empty selectedIndex={} key={} dir={} stack={}",
-                    selectedIndex, key, dir, stack);
+            logAdvanced("direction applyDirection returned null/empty collapsed={} key={} dir={} stack={}",
+                    isTerminalCollapsed(), key, dir, stack);
         }
     }
 
@@ -4853,7 +5151,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return;
         }
         
-        for (var slot : getPatternCacheSlots()) {
+        var targetSlots = isTerminalCollapsed()
+                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
+                : getPatternCacheSlots();
+        for (var slot : targetSlots) {
             var stack = slot.getItem();
             var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
             if (detail == null) {
@@ -4901,7 +5202,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     private void changePatternCacheSubstitutionMode(int mode, boolean value) {
-        for (var slot : getPatternCacheSlots()) {
+        var targetSlots = isTerminalCollapsed()
+                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
+                : getPatternCacheSlots();
+        for (var slot : targetSlots) {
             var stack = slot.getItem();
             var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
             if (detail instanceof appeng.crafting.pattern.AECraftingPattern craft) {
@@ -4929,7 +5233,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             restoreCurrentProcessingPatternRatio();
         }
 
-        for (var slot : getPatternCacheSlots()) {
+        var targetSlots = isTerminalCollapsed()
+                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
+                : getPatternCacheSlots();
+        for (var slot : targetSlots) {
             var stack = slot.getItem();
             var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
 
@@ -5028,7 +5335,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             rotateCurrentProcessingPatternOutputs();
         }
 
-        for (var slot : getPatternCacheSlots()) {
+        var targetSlots = isTerminalCollapsed()
+                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
+                : getPatternCacheSlots();
+        for (var slot : targetSlots) {
             var stack = slot.getItem();
             var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
 
@@ -5117,6 +5427,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Nullable
     private Slot getSelectedPatternCacheSlot() {
+        if (isTerminalCollapsed()) {
+            return encodedPatternSlot;
+        }
         var host = getMenuHost();
         var cacheSlots = getPatternCacheSlots();
         if (host == null) {

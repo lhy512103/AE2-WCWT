@@ -1,14 +1,12 @@
 {
   "pack.wcwt.dark_ae_ui": "Тёмные текстуры AE-UI для WCWT (автор: fish_dan_)",
   "gui.wcwt.wireless_settings.other_settings_title": "Прочие настройки",
-
   "gui.wcwt.processing_merge": "Объединять входы",
   "gui.wcwt.processing_merge.desc": "Объединять одинаковые входы в один слот",
   "gui.wcwt.processing_merge.on": "Объединение: ВКЛ",
   "gui.wcwt.processing_merge.off": "Объединение: ВЫКЛ",
   "gui.wcwt.processing_merge.desc.on": "Объединять одинаковые входы в один слот",
   "gui.wcwt.processing_merge.desc.off": "Оставлять одинаковые входы раздельно",
-
   "gui.wcwt.extended_ui.advanced_coding": "Расширенное кодирование",
   "gui.wcwt.extended_ui.cosmetic_armor": "Косметическая броня",
   "gui.wcwt.extended_ui.curios": "Curios",
@@ -48,9 +46,7 @@
   "gui.wcwt.toolkit.memory_mode.disabled": "Память слотов набора: ВЫКЛ",
   "gui.wcwt.toolkit.memory_slot.set": "ЛКМ запомнить предмет. ПКМ очистить память.",
   "gui.wcwt.toolkit.memory_slot.empty": "ПКМ очистить память этого слота.",
-
   "gui.wcwt.return": "Назад",
-
   "gui.wcwt.advanced_coding.input_direction_title": "Редактор направления входа шаблона",
   "gui.wcwt.advanced_coding.cell_edit_title": "Редактор ячейки",
   "gui.wcwt.advanced_coding.copy_pattern": "Копировать шаблон",
@@ -113,7 +109,6 @@
   "gui.wcwt.batch.fluid_substitution": "Замена жидкостей",
   "gui.wcwt.manual_workspace.smithing": "Кузница",
   "gui.wcwt.manual_workspace.anvil": "Наковальня",
-
   "gui.ae2.CraftingArea": "Область ручного крафта",
   "gui.ae2.PatternEncodingArea": "Область кодирования шаблонов",
   "gui.ae2.BatchProcessingArea": "Область пакетной обработки",
@@ -122,7 +117,6 @@
   "gui.ae2.FluidReplacementMode": "Режим замены жидкости",
   "gui.ae2.PatternCachingArea": "Область кэша шаблонов",
   "gui.ae2.PatternManagementArea": "Область управления шаблонами",
-
   "gui.wcwt.multiplier.swap": "Смен.",
   "gui.wcwt.multiplier.times2": "×2",
   "gui.wcwt.multiplier.times3": "×3",
@@ -138,7 +132,6 @@
   "gui.wcwt.multiplier.divide_2": "÷2",
   "gui.wcwt.multiplier.divide_3": "÷3",
   "gui.wcwt.multiplier.divide_5": "÷5",
-
   "itemGroup.wcwt.main": "AE2 WCWT",
   "item.wcwt.wireless_comprehensive_work_terminal": "ME комп. терминал",
   "item.wcwt.wireless_universal_comprehensive_work_terminal": "Беспроводной комплексный неуниверсальный терминал ME",
@@ -149,22 +142,18 @@
   "item.wcwt.toolkit_card": "Карта набора инструментов",
   "item.wcwt.drive_card": "Карта накопителей",
   "item.wcwt.resonating_lightning_pattern_coding_card": "Карта кодировщика резонансной перегрузки",
-
   "gui.wcwt.filter.item.enabled": "Фильтр предметов: ВКЛ",
   "gui.wcwt.filter.item.enabled.desc": "Показывать только предметы",
   "gui.wcwt.filter.item.disabled": "Фильтр предметов: ВЫКЛ",
   "gui.wcwt.filter.item.disabled.desc": "Показывать все типы",
-
   "gui.wcwt.filter.fluid.enabled": "Фильтр жидкостей: ВКЛ",
   "gui.wcwt.filter.fluid.enabled.desc": "Показывать только жидкости",
   "gui.wcwt.filter.fluid.disabled": "Фильтр жидкостей: ВЫКЛ",
   "gui.wcwt.filter.fluid.disabled.desc": "Показывать все типы",
-
   "gui.wcwt.filter.other.enabled": "Фильтр прочего: ВКЛ",
   "gui.wcwt.filter.other.enabled.desc": "Показывать особые типы (мана, души и т.п.)",
   "gui.wcwt.filter.other.disabled": "Фильтр прочего: ВЫКЛ",
   "gui.wcwt.filter.other.disabled.desc": "Не показывать особые типы",
-
   "gui.wcwt.direction.any": "Любое",
   "gui.wcwt.direction.north": "Север",
   "gui.wcwt.direction.east": "Восток",
@@ -174,7 +163,6 @@
   "gui.wcwt.direction.down": "Вниз",
   "gui.wcwt.top_action.unavailable": "Это действие сейчас недоступно",
   "gui.wcwt.top_action.mute": "Без звука",
-
   "wcwt.config.toolkitSlotCount": "Число слотов набора инструментов",
   "wcwt.config.toolkitSlotCount.tooltip": "Фиксировано 18 слотов для двух панелей быстрого доступа набора инструментов. Обычно применяется сразу после сохранения.",
   "wcwt.config.patternProviderActiveRefresh": "Активное обновление поставщиков шаблонов",
@@ -215,7 +203,6 @@
   "wcwt.config.lastManagementToolkitOpen.tooltip": "Запоминает, был ли набор инструментов в области управления открыт при последнем закрытии терминала.",
   "wcwt.config.lastViewCellsPanelVisible": "Запоминать состояние панели ячеек просмотра",
   "wcwt.config.lastViewCellsPanelVisible.tooltip": "Запоминает состояние видимости панели ячеек просмотра WCWT после последнего переключения.",
-
   "message.wcwt.pull_no_link": "WCWT: терминал не подключен к доступной ME-сети.",
   "message.wcwt.pull_no_inputs": "WCWT: у этого рецепта JEI нет входных предметов для получения.",
   "message.wcwt.pull_filtered": "WCWT: эти предметы были отфильтрованы ячейками просмотра и не были запрошены: %1$s",
@@ -238,5 +225,9 @@
   "advancements.wcwt.obtain_terminal.title": "Громовой большой терминал!",
   "advancements.wcwt.obtain_terminal.description": "Получите беспроводной комплексный рабочий терминал ME",
   "advancements.wcwt.obtain_non_universal_terminal.title": "Что? Даже громового терминала недостаточно?",
-  "advancements.wcwt.obtain_non_universal_terminal.description": "Получите беспроводной комплексный неуниверсальный терминал ME"
+  "advancements.wcwt.obtain_non_universal_terminal.description": "Получите беспроводной комплексный неуниверсальный терминал ME",
+  "gui.wcwt.extended_ui.collapse_terminal": "Свернуть интерфейс терминала",
+  "gui.wcwt.extended_ui.expand_terminal": "Развернуть интерфейс терминала",
+  "gui.wcwt.manual_workspace.stonecutter": "Камнерез",
+  "gui.wcwt.pattern_management.display_mode.with_patterns": "С шаблонами"
 }

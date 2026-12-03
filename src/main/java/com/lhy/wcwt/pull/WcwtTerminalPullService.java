@@ -194,6 +194,8 @@ public final class WcwtTerminalPullService {
                     : menu.getMenuHost().getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_SMITHING);
             case ANVIL -> menu.getMenuHost() == null ? null
                     : menu.getMenuHost().getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_ANVIL);
+            case STONECUTTER -> menu.getMenuHost() == null ? null
+                    : menu.getMenuHost().getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
         };
     }
 

@@ -1,14 +1,12 @@
 {
   "pack.wcwt.dark_ae_ui": "WCWT Dark AE-UI Textures (by fish_dan_)",
   "gui.wcwt.wireless_settings.other_settings_title": "Other Settings",
-
   "gui.wcwt.processing_merge": "Merge inputs",
   "gui.wcwt.processing_merge.desc": "Combine identical inputs into one slot",
   "gui.wcwt.processing_merge.on": "Merge: ON",
   "gui.wcwt.processing_merge.off": "Merge: OFF",
   "gui.wcwt.processing_merge.desc.on": "Combine identical inputs into one slot",
   "gui.wcwt.processing_merge.desc.off": "Keep identical inputs separate",
-
   "gui.wcwt.extended_ui.advanced_coding": "Advanced Coding",
   "gui.wcwt.extended_ui.cosmetic_armor": "Cosmetic Armor",
   "gui.wcwt.extended_ui.curios": "Curios",
@@ -56,9 +54,7 @@
   "gui.wcwt.toolkit.memory_mode.disabled": "Toolkit memory slots: OFF",
   "gui.wcwt.toolkit.memory_slot.set": "Left-click to remember this item. Right-click to clear memory.",
   "gui.wcwt.toolkit.memory_slot.empty": "Right-click to clear this remembered slot.",
-  
   "gui.wcwt.return": "Return",
-
   "gui.wcwt.advanced_coding.input_direction_title": "Pattern Input Direction Editor",
   "gui.wcwt.advanced_coding.cell_edit_title": "Cell Editor",
   "gui.wcwt.advanced_coding.copy_pattern": "Copy Pattern",
@@ -121,7 +117,6 @@
   "gui.wcwt.batch.fluid_substitution": "Fluid Swap",
   "gui.wcwt.manual_workspace.smithing": "Smithing Table",
   "gui.wcwt.manual_workspace.anvil": "Anvil",
-
   "gui.ae2.CraftingArea": "Crafting Area",
   "gui.ae2.PatternEncodingArea": "Pattern Encoding Area",
   "gui.ae2.BatchProcessingArea": "Batch Processing Area",
@@ -130,7 +125,6 @@
   "gui.ae2.FluidReplacementMode": "Fluid Replacement Mode",
   "gui.ae2.PatternCachingArea": "Pattern Caching Area",
   "gui.ae2.PatternManagementArea": "Management",
-  
   "gui.wcwt.multiplier.swap": "Swap",
   "gui.wcwt.multiplier.times2": "×2",
   "gui.wcwt.multiplier.times3": "×3",
@@ -146,7 +140,6 @@
   "gui.wcwt.multiplier.divide_2": "÷2",
   "gui.wcwt.multiplier.divide_3": "÷3",
   "gui.wcwt.multiplier.divide_5": "÷5",
-  
   "itemGroup.wcwt.main": "AE2 WCWT",
   "item.wcwt.wireless_comprehensive_work_terminal": "ME WCWT",
   "item.wcwt.wireless_universal_comprehensive_work_terminal": "ME Wireless Comprehensive Non-Universal Terminal",
@@ -157,22 +150,18 @@
   "item.wcwt.toolkit_card": "Toolkit Card",
   "item.wcwt.drive_card": "Drive Card",
   "item.wcwt.resonating_lightning_pattern_coding_card": "Resonating Overload Encoder Card",
-  
   "gui.wcwt.filter.item.enabled": "Item Filter: ON",
   "gui.wcwt.filter.item.enabled.desc": "Only showing items",
   "gui.wcwt.filter.item.disabled": "Item Filter: OFF",
   "gui.wcwt.filter.item.disabled.desc": "Showing all types",
-  
   "gui.wcwt.filter.fluid.enabled": "Fluid Filter: ON",
   "gui.wcwt.filter.fluid.enabled.desc": "Only showing fluids",
   "gui.wcwt.filter.fluid.disabled": "Fluid Filter: OFF",
   "gui.wcwt.filter.fluid.disabled.desc": "Showing all types",
-  
   "gui.wcwt.filter.other.enabled": "Other Types Filter: ON",
   "gui.wcwt.filter.other.enabled.desc": "Showing special types (mana, soul, etc.)",
   "gui.wcwt.filter.other.disabled": "Other Types Filter: OFF",
   "gui.wcwt.filter.other.disabled.desc": "Not showing special types",
-  
   "gui.wcwt.direction.any": "Any Direction",
   "gui.wcwt.direction.north": "North",
   "gui.wcwt.direction.east": "East",
@@ -182,7 +171,6 @@
   "gui.wcwt.direction.down": "Down",
   "gui.wcwt.top_action.unavailable": "This action is currently unavailable",
   "gui.wcwt.top_action.mute": "Mute",
-
   "wcwt.config.toolkitSlotCount": "Toolkit slot count",
   "wcwt.config.toolkitSlotCount.tooltip": "Fixed at 18 slots for the two toolkit hotbars.",
   "wcwt.config.patternProviderActiveRefresh": "Pattern provider active refresh",
@@ -228,7 +216,6 @@
   "wcwt.config.lastManagementToolkitOpen.tooltip": "Remembers whether the management-area toolkit was open when the terminal was last closed.",
   "wcwt.config.lastViewCellsPanelVisible": "Remember view cells panel state",
   "wcwt.config.lastViewCellsPanelVisible.tooltip": "Remembers whether the WCWT view cells panel was visible after the last toggle.",
-
   "message.wcwt.pull_no_link": "WCWT: the terminal is not connected to an available ME network.",
   "message.wcwt.pull_no_inputs": "WCWT: this JEI recipe has no item inputs to pull.",
   "message.wcwt.pull_filtered": "WCWT: these items were filtered by view cells and were not requested: %1$s",
@@ -251,5 +238,9 @@
   "advancements.wcwt.obtain_terminal.title": "What a Thunder Terminal!",
   "advancements.wcwt.obtain_terminal.description": "Obtain a ME Wireless Comprehensive Work Terminal",
   "advancements.wcwt.obtain_non_universal_terminal.title": "What? Even the Thunder Terminal Wasn't Enough?",
-  "advancements.wcwt.obtain_non_universal_terminal.description": "Obtain a ME Wireless Comprehensive Non-Universal Terminal"
+  "advancements.wcwt.obtain_non_universal_terminal.description": "Obtain a ME Wireless Comprehensive Non-Universal Terminal",
+  "gui.wcwt.extended_ui.collapse_terminal": "Collapse Terminal UI",
+  "gui.wcwt.extended_ui.expand_terminal": "Expand Terminal UI",
+  "gui.wcwt.manual_workspace.stonecutter": "Stonecutter",
+  "gui.wcwt.pattern_management.display_mode.with_patterns": "Providers with patterns"
 }

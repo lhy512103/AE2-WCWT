@@ -1,12 +1,10 @@
 {
   "pack.wcwt.dark_ae_ui": "WCWT 暗色AE-UI扩展材质（作者：fish_dan_）",
   "gui.wcwt.wireless_settings.other_settings_title": "其他设置",
-
   "gui.wcwt.processing_merge.on": "合并材料：开",
   "gui.wcwt.processing_merge.off": "合并材料：关",
   "gui.wcwt.processing_merge.desc.on": "相同输入合并为一格",
   "gui.wcwt.processing_merge.desc.off": "相同输入不自动合并",
-
   "gui.wcwt.extended_ui.advanced_coding": "高级编码",
   "gui.wcwt.extended_ui.cosmetic_armor": "装饰盔甲",
   "gui.wcwt.extended_ui.curios": "饰品栏",
@@ -54,9 +52,7 @@
   "gui.wcwt.toolkit.memory_mode.disabled": "工具包记忆槽位：关",
   "gui.wcwt.toolkit.memory_slot.set": "左键记住当前物品，右键清除记忆。",
   "gui.wcwt.toolkit.memory_slot.empty": "右键清除这个槽位的记忆。",
-  
   "gui.wcwt.return": "返回",
-
   "gui.wcwt.advanced_coding.input_direction_title": "样板输入方向编辑区",
   "gui.wcwt.advanced_coding.cell_edit_title": "元件编辑区",
   "gui.wcwt.advanced_coding.copy_pattern": "复制样板",
@@ -82,7 +78,7 @@
   "message.wcwt.toolkit.menu_needs_vanilla_hotbar": "这个物品的界面需要在原版快捷栏中打开。",
   "message.wcwt.rlpc.resonating_only_processing": "只有处理样板可以转换为谐振样板。",
   "message.wcwt.rlpc.resonating_storage_full": "谐振样板缓存区已满。",
-  "message.wcwt.rlpc.resonating_converted": "已转换 %s 个谐振样板。", 
+  "message.wcwt.rlpc.resonating_converted": "已转换 %s 个谐振样板。",
   "gui.wcwt.pattern_management.provider_search": "供应器搜索",
   "gui.wcwt.pattern_management.mapping_input": "映射编辑",
   "gui.wcwt.pattern_management.add_mapping": "增加映射",
@@ -119,7 +115,6 @@
   "gui.wcwt.batch.fluid_substitution": "流体替换",
   "gui.wcwt.manual_workspace.smithing": "锻造台",
   "gui.wcwt.manual_workspace.anvil": "铁砧",
-
   "gui.ae2.CraftingArea": "手动合成区",
   "gui.ae2.PatternEncodingArea": "样板编码区",
   "gui.ae2.BatchProcessingArea": "批处理区",
@@ -128,7 +123,6 @@
   "gui.ae2.FluidReplacementMode": "流体替换模式",
   "gui.ae2.PatternCachingArea": "样板缓存区",
   "gui.ae2.PatternManagementArea": "样板管理区",
-  
   "gui.wcwt.multiplier.swap": "交换",
   "gui.wcwt.multiplier.times2": "×2",
   "gui.wcwt.multiplier.times3": "×3",
@@ -144,7 +138,6 @@
   "gui.wcwt.multiplier.divide_2": "÷2",
   "gui.wcwt.multiplier.divide_3": "÷3",
   "gui.wcwt.multiplier.divide_5": "÷5",
-  
   "itemGroup.wcwt.main": "AE2 WCWT",
   "item.wcwt.wireless_comprehensive_work_terminal": "ME综合工作终端",
   "item.wcwt.wireless_universal_comprehensive_work_terminal": "无线综合非通用终端",
@@ -155,22 +148,18 @@
   "item.wcwt.toolkit_card": "工具包卡",
   "item.wcwt.drive_card": "驱动器卡",
   "item.wcwt.resonating_lightning_pattern_coding_card": "谐振过载编码器卡",
-  
   "gui.wcwt.filter.item.enabled": "物品过滤：开",
   "gui.wcwt.filter.item.enabled.desc": "只显示物品",
   "gui.wcwt.filter.item.disabled": "物品过滤：关",
   "gui.wcwt.filter.item.disabled.desc": "显示所有类型",
-  
   "gui.wcwt.filter.fluid.enabled": "流体过滤：开",
   "gui.wcwt.filter.fluid.enabled.desc": "只显示流体",
   "gui.wcwt.filter.fluid.disabled": "流体过滤：关",
   "gui.wcwt.filter.fluid.disabled.desc": "显示所有类型",
-  
   "gui.wcwt.filter.other.enabled": "其他类型过滤：开",
   "gui.wcwt.filter.other.enabled.desc": "显示特殊类型（魔源、灵魂等）",
   "gui.wcwt.filter.other.disabled": "其他类型过滤：关",
   "gui.wcwt.filter.other.disabled.desc": "不显示特殊类型",
-  
   "gui.wcwt.direction.any": "任意方向",
   "gui.wcwt.direction.north": "北",
   "gui.wcwt.direction.east": "东",
@@ -180,7 +169,6 @@
   "gui.wcwt.direction.down": "下",
   "gui.wcwt.top_action.unavailable": "该按钮当前不可用",
   "gui.wcwt.top_action.mute": "静音",
-
   "wcwt.config.toolkitSlotCount": "工具包槽位数量",
   "wcwt.config.toolkitSlotCount.tooltip": "固定为 18 格，用于左右两个工具包快捷栏。保存配置后一般即生效。",
   "wcwt.config.patternProviderActiveRefresh": "样板供应器主动刷新",
@@ -226,7 +214,6 @@
   "wcwt.config.lastManagementToolkitOpen.tooltip": "记录上次关闭终端时，样板管理区内嵌工具包是否处于打开状态。",
   "wcwt.config.lastViewCellsPanelVisible": "记住显示元件面板状态",
   "wcwt.config.lastViewCellsPanelVisible.tooltip": "记录上次切换 WCWT 显示元件面板后的显示/隐藏状态。",
-
   "message.wcwt.pull_no_link": "WCWT：终端未连接到可用的 ME 网络。",
   "message.wcwt.pull_no_inputs": "WCWT：该 JEI 配方没有可拉取的物品输入。",
   "message.wcwt.pull_filtered": "WCWT：以下物品被视图单元过滤，未尝试拉取：%1$s",
@@ -249,5 +236,9 @@
   "advancements.wcwt.obtain_terminal.title": "我嘞个雷霆大终端！",
   "advancements.wcwt.obtain_terminal.description": "获得ME综合工作终端",
   "advancements.wcwt.obtain_non_universal_terminal.title": "什么？雷霆大终端都没法满足你了嘛！",
-  "advancements.wcwt.obtain_non_universal_terminal.description": "获得无线综合非通用终端"
+  "advancements.wcwt.obtain_non_universal_terminal.description": "获得无线综合非通用终端",
+  "gui.wcwt.extended_ui.collapse_terminal": "折叠终端界面",
+  "gui.wcwt.extended_ui.expand_terminal": "展开终端界面",
+  "gui.wcwt.manual_workspace.stonecutter": "切石机",
+  "gui.wcwt.pattern_management.display_mode.with_patterns": "显示已有样板供应器"
 }

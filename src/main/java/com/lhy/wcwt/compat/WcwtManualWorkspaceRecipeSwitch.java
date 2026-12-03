@@ -27,7 +27,8 @@ public final class WcwtManualWorkspaceRecipeSwitch {
     private static WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode targetMode(EncodingMode encodingMode) {
         return switch (encodingMode) {
             case SMITHING_TABLE -> WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING;
-            case CRAFTING, PROCESSING, STONECUTTING -> WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
+            case STONECUTTING -> WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER;
+            case CRAFTING, PROCESSING -> WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
         };
     }
 }

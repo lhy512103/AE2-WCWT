@@ -8,6 +8,7 @@
 2. Added: Drive sidebar, cell workbench drawer, and drive card artwork.
 3. Added: Drive card upgrade with a drive extension interface that lists network drives, moves cells and edits a cell in place through a cell workbench drawer.
 4. Fixed: Drive storage cells can be removed and edited, each cell shows its own usage, usage tooltips identify the selected metric, and clicking outside the workbench closes it.
+5. Added: Terminal collapse mode toggled from the first extended button with a compact layout that hides batch processing and pattern cache, routes encoding, editing, extended tools, and provider uploads through the encoded pattern slot, adds a manual stonecutter workspace with bottom mode tabs, and adds a provider filter for non-empty pattern providers.
 
 ### 中文
 
@@ -15,6 +16,7 @@
 2. 新增：驱动器侧栏、元件工作台抽屉和驱动器卡贴图。
 3. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
 4. 修复：驱动器元件可取出和编辑，逐个显示元件占用并区分状态提示，点击工作台外关闭抽屉。
+5. 新增：终端折叠模式与首颗固定折叠按钮，折叠后隐藏批处理区与样板缓存区并复用样板编辑槽，新增手动切石机工作区、底部四模式切换标签与已有样板供应器筛选模式。
 
 ## v1.3.12
 
