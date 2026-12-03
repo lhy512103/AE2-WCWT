@@ -165,6 +165,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     // ─── 可选模组的反射目标（统一走 WcwtReflect，缺失时自动降级，不影响进游戏） ───
     private static final String ESM_SOUND_MUFFLER_COMMON =
             "com.leobeliik.extremesoundmuffler.SoundMufflerCommon";
+    private static final String EAEP_JEI_RUNTIME_COMPAT =
+            "com.extendedae_plus.compat.jei.JeiRuntimeCompat";
     private static final String EAEP_JEI_RUNTIME_PROXY =
             "com.extendedae_plus.integration.jei.JeiRuntimeProxy";
 
@@ -2330,16 +2332,20 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Nullable
     private String resolveJeiHoveredSearchName() {
-        if (WcwtReflect.findClass("extendedae_plus", EAEP_JEI_RUNTIME_PROXY).isEmpty()) {
-            return null;
-        }
-        if (WcwtReflect.invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_PROXY, "get").isEmpty()) {
+        String runtimeClass;
+        if (WcwtReflect.findClass("extendedae_plus", EAEP_JEI_RUNTIME_COMPAT).isPresent()
+                && WcwtReflect.invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_COMPAT, "getRuntime").isPresent()) {
+            runtimeClass = EAEP_JEI_RUNTIME_COMPAT;
+        } else if (WcwtReflect.findClass("extendedae_plus", EAEP_JEI_RUNTIME_PROXY).isPresent()
+                && WcwtReflect.invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_PROXY, "get").isPresent()) {
+            runtimeClass = EAEP_JEI_RUNTIME_PROXY;
+        } else {
             return null;
         }
         String fromIngredient = WcwtReflect
-                .invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_PROXY, "getIngredientUnderMouse")
+                .invokeStatic("extendedae_plus", runtimeClass, "getIngredientUnderMouse")
                 .flatMap(value -> Optional.ofNullable(unwrapOptional(value)))
-                .flatMap(ingredient -> WcwtReflect.invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_PROXY,
+                .flatMap(ingredient -> WcwtReflect.invokeStatic("extendedae_plus", runtimeClass,
                         "getTypedIngredientDisplayName", new Class<?>[]{Object.class}, ingredient))
                 .filter(String.class::isInstance)
                 .map(String.class::cast)
@@ -2349,7 +2355,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return fromIngredient;
         }
         return WcwtReflect
-                .invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_PROXY, "getRecipeBookmarkUnderMouse")
+                .invokeStatic("extendedae_plus", runtimeClass, "getRecipeBookmarkUnderMouse")
                 .flatMap(value -> Optional.ofNullable(unwrapOptional(value)))
                 .map(this::searchNameFromRecipeBookmark)
                 .filter(name -> !name.isBlank())
