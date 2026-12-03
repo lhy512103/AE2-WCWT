@@ -263,8 +263,28 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private TopActionButton wirelessTerminalSettingsButton;
     private TopActionButton magnetCardMenuButton;
     private TopActionButton trashButton;
+    @Nullable
+    private Boolean onboardingOriginalCollapsed;
+    @Nullable
+    private String onboardingSavedSearch;
+    @Nullable
+    private String onboardingSavedMapping;
+    private boolean onboardingMappingDemoActive;
     private final com.lhy.wcwt.client.gui.WcwtOnboardingOverlay onboardingOverlay =
-            new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay(this::locateOnboardingTarget);
+            new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay(
+                    this::locateOnboardingTarget,
+                    new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.StepListener() {
+                        @Override
+                        public void onStepEnter(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic topic,
+                                                com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step step) {
+                            handleOnboardingStepEnter(topic, step);
+                        }
+
+                        @Override
+                        public void onGuideClose(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic topic) {
+                            handleOnboardingGuideClose(topic);
+                        }
+                    });
     
     // 扩展UI面板
     private AdvancedCodingPanel advancedCodingPanel;
@@ -829,7 +849,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         widgets.add("turn_off_sound_button", muteButton);
 
         onboardingGuideButton = new TopActionButton(TUTORIAL_GUIDE_ICON, 0, 0, 10, 10, 10, 10,
-                Component.translatable("gui.wcwt.top_action.guide"), btn -> onboardingOverlay.open());
+                Component.translatable("gui.wcwt.top_action.guide"),
+                btn -> startOnboardingTopic(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN, true));
         widgets.add("onboardingGuideButton", onboardingGuideButton);
 
         wirelessTerminalSettingsButton = new TopActionButton(AE2_STATES_TEXTURE, 32, 65, 16, 15, 256, 256,
@@ -1246,6 +1267,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         installToolkitMemoryOverlayRenderable();
         initCollapsedProcessingMultiplierButtons();
         updateManualWorkspaceUi();
+        if (!onboardingOverlay.isActive()
+                && !WcwtClientConfig.hasSeenGuideTopic(
+                        com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN.id())) {
+            startOnboardingTopic(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN, false);
+        }
     }
 
     private void initCollapsedProcessingMultiplierButtons() {
@@ -1595,6 +1621,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 ? previous.patternManageMappingField.getValue()
                 : previous.pendingInitialPatternManageMapping;
         this.resolvedPatternManagementSearchText = previous.resolvedPatternManagementSearchText;
+        this.onboardingOriginalCollapsed = previous.onboardingOriginalCollapsed;
+        this.onboardingSavedSearch = previous.onboardingSavedSearch;
+        this.onboardingSavedMapping = previous.onboardingSavedMapping;
+        this.onboardingMappingDemoActive = previous.onboardingMappingDemoActive;
+        this.onboardingOverlay.restoreSnapshot(previous.onboardingOverlay.captureSnapshot());
         if (!repoEntries.isEmpty()) {
             this.repo.setEnabled(menu.getLinkStatus().connected());
             this.repo.handleUpdate(true, repoEntries);
@@ -2014,6 +2045,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         PacketDistributor.sendToServer(new ExtendedUIPacket(menu.containerId, newType));
         markExtendedUiLayoutDirty();
         updateExtendedUIVisibility();
+        maybeTriggerExtendedUiGuide(newType);
     }
     
     private void updateExtendedUIVisibility() {
@@ -6703,6 +6735,109 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return null;
     }
 
+    private void startOnboardingTopic(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic topic, boolean playSound) {
+        if (topic == com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN && onboardingOriginalCollapsed == null) {
+            onboardingOriginalCollapsed = collapsedLayout;
+        }
+        onboardingOverlay.openTopic(topic, playSound);
+    }
+
+    private void maybeTriggerExtendedUiGuide(IExtendedUIHost.ExtendedUIType newType) {
+        if (onboardingOverlay.isActive() || newType == IExtendedUIHost.ExtendedUIType.NONE) {
+            return;
+        }
+        var topic = switch (newType) {
+            case ADVANCED_CODING -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.ADVANCED_CODING;
+            case DRIVE -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.DRIVE;
+            case TOOLKIT -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.TOOLKIT;
+            case CURIOS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.CURIOS;
+            case COSMETIC_ARMOR -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.COSMETIC_ARMOR;
+            case TOOL_SLOTS_BOX -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.TOOLBOX;
+            case RESONATING_LIGHTNING_PATTERN_CODING ->
+                    com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.RESONATING_LIGHTNING;
+            default -> null;
+        };
+        if (topic != null && !WcwtClientConfig.hasSeenGuideTopic(topic.id())) {
+            startOnboardingTopic(topic, false);
+        }
+    }
+
+    private void handleOnboardingStepEnter(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic topic,
+                                           com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step step) {
+        // 1. 折叠 ↔ 完整模式实时切换对比演示（无缝保持当前引导步骤）
+        if (topic == com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN) {
+            if ((step == com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step.COLLAPSE_EXPANDED_DEMO
+                    || step == com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step.BATCH_PROCESSING
+                    || step == com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step.PATTERN_CACHE)
+                    && collapsedLayout) {
+                setCollapsedForOnboardingDemo(false);
+                return;
+            }
+            if (step == com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step.COLLAPSE_RETURN_DEMO && !collapsedLayout) {
+                setCollapsedForOnboardingDemo(true);
+                return;
+            }
+        }
+
+        // 2. EAEP 映射四步实时模拟填入（仅本地临时演示，绝不写入真实配置，离开立即还原）
+        String demoRaw = Component.translatable("gui.wcwt.guide.demo.map_raw").getString();
+        String demoTarget = Component.translatable("gui.wcwt.guide.demo.map_target").getString();
+        switch (step) {
+            case EAEP_MAP_DEMO_1 -> applyOnboardingMappingDemo(demoRaw, "");
+            case EAEP_MAP_DEMO_2 -> applyOnboardingMappingDemo(demoRaw, demoTarget);
+            case EAEP_MAP_DEMO_3 -> applyOnboardingMappingDemo(demoTarget, "");
+            case EAEP_MAP_DEMO_4 -> applyOnboardingMappingDemo(demoTarget, demoTarget);
+            default -> restoreOnboardingDemoFields();
+        }
+    }
+
+    private void handleOnboardingGuideClose(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic topic) {
+        restoreOnboardingDemoFields();
+        WcwtClientConfig.markGuideTopicSeen(topic.id());
+        Boolean restoreCollapsed = onboardingOriginalCollapsed;
+        onboardingOriginalCollapsed = null;
+        if (topic == com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN
+                && restoreCollapsed != null
+                && restoreCollapsed != collapsedLayout) {
+            setCollapsedForOnboardingDemo(restoreCollapsed);
+        }
+    }
+
+    private void setCollapsedForOnboardingDemo(boolean nextCollapsed) {
+        menu.setTerminalCollapsed(nextCollapsed);
+        PacketDistributor.sendToServer(new TerminalCollapsePacket(menu.containerId, nextCollapsed));
+        reopenForCollapseState(nextCollapsed);
+    }
+
+    private void applyOnboardingMappingDemo(String searchValue, String mappingValue) {
+        if (!onboardingMappingDemoActive) {
+            onboardingSavedSearch = patternManageSearchField != null ? patternManageSearchField.getValue() : "";
+            onboardingSavedMapping = patternManageMappingField != null ? patternManageMappingField.getValue() : "";
+            onboardingMappingDemoActive = true;
+        }
+        if (patternManageSearchField != null) {
+            patternManageSearchField.setValue(searchValue);
+        }
+        if (patternManageMappingField != null) {
+            patternManageMappingField.setValue(mappingValue);
+        }
+    }
+
+    private void restoreOnboardingDemoFields() {
+        if (!onboardingMappingDemoActive) {
+            return;
+        }
+        onboardingMappingDemoActive = false;
+        if (patternManageSearchField != null && onboardingSavedSearch != null) {
+            patternManageSearchField.setValue(onboardingSavedSearch);
+        }
+        if (patternManageMappingField != null && onboardingSavedMapping != null) {
+            patternManageMappingField.setValue(onboardingSavedMapping);
+        }
+        onboardingSavedSearch = null;
+        onboardingSavedMapping = null;
+    }
+
     boolean handleOnboardingMouseClickPre(double mouseX, double mouseY, int button) {
         return onboardingOverlay.isActive() && onboardingOverlay.mouseClicked(mouseX, mouseY, button);
     }
@@ -6734,10 +6869,25 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.Step step) {
         int meBottomOffset = collapsedLayout ? 191 : 235;
         return switch (step) {
-            case COLLAPSE_TOGGLE -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+            case COLLAPSE_INTRO, COLLAPSE_RETURN_DEMO -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
                     widgetRect(collapseToggleButton, 3));
+            case COLLAPSE_EXPANDED_DEMO -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    !collapsedLayout
+                            ? new Rect2i(leftPos + 5, topPos + imageHeight - 155, 346, 56)
+                            : widgetRect(collapseToggleButton, 3));
+            case BATCH_PROCESSING -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                    !collapsedLayout
+                            ? new Rect2i(leftPos + 5, topPos + imageHeight - 155, 168, 56)
+                            : widgetRect(collapseToggleButton, 3),
+                    Component.translatable("gui.wcwt.guide.demo.batch"));
+            case PATTERN_CACHE -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    !collapsedLayout
+                            ? new Rect2i(leftPos + 173, topPos + imageHeight - 155, 178, 56)
+                            : widgetRect(collapseToggleButton, 3));
             case TOP_FILTERS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
                     new Rect2i(leftPos + 76, topPos + 1, 260, 17));
+            case FAVORITES_AND_VIEWCELLS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    new Rect2i(leftPos - 18, topPos + 2, 22, Math.min(130, imageHeight - 20)));
             case MANUAL_MODES -> {
                 Rect2i tabs = collapsedLayout
                         ? unionWidgets(3, manualTabCrafting, manualTabAnvil, manualTabSmithing, manualTabStonecutting)
@@ -6746,50 +6896,70 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                         tabs != null ? tabs
                                 : new Rect2i(leftPos + 5, topPos + imageHeight - meBottomOffset, 166, collapsedLayout ? 88 : 80));
             }
-            case MANUAL_BULK_CRAFT -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
-                    new Rect2i(leftPos + 5, topPos + imageHeight - meBottomOffset, 166, collapsedLayout ? 88 : 80));
-            case PATTERN_ENCODE -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
-                    new Rect2i(leftPos + 173, topPos + imageHeight - meBottomOffset, 178, 80));
+            case MANUAL_WORKBENCH_SUBS -> {
+                Rect2i subs = unionWidgets(3, manualPatternSubstitutionButton, manualPatternFluidSubstitutionButton);
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                        subs != null ? subs
+                                : new Rect2i(leftPos + 126, topPos + imageHeight - (collapsedLayout ? 132 : 182), 24, 24));
+            }
+            case MANUAL_BULK_CRAFT -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                    new Rect2i(leftPos + 5, topPos + imageHeight - meBottomOffset, 166, collapsedLayout ? 88 : 80),
+                    Component.translatable("gui.wcwt.guide.demo.bulk_craft"));
+            case PATTERN_ENCODE_TOOLS -> {
+                Rect2i tools = unionWidgets(3, clearPatternEncodingButton, processingMaterialsMergeButton,
+                        cycleProcessingOutputButton, patternSubstitutionButton, patternFluidSubstitutionButton);
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                        tools != null ? tools
+                                : new Rect2i(leftPos + 173, topPos + imageHeight - meBottomOffset, 178, 80));
+            }
+            case PATTERN_MULTIPLIERS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                    new Rect2i(leftPos + 173, topPos + imageHeight - meBottomOffset, 178, 80),
+                    Component.translatable("gui.wcwt.guide.demo.multiplier"));
             case PATTERN_ENCODE_BTN -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
                     widgetRect(encodePatternButton, 3));
-            case MANAGEMENT_BAR -> {
+            case MGMT_DISPLAY_AND_COMPACT -> {
                 int left = patternManagementDisplayModeButton.left() - 2;
                 int top = patternManagementDisplayModeButton.top() - 2;
-                int right = patternManagementSearchModeButton.left() + patternManagementSearchModeButton.width() + 2;
+                int right = patternManagementDisplaySlotsButton.left() + patternManagementDisplaySlotsButton.width() + 2;
                 int bottom = patternManagementDisplayModeButton.top() + patternManagementDisplayModeButton.height() + 2;
-                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
-                        new Rect2i(leftPos + left, topPos + top, Math.max(20, right - left), Math.max(14, bottom - top)));
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                        new Rect2i(leftPos + left, topPos + top, Math.max(20, right - left), Math.max(14, bottom - top)),
+                        Component.translatable("gui.wcwt.guide.demo.compact_slots"));
             }
-            case MANAGEMENT_PROVIDERS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
-                    new Rect2i(leftPos + patternManagementPage.left() - 2, topPos + patternManagementPage.top() - 2,
-                            patternManagementPage.width() + 18, patternManagementPage.height() + 4));
-            case EAEP_CRAFTING_UPLOAD -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+            case MGMT_AUTO_UPLOAD_CRAFTING -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
                     new Rect2i(leftPos + patternManagementAutoUploadButton.left() - 2,
                             topPos + patternManagementAutoUploadButton.top() - 2,
                             patternManagementAutoUploadButton.width() + 4,
                             patternManagementAutoUploadButton.height() + 4));
-            case EAEP_PROCESSING_UPLOAD -> {
+            case MGMT_SEARCH_AND_PROVIDERS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    new Rect2i(leftPos + patternManagementPage.left() - 2, topPos + patternManagementPage.top() - 2,
+                            patternManagementPage.width() + 18, patternManagementPage.height() + 4));
+            case EAEP_PROCESSING_UNIQUE -> {
                 int top = patternManagementSearchFieldRect.top() - 2;
                 int bottom = patternManagementPage.top() + patternManagementPage.height() + 2;
-                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
-                        new Rect2i(leftPos + 173, topPos + top, 180, Math.max(48, bottom - top)));
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                        new Rect2i(leftPos + 173, topPos + top, 180, Math.max(48, bottom - top)),
+                        Component.translatable("gui.wcwt.guide.demo.unique_upload"));
             }
-            case EAEP_MAP_STEP1 -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+            case EAEP_MAP_DEMO_1 -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
                     new Rect2i(leftPos + patternManagementSearchFieldRect.left() - 2,
                             topPos + patternManagementSearchFieldRect.top() - 2,
                             patternManagementSearchFieldRect.width() + 4,
-                            patternManagementSearchFieldRect.height() + 4));
-            case EAEP_MAP_STEP2 -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                            patternManagementSearchFieldRect.height() + 4),
+                    Component.translatable("gui.wcwt.guide.demo.map1"));
+            case EAEP_MAP_DEMO_2 -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
                     new Rect2i(leftPos + patternManagementMappingFieldRect.left() - 2,
                             topPos + patternManagementMappingFieldRect.top() - 2,
                             patternManagementMappingFieldRect.width() + 4,
-                            patternManagementMappingFieldRect.height() + 4));
-            case EAEP_MAP_STEP3 -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                            patternManagementMappingFieldRect.height() + 4),
+                    Component.translatable("gui.wcwt.guide.demo.map2"));
+            case EAEP_MAP_DEMO_3 -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
                     new Rect2i(leftPos + patternManagementAddButton.left() - 2,
                             topPos + patternManagementAddButton.top() - 2,
                             patternManagementAddButton.width() + 4,
-                            patternManagementAddButton.height() + 4));
-            case EAEP_MAP_STEP4 -> {
+                            patternManagementAddButton.height() + 4),
+                    Component.translatable("gui.wcwt.guide.demo.map3"));
+            case EAEP_MAP_DEMO_4 -> {
                 int left = Math.min(patternManagementDeleteButton.left(), patternManagementCancelButton.left()) - 2;
                 int top = Math.min(patternManagementDeleteButton.top(), patternManagementCancelButton.top()) - 2;
                 int right = Math.max(
@@ -6798,23 +6968,63 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 int bottom = Math.max(
                         patternManagementDeleteButton.top() + patternManagementDeleteButton.height(),
                         patternManagementCancelButton.top() + patternManagementCancelButton.height()) + 2;
+                yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                        new Rect2i(leftPos + left, topPos + top, Math.max(20, right - left), Math.max(14, bottom - top)),
+                        Component.translatable("gui.wcwt.guide.demo.map4"));
+            }
+            case REOPEN_GUIDE_AND_EXTENSIONS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    widgetRect(onboardingGuideButton, 3));
+
+            // ─── 扩展面板首次打开专属分章 ───
+            case ADV_DIRECTION_EDITOR -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                    advancedCodingPanel != null && advancedCodingPanel.isVisible()
+                            ? advancedCodingPanel.getBounds() : extendedRightBarRect(),
+                    Component.translatable("gui.wcwt.guide.demo.directions"));
+            case ADV_BATCH_REPLACE -> {
+                Rect2i replaceRect = null;
+                if (advancedCodingPanel != null && advancedCodingPanel.isVisible()) {
+                    Rect2i in = advancedCodingPanel.getReplaceInputArea();
+                    Rect2i out = advancedCodingPanel.getReplaceOutputArea();
+                    int x0 = Math.min(in.getX(), out.getX()) - 3;
+                    int y0 = Math.min(in.getY(), out.getY()) - 3;
+                    int x1 = Math.max(in.getX() + in.getWidth(), out.getX() + out.getWidth()) + 3;
+                    int y1 = Math.max(in.getY() + in.getHeight(), out.getY() + out.getHeight()) + 3;
+                    replaceRect = new Rect2i(x0, y0, Math.max(20, x1 - x0), Math.max(20, y1 - y0));
+                }
                 yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
-                        new Rect2i(leftPos + left, topPos + top, Math.max(20, right - left), Math.max(14, bottom - top)));
+                        replaceRect != null ? replaceRect : extendedRightBarRect());
             }
-            case DRIVE_PANEL -> {
-                if (drivePanel != null && drivePanel.isVisible()) {
-                    yield com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(drivePanel.getBounds());
-                }
-                Rect2i btn = widgetRect(driveButton, 3);
-                if (btn != null) {
-                    yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
-                            btn, Component.translatable("gui.wcwt.guide.hint.click_drive_button"));
-                }
-                yield new com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea(
-                        extendedRightBarRect(), Component.translatable("gui.wcwt.guide.hint.install_drive_card"));
-            }
-            case EXTENDED_CARDS -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
-                    extendedRightBarRect());
+            case ADV_CELL_CONFIG -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    advancedCodingPanel != null && advancedCodingPanel.isVisible()
+                            ? advancedCodingPanel.getBounds() : extendedRightBarRect());
+            case DRIVE_HEADER_PRIORITY, DRIVE_CELL_SHIFT -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    drivePanel != null && drivePanel.isVisible()
+                            ? drivePanel.getBounds() : extendedRightBarRect());
+            case DRIVE_WORKBENCH_DRAWER -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.withDemo(
+                    drivePanel != null && drivePanel.isVisible()
+                            ? drivePanel.getBounds() : extendedRightBarRect(),
+                    Component.translatable("gui.wcwt.guide.demo.drive_workbench"));
+            case TOOLKIT_STORAGE, TOOLKIT_HOTBAR -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    toolkitPanel != null && toolkitPanel.isVisible()
+                            ? toolkitPanel.getBounds()
+                            : (isToolkitExpandedInManagementArea()
+                                    ? new Rect2i(leftPos + managementToolkitBackgroundRect.left(),
+                                            topPos + managementToolkitBackgroundRect.top(),
+                                            managementToolkitBackgroundRect.width(),
+                                            managementToolkitBackgroundRect.height())
+                                    : extendedRightBarRect()));
+            case CURIOS_OVERVIEW -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    curiosPanel != null && curiosPanel.isVisible()
+                            ? curiosPanel.getBounds() : extendedRightBarRect());
+            case COSMETIC_ARMOR_OVERVIEW -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    cosmeticArmorPanel != null && cosmeticArmorPanel.isVisible()
+                            ? cosmeticArmorPanel.getBounds() : extendedRightBarRect());
+            case TOOLBOX_OVERVIEW -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    toolboxPanel != null && toolboxPanel.isVisible()
+                            ? toolboxPanel.getBounds() : extendedRightBarRect());
+            case RESONATING_LIGHTNING_OVERVIEW -> com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.TargetArea.of(
+                    resonatingLightningPatternCodingPanel != null && resonatingLightningPatternCodingPanel.isVisible()
+                            ? resonatingLightningPatternCodingPanel.getBounds() : extendedRightBarRect());
         };
     }
 

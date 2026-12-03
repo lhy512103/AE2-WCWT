@@ -1,5 +1,6 @@
 package com.lhy.wcwt.client.gui;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,27 +17,110 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * AE2 风格的终端交互式引导气泡：
- * 四周压暗并聚焦单个具体控件或区域，用简短的动作提示逐步引导操作。
+ * AE2 风格的终端交互式引导与模拟演示覆盖层：
+ * 支持主流程与各扩展 UI 专属分章、显眼暖金外框、实时演示条以及跨折叠重建的状态保持。
  */
 public final class WcwtOnboardingOverlay {
+    public enum GuideTopic {
+        MAIN("main", List.of(
+                Step.COLLAPSE_INTRO,
+                Step.COLLAPSE_EXPANDED_DEMO,
+                Step.BATCH_PROCESSING,
+                Step.PATTERN_CACHE,
+                Step.COLLAPSE_RETURN_DEMO,
+                Step.TOP_FILTERS,
+                Step.FAVORITES_AND_VIEWCELLS,
+                Step.MANUAL_MODES,
+                Step.MANUAL_WORKBENCH_SUBS,
+                Step.MANUAL_BULK_CRAFT,
+                Step.PATTERN_ENCODE_TOOLS,
+                Step.PATTERN_MULTIPLIERS,
+                Step.PATTERN_ENCODE_BTN,
+                Step.MGMT_DISPLAY_AND_COMPACT,
+                Step.MGMT_AUTO_UPLOAD_CRAFTING,
+                Step.MGMT_SEARCH_AND_PROVIDERS,
+                Step.EAEP_PROCESSING_UNIQUE,
+                Step.EAEP_MAP_DEMO_1,
+                Step.EAEP_MAP_DEMO_2,
+                Step.EAEP_MAP_DEMO_3,
+                Step.EAEP_MAP_DEMO_4,
+                Step.REOPEN_GUIDE_AND_EXTENSIONS
+        )),
+        ADVANCED_CODING("advanced_coding", List.of(
+                Step.ADV_DIRECTION_EDITOR,
+                Step.ADV_BATCH_REPLACE,
+                Step.ADV_CELL_CONFIG
+        )),
+        DRIVE("drive", List.of(
+                Step.DRIVE_HEADER_PRIORITY,
+                Step.DRIVE_CELL_SHIFT,
+                Step.DRIVE_WORKBENCH_DRAWER
+        )),
+        TOOLKIT("toolkit", List.of(
+                Step.TOOLKIT_STORAGE,
+                Step.TOOLKIT_HOTBAR
+        )),
+        CURIOS("curios", List.of(Step.CURIOS_OVERVIEW)),
+        COSMETIC_ARMOR("cosmetic_armor", List.of(Step.COSMETIC_ARMOR_OVERVIEW)),
+        TOOLBOX("toolbox", List.of(Step.TOOLBOX_OVERVIEW)),
+        RESONATING_LIGHTNING("resonating_lightning", List.of(Step.RESONATING_LIGHTNING_OVERVIEW));
+
+        private final String id;
+        private final List<Step> steps;
+
+        GuideTopic(String id, List<Step> steps) {
+            this.id = id;
+            this.steps = steps;
+        }
+
+        public String id() {
+            return id;
+        }
+
+        public List<Step> steps() {
+            return steps;
+        }
+    }
+
     public enum Step {
-        COLLAPSE_TOGGLE("collapse_toggle"),
+        COLLAPSE_INTRO("collapse_intro"),
+        COLLAPSE_EXPANDED_DEMO("collapse_expanded_demo"),
+        BATCH_PROCESSING("batch_processing"),
+        PATTERN_CACHE("pattern_cache"),
+        COLLAPSE_RETURN_DEMO("collapse_return_demo"),
         TOP_FILTERS("top_filters"),
+        FAVORITES_AND_VIEWCELLS("favorites_and_viewcells"),
         MANUAL_MODES("manual_modes"),
+        MANUAL_WORKBENCH_SUBS("manual_workbench_subs"),
         MANUAL_BULK_CRAFT("manual_bulk_craft"),
-        PATTERN_ENCODE("pattern_encode"),
+        PATTERN_ENCODE_TOOLS("pattern_encode_tools"),
+        PATTERN_MULTIPLIERS("pattern_multipliers"),
         PATTERN_ENCODE_BTN("pattern_encode_btn"),
-        MANAGEMENT_BAR("management_bar"),
-        MANAGEMENT_PROVIDERS("management_providers"),
-        EAEP_CRAFTING_UPLOAD("eaep_crafting_upload"),
-        EAEP_PROCESSING_UPLOAD("eaep_processing_upload"),
-        EAEP_MAP_STEP1("eaep_map_step1"),
-        EAEP_MAP_STEP2("eaep_map_step2"),
-        EAEP_MAP_STEP3("eaep_map_step3"),
-        EAEP_MAP_STEP4("eaep_map_step4"),
-        DRIVE_PANEL("drive_panel"),
-        EXTENDED_CARDS("extended_cards");
+        MGMT_DISPLAY_AND_COMPACT("mgmt_display_and_compact"),
+        MGMT_AUTO_UPLOAD_CRAFTING("mgmt_auto_upload_crafting"),
+        MGMT_SEARCH_AND_PROVIDERS("mgmt_search_and_providers"),
+        EAEP_PROCESSING_UNIQUE("eaep_processing_unique"),
+        EAEP_MAP_DEMO_1("eaep_map_demo_1"),
+        EAEP_MAP_DEMO_2("eaep_map_demo_2"),
+        EAEP_MAP_DEMO_3("eaep_map_demo_3"),
+        EAEP_MAP_DEMO_4("eaep_map_demo_4"),
+        REOPEN_GUIDE_AND_EXTENSIONS("reopen_guide_and_extensions"),
+
+        ADV_DIRECTION_EDITOR("adv_direction_editor"),
+        ADV_BATCH_REPLACE("adv_batch_replace"),
+        ADV_CELL_CONFIG("adv_cell_config"),
+
+        DRIVE_HEADER_PRIORITY("drive_header_priority"),
+        DRIVE_CELL_SHIFT("drive_cell_shift"),
+        DRIVE_WORKBENCH_DRAWER("drive_workbench_drawer"),
+
+        TOOLKIT_STORAGE("toolkit_storage"),
+        TOOLKIT_HOTBAR("toolkit_hotbar"),
+
+        CURIOS_OVERVIEW("curios_overview"),
+        COSMETIC_ARMOR_OVERVIEW("cosmetic_armor_overview"),
+        TOOLBOX_OVERVIEW("toolbox_overview"),
+        RESONATING_LIGHTNING_OVERVIEW("resonating_lightning_overview");
 
         private final String key;
 
@@ -57,15 +141,30 @@ public final class WcwtOnboardingOverlay {
         }
     }
 
-    public record TargetArea(@Nullable Rect2i spotlight, @Nullable Component statusHint) {
+    public record TargetArea(@Nullable Rect2i spotlight,
+                             @Nullable Component statusHint,
+                             @Nullable Component demoLine) {
         public static TargetArea of(@Nullable Rect2i spotlight) {
-            return new TargetArea(spotlight, null);
+            return new TargetArea(spotlight, null, null);
         }
+
+        public static TargetArea withDemo(@Nullable Rect2i spotlight, @Nullable Component demoLine) {
+            return new TargetArea(spotlight, null, demoLine);
+        }
+    }
+
+    public record Snapshot(boolean active, GuideTopic topic, int stepIndex, boolean showingIndex) {
     }
 
     @FunctionalInterface
     public interface TargetLocator {
         TargetArea locate(Step step);
+    }
+
+    public interface StepListener {
+        void onStepEnter(GuideTopic topic, Step step);
+
+        void onGuideClose(GuideTopic topic);
     }
 
     private enum ArrowSide {
@@ -75,9 +174,11 @@ public final class WcwtOnboardingOverlay {
     private record CardPlacement(Rect2i rect, ArrowSide arrowSide) {
     }
 
-    // AE2 原生灰白质感配色（无霓虹、无网页风）
+    // AE2 原生灰白质感 + 显眼暖金色外框（清晰易辨且不破坏像素风）
     private static final int SCRIM_COLOR = 0x9E000000;
     private static final int FULL_SCRIM_COLOR = 0x8C000000;
+    private static final int ACCENT_OUTER = 0xFFE59A28;
+    private static final int ACCENT_OUTER_SOFT = 0x88E59A28;
     private static final int OUTER_BORDER = 0xFF2B2E3B;
     private static final int PANEL_BG = 0xFFD2D4DC;
     private static final int HEADER_BG = 0xFFC0C3CE;
@@ -89,6 +190,10 @@ public final class WcwtOnboardingOverlay {
     private static final int HINT_BORDER = 0xFFB09B64;
     private static final int HINT_TEXT = 0xFF5A4518;
 
+    private static final int DEMO_BG = 0xFFE6E9F2;
+    private static final int DEMO_BORDER = 0xFF8F96A8;
+    private static final int DEMO_TEXT = 0xFF1F2B46;
+
     private static final int BTN_BG = 0xFFC2C6D2;
     private static final int BTN_HOVER = 0xFFDCE6F4;
     private static final int BTN_PRIMARY = 0xFFADB8D0;
@@ -99,18 +204,20 @@ public final class WcwtOnboardingOverlay {
     private static final int TEXT_BODY = 0xFF333745;
     private static final int TEXT_MUTED = 0xFF6B7080;
 
-    private static final int CARD_WIDTH = 214;
-    private static final int CARD_MAX_HEIGHT = 188;
+    private static final int CARD_WIDTH = 224;
+    private static final int CARD_MAX_HEIGHT = 196;
     private static final int HEADER_HEIGHT = 20;
     private static final int FOOTER_HEIGHT = 22;
     private static final int PAD_X = 8;
     private static final int PAD_Y = 5;
     private static final int LINE_H = 10;
     private static final int INDEX_ROW_H = 13;
-    private static final int SPOT_GAP = 8;
+    private static final int SPOT_GAP = 9;
 
     private final TargetLocator locator;
+    private final StepListener listener;
     private boolean active;
+    private GuideTopic currentTopic = GuideTopic.MAIN;
     private int stepIndex;
     private boolean showingIndex;
     private int bodyScroll;
@@ -126,34 +233,65 @@ public final class WcwtOnboardingOverlay {
     private Rect2i closeBtnRect = new Rect2i(0, 0, 0, 0);
     private final List<Rect2i> indexRowRects = new ArrayList<>();
 
-    public WcwtOnboardingOverlay(TargetLocator locator) {
+    public WcwtOnboardingOverlay(TargetLocator locator, StepListener listener) {
         this.locator = locator;
+        this.listener = listener;
     }
 
     public boolean isActive() {
         return active;
     }
 
-    public void open() {
+    public GuideTopic getCurrentTopic() {
+        return currentTopic;
+    }
+
+    public Snapshot captureSnapshot() {
+        return new Snapshot(active, currentTopic, stepIndex, showingIndex);
+    }
+
+    public void restoreSnapshot(Snapshot snapshot) {
+        if (snapshot == null || !snapshot.active()) {
+            return;
+        }
         this.active = true;
+        this.currentTopic = snapshot.topic();
+        this.stepIndex = Mth.clamp(snapshot.stepIndex(), 0, currentTopic.steps().size() - 1);
+        this.showingIndex = snapshot.showingIndex();
+        this.bodyScroll = 0;
+        this.indexScroll = 0;
+    }
+
+    public void openTopic(GuideTopic topic, boolean playSound) {
+        this.currentTopic = topic;
+        this.active = true;
+        this.stepIndex = 0;
         this.showingIndex = false;
         this.bodyScroll = 0;
         this.indexScroll = 0;
-        playClick();
+        if (playSound) {
+            playClick();
+        }
+        listener.onStepEnter(currentTopic, currentTopic.steps().get(stepIndex));
     }
 
     public void close() {
+        if (!active) {
+            return;
+        }
+        GuideTopic closing = this.currentTopic;
         this.active = false;
         this.showingIndex = false;
+        listener.onGuideClose(closing);
     }
 
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH, int mouseX, int mouseY) {
         if (!active) {
             return;
         }
-        Step[] steps = Step.values();
-        stepIndex = Mth.clamp(stepIndex, 0, steps.length - 1);
-        Step step = steps[stepIndex];
+        List<Step> steps = currentTopic.steps();
+        stepIndex = Mth.clamp(stepIndex, 0, steps.size() - 1);
+        Step step = steps.get(stepIndex);
         TargetArea area = locator.locate(step);
         Rect2i spotlight = clampSpotlight(area.spotlight(), screenW, screenH);
 
@@ -166,7 +304,7 @@ public final class WcwtOnboardingOverlay {
             renderSpotlightFrame(guiGraphics, spotlight);
         }
 
-        int cardW = Math.min(CARD_WIDTH, Math.max(168, screenW - 16));
+        int cardW = Math.min(CARD_WIDTH, Math.max(176, screenW - 16));
         int textWidth = cardW - PAD_X * 2 - 4;
 
         List<FormattedCharSequence> hintLines = area.statusHint() != null
@@ -174,19 +312,25 @@ public final class WcwtOnboardingOverlay {
                 : List.of();
         int hintBlockH = hintLines.isEmpty() ? 0 : hintLines.size() * LINE_H + 7;
 
+        List<FormattedCharSequence> demoLines = area.demoLine() != null
+                ? font.split(area.demoLine(), textWidth - 8)
+                : List.of();
+        int demoBlockH = demoLines.isEmpty() ? 0 : demoLines.size() * LINE_H + 8;
+
         List<FormattedCharSequence> bodyLines = buildWrappedBody(font, Component.translatable(step.bodyKey()), textWidth);
         int contentHeight = showingIndex
-                ? steps.length * INDEX_ROW_H + 2
+                ? steps.size() * INDEX_ROW_H + 2
                 : bodyLines.size() * LINE_H + 2;
 
-        int maxCardH = Math.min(CARD_MAX_HEIGHT, Math.max(88, screenH - 16));
-        int desiredH = HEADER_HEIGHT + FOOTER_HEIGHT + PAD_Y * 2 + hintBlockH + contentHeight;
-        int cardH = Mth.clamp(desiredH, 74, maxCardH);
+        int maxCardH = Math.min(CARD_MAX_HEIGHT, Math.max(92, screenH - 16));
+        int extraTop = showingIndex ? 0 : (hintBlockH + demoBlockH);
+        int desiredH = HEADER_HEIGHT + FOOTER_HEIGHT + PAD_Y * 2 + extraTop + contentHeight;
+        int cardH = Mth.clamp(desiredH, 76, maxCardH);
 
         CardPlacement placement = placeCard(spotlight, cardW, cardH, screenW, screenH);
         cardRect = placement.rect();
         renderCard(guiGraphics, font, step, steps, spotlight, placement.arrowSide(),
-                hintLines, hintBlockH, bodyLines, contentHeight, mouseX, mouseY);
+                hintLines, hintBlockH, demoLines, demoBlockH, bodyLines, contentHeight, mouseX, mouseY);
 
         pose.popPose();
     }
@@ -221,7 +365,7 @@ public final class WcwtOnboardingOverlay {
         }
         if (contains(nextBtnRect, mx, my)) {
             playClick();
-            if (stepIndex + 1 < Step.values().length) {
+            if (stepIndex + 1 < currentTopic.steps().size()) {
                 goToStep(stepIndex + 1);
             } else {
                 close();
@@ -277,7 +421,7 @@ public final class WcwtOnboardingOverlay {
                 || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
                 || keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
             playClick();
-            if (stepIndex + 1 < Step.values().length) {
+            if (stepIndex + 1 < currentTopic.steps().size()) {
                 goToStep(stepIndex + 1);
             } else {
                 close();
@@ -308,9 +452,11 @@ public final class WcwtOnboardingOverlay {
     }
 
     private void goToStep(int index) {
-        this.stepIndex = Mth.clamp(index, 0, Step.values().length - 1);
+        List<Step> steps = currentTopic.steps();
+        this.stepIndex = Mth.clamp(index, 0, steps.size() - 1);
         this.showingIndex = false;
         this.bodyScroll = 0;
+        listener.onStepEnter(currentTopic, steps.get(this.stepIndex));
     }
 
     private void renderBackdrop(GuiGraphics guiGraphics, @Nullable Rect2i spotlight, int screenW, int screenH) {
@@ -341,14 +487,17 @@ public final class WcwtOnboardingOverlay {
         int y0 = spotlight.getY();
         int x1 = x0 + spotlight.getWidth();
         int y1 = y0 + spotlight.getHeight();
-        // 干净的 AE 风格白色聚焦边框，无霓虹杂色
-        drawBorder(guiGraphics, x0 - 2, y0 - 2, x1 + 2, y1 + 2, 0x55FFFFFF);
+        float pulse = 0.65F + 0.35F * Mth.sin((float) (Util.getMillis() % 1600L) / 1600.0F * Mth.TWO_PI);
+        int outerAlpha = Mth.clamp((int) (pulse * 220.0F), 110, 235);
+        int outerGold = (outerAlpha << 24) | 0xE59A28;
+        drawBorder(guiGraphics, x0 - 2, y0 - 2, x1 + 2, y1 + 2, outerGold);
         drawBorder(guiGraphics, x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFFFFFFFF);
     }
 
-    private void renderCard(GuiGraphics guiGraphics, Font font, Step step, Step[] steps,
+    private void renderCard(GuiGraphics guiGraphics, Font font, Step step, List<Step> steps,
                             @Nullable Rect2i spotlight, ArrowSide arrowSide,
                             List<FormattedCharSequence> hintLines, int hintBlockH,
+                            List<FormattedCharSequence> demoLines, int demoBlockH,
                             List<FormattedCharSequence> bodyLines, int contentHeight,
                             int mouseX, int mouseY) {
         int x = cardRect.getX();
@@ -356,8 +505,10 @@ public final class WcwtOnboardingOverlay {
         int w = cardRect.getWidth();
         int h = cardRect.getHeight();
 
-        // 投影 + AE2 立体浮雕底板
-        guiGraphics.fill(x + 2, y + 2, x + w + 2, y + h + 2, 0x55000000);
+        // 投影 + 显眼暖金色外圈 + AE2 立体灰白浮雕底板
+        guiGraphics.fill(x + 3, y + 3, x + w + 3, y + h + 3, 0x66000000);
+        drawBorder(guiGraphics, x - 2, y - 2, x + w + 2, y + h + 2, ACCENT_OUTER_SOFT);
+        drawBorder(guiGraphics, x - 1, y - 1, x + w + 1, y + h + 1, ACCENT_OUTER);
         drawBevelPanel(guiGraphics, x, y, w, h, PANEL_BG);
 
         // 顶部标题条
@@ -405,6 +556,23 @@ public final class WcwtOnboardingOverlay {
             contentTop += hintBlockH;
         }
 
+        // 实时模拟演示条（无物品/无样板也能看清操作效果）
+        if (!showingIndex && !demoLines.isEmpty()) {
+            int dx0 = x + PAD_X;
+            int dx1 = x + w - PAD_X;
+            int dy0 = contentTop - 1;
+            int dy1 = dy0 + demoBlockH - 2;
+            guiGraphics.fill(dx0, dy0, dx1, dy1, DEMO_BG);
+            drawBorder(guiGraphics, dx0, dy0, dx1, dy1, DEMO_BORDER);
+            guiGraphics.fill(dx0 + 1, dy0 + 1, dx0 + 3, dy1 - 1, ACCENT_OUTER);
+            int ly = dy0 + 3;
+            for (FormattedCharSequence line : demoLines) {
+                guiGraphics.drawString(font, line, dx0 + 6, ly, DEMO_TEXT, false);
+                ly += LINE_H;
+            }
+            contentTop += demoBlockH;
+        }
+
         int contentBottom = y + h - FOOTER_HEIGHT - PAD_Y;
         int visibleH = Math.max(16, contentBottom - contentTop);
         bodyRect = new Rect2i(x + PAD_X, contentTop, w - PAD_X * 2, visibleH);
@@ -416,7 +584,7 @@ public final class WcwtOnboardingOverlay {
             maxIndexScroll = Math.max(0, contentHeight - visibleH);
             indexScroll = Mth.clamp(indexScroll, 0, maxIndexScroll);
             int rowW = bodyRect.getWidth() - (maxIndexScroll > 0 ? 5 : 0);
-            for (int i = 0; i < steps.length; i++) {
+            for (int i = 0; i < steps.size(); i++) {
                 int ry = bodyRect.getY() + i * INDEX_ROW_H - indexScroll;
                 Rect2i rowRect = new Rect2i(bodyRect.getX(), ry, rowW, INDEX_ROW_H - 1);
                 indexRowRects.add(rowRect);
@@ -429,7 +597,7 @@ public final class WcwtOnboardingOverlay {
                     guiGraphics.fill(rowRect.getX(), rowRect.getY(),
                             rowRect.getX() + rowRect.getWidth(), rowRect.getY() + rowRect.getHeight(), 0xFFC5C9D4);
                 }
-                String label = (i + 1) + ". " + Component.translatable(steps[i].shortKey()).getString();
+                String label = (i + 1) + ". " + Component.translatable(steps.get(i).shortKey()).getString();
                 String clipped = font.plainSubstrByWidth(label, rowW - 6);
                 guiGraphics.drawString(font, clipped, rowRect.getX() + 3, rowRect.getY() + 2,
                         selected ? 0xFF1A2540 : TEXT_BODY, false);
@@ -459,12 +627,12 @@ public final class WcwtOnboardingOverlay {
             guiGraphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, 0xFF666C7E);
         }
 
-        // 底部分隔线 + 简洁页码与翻页按钮
+        // 底部分隔线 + 页码与翻页按钮
         int footerY = y + h - FOOTER_HEIGHT;
         guiGraphics.fill(x + 2, footerY, x + w - 2, footerY + 1, DIVIDER);
 
         Component prevLabel = Component.translatable("gui.wcwt.guide.prev");
-        Component nextLabel = Component.translatable(stepIndex + 1 < steps.length
+        Component nextLabel = Component.translatable(stepIndex + 1 < steps.size()
                 ? "gui.wcwt.guide.next" : "gui.wcwt.guide.done");
         int prevW = Math.max(38, font.width(prevLabel) + 10);
         int nextW = Math.max(38, font.width(nextLabel) + 10);
@@ -478,7 +646,7 @@ public final class WcwtOnboardingOverlay {
         drawAeButton(guiGraphics, font, nextBtnRect, nextLabel, true, true,
                 contains(nextBtnRect, mouseX, mouseY));
 
-        String page = (stepIndex + 1) + " / " + steps.length;
+        String page = (stepIndex + 1) + " / " + steps.size();
         int pageX = x + (w - font.width(page)) / 2;
         guiGraphics.drawString(font, page, pageX, footerY + 7, TEXT_MUTED, false);
     }
@@ -495,22 +663,22 @@ public final class WcwtOnboardingOverlay {
         switch (side) {
             case LEFT -> {
                 for (int i = 0; i < 4; i++) {
-                    guiGraphics.fill(x0 - 4 + i, cy - i, x0 - 3 + i, cy + i + 1, i == 0 ? OUTER_BORDER : PANEL_BG);
+                    guiGraphics.fill(x0 - 5 + i, cy - i, x0 - 4 + i, cy + i + 1, i == 0 ? ACCENT_OUTER : PANEL_BG);
                 }
             }
             case RIGHT -> {
                 for (int i = 0; i < 4; i++) {
-                    guiGraphics.fill(x1 + 3 - i, cy - i, x1 + 4 - i, cy + i + 1, i == 0 ? OUTER_BORDER : PANEL_BG);
+                    guiGraphics.fill(x1 + 4 - i, cy - i, x1 + 5 - i, cy + i + 1, i == 0 ? ACCENT_OUTER : PANEL_BG);
                 }
             }
             case TOP -> {
                 for (int i = 0; i < 4; i++) {
-                    guiGraphics.fill(cx - i, y0 - 4 + i, cx + i + 1, y0 - 3 + i, i == 0 ? OUTER_BORDER : HEADER_BG);
+                    guiGraphics.fill(cx - i, y0 - 5 + i, cx + i + 1, y0 - 4 + i, i == 0 ? ACCENT_OUTER : HEADER_BG);
                 }
             }
             case BOTTOM -> {
                 for (int i = 0; i < 4; i++) {
-                    guiGraphics.fill(cx - i, y1 + 3 - i, cx + i + 1, y1 + 4 - i, i == 0 ? OUTER_BORDER : PANEL_BG);
+                    guiGraphics.fill(cx - i, y1 + 4 - i, cx + i + 1, y1 + 5 - i, i == 0 ? ACCENT_OUTER : PANEL_BG);
                 }
             }
             case NONE -> {
@@ -521,10 +689,8 @@ public final class WcwtOnboardingOverlay {
     private static void drawBevelPanel(GuiGraphics guiGraphics, int x, int y, int w, int h, int fill) {
         guiGraphics.fill(x, y, x + w, y + h, OUTER_BORDER);
         guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
-        // 顶部/左侧亮边
         guiGraphics.fill(x + 1, y + 1, x + w - 2, y + 2, PANEL_HI);
         guiGraphics.fill(x + 1, y + 1, x + 2, y + h - 2, PANEL_HI);
-        // 底部/右侧暗边
         guiGraphics.fill(x + 2, y + h - 2, x + w - 1, y + h - 1, PANEL_LO);
         guiGraphics.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, PANEL_LO);
     }
@@ -572,7 +738,6 @@ public final class WcwtOnboardingOverlay {
         int centerY = Mth.clamp(sy0 + (spotlight.getHeight() - cardH) / 2, pad, Math.max(pad, screenH - cardH - pad));
         int centerX = Mth.clamp(sx0 + (spotlight.getWidth() - cardW) / 2, pad, Math.max(pad, screenW - cardW - pad));
 
-        // 优先放在屏幕中段方向（若焦点偏右则优先放左侧，偏左则优先放右侧），尽量不碰 JEI 边缘
         boolean preferLeft = (sx0 + sx1) > screenW;
         if (preferLeft) {
             if (sx0 - SPOT_GAP - cardW >= pad) {
