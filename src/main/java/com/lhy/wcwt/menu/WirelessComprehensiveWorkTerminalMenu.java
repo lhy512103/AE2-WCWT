@@ -229,7 +229,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     @Nullable
     private ResourceLocation manualStonecutterRecipeId;
     private int manualStonecutterSelectedIndex = -1;
-    private boolean syncedTerminalCollapsed;
+    private boolean syncedTerminalCollapsed = true;
     private long lastManualStonecutterSoundTime = Long.MIN_VALUE;
     private long lastManualSmithingSoundTime = Long.MIN_VALUE;
     private long lastManualAnvilSoundTime = Long.MIN_VALUE;
@@ -2425,6 +2425,14 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         broadcastChanges();
     }
 
+    /** Server: records the client's currently visible/filtered drive order for Shift-click cell insertion. */
+    public void handleDriveVisibleOrder(com.lhy.wcwt.network.DriveVisibleOrderPacket packet) {
+        if (menuHost == null || menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.DRIVE) {
+            return;
+        }
+        driveSession.setVisibleDriveOrder(packet.positions());
+    }
+
     @Nullable
     private appeng.api.networking.IGrid getMenuGrid() {
         if (menuHost instanceof appeng.api.networking.security.IActionHost host) {
@@ -3698,6 +3706,17 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                                 return original;
                             }
                         }
+                    }
+                }
+
+                if (fromPlayerInventory && menuHost != null
+                        && menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.DRIVE) {
+                    ItemStack original = sourceStack.copy();
+                    if (driveSession.tryQuickInsertCell(getMenuGrid(), sourceStack)) {
+                        finishPriorityQuickMove(player, sourceSlot, sourceStack);
+                        forceInventorySyncOnNextBroadcast();
+                        broadcastChanges();
+                        return original;
                     }
                 }
 

@@ -361,7 +361,13 @@ public final class NeoEcoDriveCompat {
                         return;
                     }
                     ItemStack taken = inSlot.copy();
-                    h.setCellStack.invoke(drive, ItemStack.EMPTY);
+                    // ECODriveBlockEntity.setCellStack treats null as clear; passing ItemStack.EMPTY fails isItemValid!
+                    h.setCellStack.invoke(drive, (Object) null);
+                    Object afterRaw = h.getInstalledCellStack.invoke(drive);
+                    ItemStack after = afterRaw instanceof ItemStack is ? is : ItemStack.EMPTY;
+                    if (!after.isEmpty()) {
+                        return;
+                    }
                     if (shift) {
                         if (!player.getInventory().add(taken)) {
                             h.setCellStack.invoke(drive, taken);
@@ -376,16 +382,59 @@ public final class NeoEcoDriveCompat {
                     }
                     if (inSlot.isEmpty()) {
                         h.setCellStack.invoke(drive, single);
+                        Object afterRaw = h.getInstalledCellStack.invoke(drive);
+                        ItemStack after = afterRaw instanceof ItemStack is ? is : ItemStack.EMPTY;
+                        if (after.isEmpty()) {
+                            return;
+                        }
                         carried.shrink(1);
                         menu.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
                     } else if (carried.getCount() == 1 && canExtract) {
                         ItemStack taken = inSlot.copy();
                         h.setCellStack.invoke(drive, single);
+                        Object afterRaw = h.getInstalledCellStack.invoke(drive);
+                        ItemStack after = afterRaw instanceof ItemStack is ? is : ItemStack.EMPTY;
+                        if (after.isEmpty() || after == inSlot) {
+                            return;
+                        }
                         menu.setCarried(taken);
                     }
                 }
             } catch (Throwable ignored) {
             }
+        }
+
+        @Override
+        public boolean tryInsertCell(ItemStack stack) {
+            if (stack.isEmpty()) {
+                return false;
+            }
+            ItemStack single = stack.copyWithCount(1);
+            for (int i = 0; i < drives.size(); i++) {
+                BlockEntity drive = driveAt(i);
+                if (drive == null) {
+                    continue;
+                }
+                try {
+                    Object raw = h.getInstalledCellStack.invoke(drive);
+                    ItemStack existing = raw instanceof ItemStack is ? is : ItemStack.EMPTY;
+                    if (!existing.isEmpty()) {
+                        continue;
+                    }
+                    if (!Boolean.TRUE.equals(h.isItemValid.invoke(drive, single))) {
+                        continue;
+                    }
+                    h.setCellStack.invoke(drive, single);
+                    Object afterRaw = h.getInstalledCellStack.invoke(drive);
+                    ItemStack after = afterRaw instanceof ItemStack is ? is : ItemStack.EMPTY;
+                    if (!after.isEmpty()) {
+                        stack.shrink(1);
+                        return true;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            return false;
         }
 
         @Override

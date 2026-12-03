@@ -61,5 +61,8 @@ public interface WcwtDriveHost {
 
     void clickCell(ServerPlayer player, AbstractContainerMenu menu, int slot, boolean shift);
 
+    /** Attempts to insert one cell from {@code stack} into the first compatible empty slot; shrinks stack on success. */
+    boolean tryInsertCell(ItemStack stack);
+
     boolean editCell(int slot, CellEdit edit);
 }

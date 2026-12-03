@@ -284,7 +284,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         this.processingMaterialsMerge = getItemStack().getOrDefault(
                 ModComponents.PROCESSING_MATERIALS_MERGE.get(), false);
         this.manualAnvilName = getItemStack().getOrDefault(ModComponents.MANUAL_ANVIL_NAME.get(), "");
-        this.terminalCollapsed = getItemStack().getOrDefault(ModComponents.TERMINAL_COLLAPSED.get(), false);
+        this.terminalCollapsed = getItemStack().getOrDefault(ModComponents.TERMINAL_COLLAPSED.get(), true);
         if (DEBUG_TOOLKIT) {
             WcwtMod.LOGGER.info("WCWT toolkit debug: host init player={}, locator={}",
                     player.getScoreboardName(), locator);

@@ -37,7 +37,8 @@ public record DriveActionPacket(Action action, long pos, int slot, int value, @N
         FUZZY,
         CONFIG_SET,
         UPGRADE_CLICK,
-        CHAT_COORDS
+        CHAT_COORDS,
+        COMPRESSION_CUTOFF
     }
 
     /** A hand-paced client never gets near this; it only stops a flood. */

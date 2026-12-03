@@ -14,12 +14,14 @@ import appeng.core.localization.GuiText;
 import appeng.core.localization.Tooltips;
 import appeng.items.storage.StorageCellTooltipComponent;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.compat.JecSearchCompat;
 import com.lhy.wcwt.compat.jei.WcwtJeiBookmarkKeys;
 import com.lhy.wcwt.compat.neoeco.NeoEcoDriveCompat;
 import com.lhy.wcwt.network.DriveActionPacket;
 import com.lhy.wcwt.network.DriveCellDetailPacket;
 import com.lhy.wcwt.network.DriveImportBookmarksPacket;
 import com.lhy.wcwt.network.DriveListPacket;
+import com.lhy.wcwt.network.DriveVisibleOrderPacket;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -69,7 +71,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     private static final int SCROLL_STEP_PX = 18;
     private static final int DRAWER_H = 94;
     private static final int CONFIG_COLS = 6, CONFIG_ROWS = 3;
-    private static final int[] BUTTON_X = {65, 78, 91, 104, 117};
+    private static final int[] BUTTON_X_5 = {65, 78, 91, 104, 117};
+    private static final int[] BUTTON_X_6 = {59, 71, 83, 95, 107, 119};
     private static final long ANIM_MS = 160L;
     private static final int SELECTED = 0xFFFFC34D;
     private static final int DISABLED_SLOT_SHADE = 0x7A3A3E4C;
@@ -91,6 +94,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
     private List<Card> allCards = List.of();
     private List<Card> cards = List.of();
+    @Nullable
+    private List<Long> lastSentVisibleOrder;
     private int totalListHeight;
     private int lastListVisibleHeight = LIST_H;
     private String searchText = "";
@@ -217,7 +222,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             int rows = Math.max(1, (slotCount + SLOT_COLS - 1) / SLOT_COLS);
             int cardHeight = CARD_HEADER_H + rows * SLOT_PITCH + CARD_BOTTOM_PAD;
             built.add(new Card(drive, stacks, iconStack, name, coords,
-                    search.toString().toLowerCase(Locale.ROOT), rows, cardHeight));
+                    search.toString(), rows, cardHeight));
         }
         allCards = built;
         refilter();
@@ -249,13 +254,13 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     private void refilter() {
-        String needle = searchText.trim().toLowerCase(Locale.ROOT);
+        String needle = searchText.trim();
         if (needle.isEmpty()) {
             cards = allCards;
         } else {
             var filtered = new ArrayList<Card>();
             for (var card : allCards) {
-                if (card.search().contains(needle)) {
+                if (JecSearchCompat.contains(card.search(), needle)) {
                     filtered.add(card);
                 }
             }
@@ -267,6 +272,35 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         }
         totalListHeight = total;
         updateListRange();
+        syncVisibleDriveOrder();
+    }
+
+    private void syncVisibleDriveOrder() {
+        if (!visible) {
+            return;
+        }
+        int visibleTop = y + LIST_Y;
+        int visibleBottom = listBottom();
+        int cursorY = visibleTop - scrollPixelOffset();
+        var inViewport = new ArrayList<Long>(cards.size());
+        var remaining = new ArrayList<Long>(cards.size());
+        for (var card : cards) {
+            int top = cursorY;
+            int bottom = top + card.height();
+            cursorY = bottom;
+            if (bottom > visibleTop && top < visibleBottom) {
+                inViewport.add(card.drive().pos());
+            } else {
+                remaining.add(card.drive().pos());
+            }
+        }
+        var ordered = new ArrayList<Long>(cards.size());
+        ordered.addAll(inViewport);
+        ordered.addAll(remaining);
+        if (!ordered.equals(lastSentVisibleOrder)) {
+            lastSentVisibleOrder = List.copyOf(ordered);
+            PacketDistributor.sendToServer(new DriveVisibleOrderPacket(ordered));
+        }
     }
 
     private int visibleListHeight() {
@@ -468,6 +502,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             hoveredCellStack = ItemStack.EMPTY;
             hoveredCell = null;
             hoveredDrawerCoords = null;
+            lastSentVisibleOrder = null;
             return;
         }
         advanceAnimation();
@@ -476,6 +511,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (visibleH != lastListVisibleHeight) {
             updateListRange();
         }
+        syncVisibleDriveOrder();
         currentTooltip = List.of();
         currentTooltipArea = new Rect2i(mouseX, mouseY, 1, 1);
         hoveredCellStack = ItemStack.EMPTY;
@@ -847,12 +883,15 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
         boolean interactive = drawerInteractive();
         var d = detail;
+        ItemStack cutoffItem = d != null ? d.compressionCutoffItem() : ItemStack.EMPTY;
+        boolean hasCutoff = !cutoffItem.isEmpty();
+        int[] buttonXs = hasCutoff ? BUTTON_X_6 : BUTTON_X_5;
         Icon[] icons = {Icon.COG, Icon.CLEAR,
                 d != null && d.copyKeep() ? Icon.COPY_MODE_ON : Icon.COPY_MODE_OFF,
                 fuzzyIcon(d)};
         boolean ecoLoaded = NeoEcoDriveCompat.isLoaded();
-        for (int i = 0; i < BUTTON_X.length; i++) {
-            int bx = dx + BUTTON_X[i];
+        for (int i = 0; i < buttonXs.length; i++) {
+            int bx = dx + buttonXs[i];
             int by = dy + 2;
             boolean hovered = interactive && in(mouseX, mouseY, bx, by, 12, 12);
             (hovered ? Icon.TOOLBAR_BUTTON_BACKGROUND_HOVER : Icon.TOOLBAR_BUTTON_BACKGROUND)
@@ -860,10 +899,19 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             if (i < 4) {
                 float alpha = i == 3 && (d == null || !d.fuzzyAvailable()) ? 0.4f : 1f;
                 icons[i].getBlitter().dest(bx + 1, by + 1, 10, 10).opacity(alpha).blit(g);
-            } else if (ecoLoaded) {
-                g.blit(ECO_UPLOAD_ICON, bx + 1, by + 1, 10, 10, 0, 0, 16, 16, 16, 16);
+            } else if (i == 4) {
+                if (ecoLoaded) {
+                    g.blit(ECO_UPLOAD_ICON, bx + 1, by + 1, 10, 10, 0, 0, 16, 16, 16, 16);
+                } else {
+                    Icon.ARROW_UP.getBlitter().dest(bx + 1, by + 1, 10, 10).blit(g);
+                }
             } else {
-                Icon.ARROW_UP.getBlitter().dest(bx + 1, by + 1, 10, 10).blit(g);
+                var pose = g.pose();
+                pose.pushPose();
+                pose.translate(bx + 1, by + 1, 0);
+                pose.scale(10.0F / 16.0F, 10.0F / 16.0F, 1.0F);
+                g.renderItem(cutoffItem, 0, 0);
+                pose.popPose();
             }
             if (hovered) {
                 currentTooltip = buttonTooltip(i, d);
@@ -1018,8 +1066,16 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 yield List.of(Component.translatable("gui.tooltips.ae2.FuzzyMode"),
                         Component.translatable(key).withStyle(ChatFormatting.GRAY));
             }
-            default -> List.of(Component.translatable("gui.wcwt.drive.import_bookmarks"),
+            case 4 -> List.of(Component.translatable("gui.wcwt.drive.import_bookmarks"),
                     Component.translatable("gui.wcwt.drive.import_bookmarks_hint").withStyle(ChatFormatting.GRAY));
+            default -> {
+                ItemStack cutoff = d != null ? d.compressionCutoffItem() : ItemStack.EMPTY;
+                if (cutoff.isEmpty()) {
+                    yield List.of(Component.translatable("gui.tooltips.megacells.CompressionCutoff"));
+                }
+                yield List.of(Component.translatable("gui.tooltips.megacells.CompressionCutoff"),
+                        cutoff.getHoverName().copy().withStyle(ChatFormatting.GRAY));
+            }
         };
     }
 
@@ -1127,8 +1183,10 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
     private void clickDrawer(double mx, double my, int button) {
         int dy = drawerTop();
-        for (int i = 0; i < BUTTON_X.length; i++) {
-            if (in(mx, my, x + BUTTON_X[i], dy + 2, 12, 12)) {
+        boolean hasCutoff = detail != null && !detail.compressionCutoffItem().isEmpty();
+        int[] buttonXs = hasCutoff ? BUTTON_X_6 : BUTTON_X_5;
+        for (int i = 0; i < buttonXs.length; i++) {
+            if (in(mx, my, x + buttonXs[i], dy + 2, 12, 12)) {
                 switch (i) {
                     case 0 -> send(DriveActionPacket.Action.PARTITION, 0L, 0, 0, null);
                     case 1 -> send(DriveActionPacket.Action.CLEAR, 0L, 0, 0, null);
@@ -1138,12 +1196,13 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                             send(DriveActionPacket.Action.FUZZY, 0L, 0, button == 1 ? -1 : 1, null);
                         }
                     }
-                    default -> {
+                    case 4 -> {
                         var bookmarks = WcwtJeiBookmarkKeys.getBookmarkKeys();
                         if (!bookmarks.isEmpty()) {
                             PacketDistributor.sendToServer(new DriveImportBookmarksPacket(bookmarks));
                         }
                     }
+                    default -> send(DriveActionPacket.Action.COMPRESSION_CUTOFF, 0L, 0, button == 1 ? -1 : 1, null);
                 }
                 playClick();
                 return;

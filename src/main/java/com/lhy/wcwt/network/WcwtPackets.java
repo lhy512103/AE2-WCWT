@@ -247,6 +247,8 @@ public class WcwtPackets {
         registrar.playToServer(DriveActionPacket.TYPE, DriveActionPacket.STREAM_CODEC, DriveActionPacket::handle);
         registrar.playToServer(DriveImportBookmarksPacket.TYPE, DriveImportBookmarksPacket.STREAM_CODEC,
                 DriveImportBookmarksPacket::handle);
+        registrar.playToServer(DriveVisibleOrderPacket.TYPE, DriveVisibleOrderPacket.STREAM_CODEC,
+                DriveVisibleOrderPacket::handle);
         registrar.playToServer(ManualStonecutterRecipePacket.TYPE, ManualStonecutterRecipePacket.STREAM_CODEC,
                 ManualStonecutterRecipePacket::handle);
         registrar.playToServer(TerminalCollapsePacket.TYPE, TerminalCollapsePacket.STREAM_CODEC,

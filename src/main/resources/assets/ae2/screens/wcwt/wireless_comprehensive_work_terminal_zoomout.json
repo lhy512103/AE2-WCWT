@@ -657,9 +657,9 @@
       "top": -9999
     },
     "wcwtEncodePattern": {
-      "$comment": "WCWT 样板编码区编写按钮；位于空白样板槽下方，顶部距空白样板槽底部 30px。",
+      "$comment": "WCWT 样板编码区编写按钮；居中位于空白样板槽与输出样板槽正中间。",
       "left": 308,
-      "bottom": 148,
+      "bottom": 152,
       "width": 16,
       "height": 16
     },

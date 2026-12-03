@@ -13,6 +13,7 @@ import appeng.blockentity.storage.DriveBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.me.cells.BasicCellInventory;
+import com.lhy.wcwt.compat.WcwtMegaCellsCompat;
 import com.lhy.wcwt.compat.neoeco.NeoEcoDriveCompat;
 import com.lhy.wcwt.network.DriveActionPacket;
 import com.lhy.wcwt.network.DriveCellDetailPacket;
@@ -63,6 +64,8 @@ public final class WcwtDriveSession {
     /** AE2 copy mode: KEEP carries the last edited filter onto the next selected cell whose filter is empty. */
     private boolean copyKeep;
     private List<GenericStack> keptConfig = List.of();
+    @Nullable
+    private List<Long> visibleDriveOrder;
 
     /** Called from the menu's broadcastChanges on the server. */
     public void tick(ServerPlayer player, @Nullable IGrid grid, boolean panelOpen) {
@@ -94,7 +97,35 @@ public final class WcwtDriveSession {
         detailCooldown = 0;
         lastListSignature = Long.MIN_VALUE;
         lastDetailSignature = Long.MIN_VALUE;
+        visibleDriveOrder = null;
         clearSelection();
+    }
+
+    public void setVisibleDriveOrder(List<Long> positions) {
+        this.visibleDriveOrder = List.copyOf(positions);
+    }
+
+    public boolean tryQuickInsertCell(@Nullable IGrid grid, ItemStack stack) {
+        if (grid == null || stack.isEmpty()) {
+            return false;
+        }
+        if (visibleDriveOrder != null) {
+            for (long pos : visibleDriveOrder) {
+                var host = findHost(grid, pos);
+                if (host != null && host.tryInsertCell(stack)) {
+                    markDirty();
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (var host : collectHosts(grid)) {
+            if (host.tryInsertCell(stack)) {
+                markDirty();
+                return true;
+            }
+        }
+        return false;
     }
 
     private void clearSelection() {
@@ -285,6 +316,8 @@ public final class WcwtDriveSession {
                 menu.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
                 return true;
             });
+            case COMPRESSION_CUTOFF -> editSelected(grid, (stack, cwi) ->
+                    WcwtMegaCellsCompat.switchCompressionCutoff(stack, packet.value() >= 0));
         }
         markDirty();
     }
@@ -449,9 +482,11 @@ public final class WcwtDriveSession {
         var fuzzyMode = cwi.getFuzzyMode(stack);
         int fuzzyOrdinal = fuzzyMode != null ? fuzzyMode.ordinal() : FuzzyMode.IGNORE_ALL.ordinal();
         boolean fuzzyAvailable = upgradeInv != null && upgradeInv.isInstalled(AEItems.FUZZY_CARD);
+        ItemStack cutoffItem = WcwtMegaCellsCompat.getCompressionCutoffItem(stack);
         return new DriveCellDetailPacket(selectedPos, selectedSlot, stack.copy(), keys, upgrades,
                 fuzzyOrdinal, fuzzyAvailable, copyKeep,
-                stats.usedBytes(), stats.totalBytes(), stats.usedTypes(), stats.totalTypes(), stats.infiniteFull());
+                stats.usedBytes(), stats.totalBytes(), stats.usedTypes(), stats.totalTypes(),
+                stats.infiniteFull(), cutoffItem);
     }
 
     private static long detailSignature(DriveCellDetailPacket p) {
@@ -471,6 +506,7 @@ public final class WcwtDriveSession {
         h = h * 31 + p.usedTypes();
         h = h * 31 + p.totalTypes();
         h = h * 31 + (p.infiniteFull() ? 1 : 0);
+        h = h * 31 + (p.compressionCutoffItem().isEmpty() ? 0 : ItemStack.hashItemAndComponents(p.compressionCutoffItem()));
         return h;
     }
 
@@ -769,6 +805,30 @@ public final class WcwtDriveSession {
                     }
                 }
             }
+        }
+
+        @Override
+        public boolean tryInsertCell(ItemStack stack) {
+            if (stack.isEmpty()) {
+                return false;
+            }
+            var inv = drive.getInternalInventory();
+            ItemStack single = stack.copyWithCount(1);
+            int slots = drive.getCellCount();
+            for (int slot = 0; slot < slots; slot++) {
+                if (!inv.getStackInSlot(slot).isEmpty()) {
+                    continue;
+                }
+                if (!inv.isItemValid(slot, single)) {
+                    continue;
+                }
+                ItemStack remainder = inv.insertItem(slot, single, false);
+                if (remainder.isEmpty()) {
+                    stack.shrink(1);
+                    return true;
+                }
+            }
+            return false;
         }
 
         @Override

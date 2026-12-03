@@ -18,13 +18,13 @@ import java.util.List;
 
 /**
  * Server -> client: the single cell open in the drive workbench drawer. Sent only while a cell is selected and
- * only when its config, upgrades, modes or usage change. {@code slot < 0} means the drawer has nothing to edit.
+ * only when its config, upgrades, modes, cutoff or usage change. {@code slot < 0} means the drawer has nothing to edit.
  * {@code config} entries may be null (empty filter slot).
  */
 public record DriveCellDetailPacket(long pos, int slot, ItemStack cellStack, List<AEKey> config,
                                     List<ItemStack> upgrades, int fuzzyMode, boolean fuzzyAvailable,
                                     boolean copyKeep, long usedBytes, long totalBytes, long usedTypes,
-                                    long totalTypes, boolean infiniteFull)
+                                    long totalTypes, boolean infiniteFull, ItemStack compressionCutoffItem)
         implements CustomPacketPayload {
     public static final int MAX_CONFIG = 63;
     public static final int MAX_UPGRADES = 8;
@@ -37,7 +37,7 @@ public record DriveCellDetailPacket(long pos, int slot, ItemStack cellStack, Lis
 
     public static DriveCellDetailPacket closed() {
         return new DriveCellDetailPacket(0L, -1, ItemStack.EMPTY, List.of(), List.of(),
-                0, false, false, 0, 0, 0, 0, false);
+                0, false, false, 0, 0, 0, 0, false, ItemStack.EMPTY);
     }
 
     public boolean isClosed() {
@@ -74,6 +74,7 @@ public record DriveCellDetailPacket(long pos, int slot, ItemStack cellStack, Lis
         buf.writeVarLong(p.usedTypes);
         buf.writeVarLong(p.totalTypes);
         buf.writeBoolean(p.infiniteFull);
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, p.compressionCutoffItem);
     }
 
     private static DriveCellDetailPacket read(RegistryFriendlyByteBuf buf) {
@@ -96,8 +97,14 @@ public record DriveCellDetailPacket(long pos, int slot, ItemStack cellStack, Lis
         int fuzzy = buf.readVarInt();
         boolean fuzzyAvailable = buf.readBoolean();
         boolean copyKeep = buf.readBoolean();
+        long usedBytes = buf.readVarLong();
+        long totalBytes = buf.readVarLong();
+        long usedTypes = buf.readVarLong();
+        long totalTypes = buf.readVarLong();
+        boolean infiniteFull = buf.readBoolean();
+        ItemStack cutoff = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
         return new DriveCellDetailPacket(pos, slot, cellStack, config, upgrades, fuzzy, fuzzyAvailable, copyKeep,
-                buf.readVarLong(), buf.readVarLong(), buf.readVarLong(), buf.readVarLong(), buf.readBoolean());
+                usedBytes, totalBytes, usedTypes, totalTypes, infiniteFull, cutoff);
     }
 
     public static void handle(DriveCellDetailPacket packet, IPayloadContext context) {
