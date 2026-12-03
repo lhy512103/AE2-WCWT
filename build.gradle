@@ -97,7 +97,7 @@ sourceSets {
         runtimeClasspath = (runtimeClasspath + sourceSets.main.runtimeClasspath + configurations.clientLocalRuntime + configurations.emiRuntime)
                 .filter { file ->
                     def n = file.name.toLowerCase()
-                    !n.contains("jei") && !n.startsWith("just-enough-characters-") && !n.startsWith("ae2-utility-")
+                    !n.contains("jei") && !n.startsWith("ae2-utility-")
                 }
     }
 }
