@@ -1,6 +1,5 @@
 package com.lhy.wcwt.client.gui;
 
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,23 +16,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 终端交互式聚光灯新手指南覆盖层：
- * 屏幕四周压暗，高亮聚焦当前讲解的终端区域，并在不遮挡焦点的位置显示结构化步骤说明与快速目录。
+ * AE2 风格的终端交互式引导气泡：
+ * 四周压暗并聚焦单个具体控件或区域，用简短的动作提示逐步引导操作。
  */
 public final class WcwtOnboardingOverlay {
     public enum Step {
-        OVERVIEW("overview"),
-        TOP_AND_STORAGE("top_and_storage"),
-        MANUAL_WORKSPACE("manual_workspace"),
-        PATTERN_ENCODING("pattern_encoding"),
-        EXPANDED_CACHE_BATCH("expanded_cache_batch"),
-        PATTERN_MANAGEMENT_OVERVIEW("pattern_management_overview"),
-        EAEP_UPLOAD_AND_UNIQUE("eaep_upload_and_unique"),
-        EAEP_MAPPING_GUIDE("eaep_mapping_guide"),
-        EXTENDED_BAR_AND_UPGRADES("extended_bar_and_upgrades"),
-        DRIVE_AND_WORKBENCH("drive_and_workbench"),
-        TOOLKIT_AND_EXTRABAR("toolkit_and_extrabar"),
-        ADVANCED_CODING_AND_TIPS("advanced_coding_and_tips");
+        COLLAPSE_TOGGLE("collapse_toggle"),
+        TOP_FILTERS("top_filters"),
+        MANUAL_MODES("manual_modes"),
+        MANUAL_BULK_CRAFT("manual_bulk_craft"),
+        PATTERN_ENCODE("pattern_encode"),
+        PATTERN_ENCODE_BTN("pattern_encode_btn"),
+        MANAGEMENT_BAR("management_bar"),
+        MANAGEMENT_PROVIDERS("management_providers"),
+        EAEP_CRAFTING_UPLOAD("eaep_crafting_upload"),
+        EAEP_PROCESSING_UPLOAD("eaep_processing_upload"),
+        EAEP_MAP_STEP1("eaep_map_step1"),
+        EAEP_MAP_STEP2("eaep_map_step2"),
+        EAEP_MAP_STEP3("eaep_map_step3"),
+        EAEP_MAP_STEP4("eaep_map_step4"),
+        DRIVE_PANEL("drive_panel"),
+        EXTENDED_CARDS("extended_cards");
 
         private final String key;
 
@@ -65,34 +68,46 @@ public final class WcwtOnboardingOverlay {
         TargetArea locate(Step step);
     }
 
-    private static final int SCRIM_COLOR = 0xB8090D16;
-    private static final int FULL_SCRIM_COLOR = 0x98090D16;
-    private static final int CARD_BG = 0xF5171C28;
-    private static final int CARD_HEADER_BG = 0xFF1F2738;
-    private static final int CARD_FOOTER_BG = 0xFF1B2231;
-    private static final int CARD_BORDER = 0xFF475569;
-    private static final int ACCENT_CYAN = 0xFF38BDF8;
-    private static final int ACCENT_GOLD = 0xFFFACC15;
-    private static final int HINT_BG = 0x33F59E0B;
-    private static final int HINT_BORDER = 0xAAF59E0B;
-    private static final int BTN_BG = 0xFF283347;
-    private static final int BTN_BG_HOVER = 0xFF354560;
-    private static final int BTN_BG_PRIMARY = 0xFF0284C7;
-    private static final int BTN_BG_PRIMARY_HOVER = 0xFF0EA5E9;
-    private static final int BTN_BG_DISABLED = 0xFF1E2433;
-    private static final int TEXT_PRIMARY = 0xFFF1F5F9;
-    private static final int TEXT_SECONDARY = 0xFFCBD5E1;
-    private static final int TEXT_MUTED = 0xFF64748B;
+    private enum ArrowSide {
+        NONE, LEFT, RIGHT, TOP, BOTTOM
+    }
 
-    private static final int CARD_MAX_WIDTH = 276;
-    private static final int CARD_MAX_HEIGHT = 236;
-    private static final int HEADER_HEIGHT = 24;
-    private static final int FOOTER_HEIGHT = 24;
-    private static final int BODY_PAD_X = 9;
-    private static final int BODY_PAD_Y = 6;
-    private static final int LINE_HEIGHT = 10;
-    private static final int INDEX_ROW_HEIGHT = 15;
-    private static final int SPOTLIGHT_MARGIN = 10;
+    private record CardPlacement(Rect2i rect, ArrowSide arrowSide) {
+    }
+
+    // AE2 原生灰白质感配色（无霓虹、无网页风）
+    private static final int SCRIM_COLOR = 0x9E000000;
+    private static final int FULL_SCRIM_COLOR = 0x8C000000;
+    private static final int OUTER_BORDER = 0xFF2B2E3B;
+    private static final int PANEL_BG = 0xFFD2D4DC;
+    private static final int HEADER_BG = 0xFFC0C3CE;
+    private static final int PANEL_HI = 0xFFF4F5F8;
+    private static final int PANEL_LO = 0xFF8B8F9E;
+    private static final int DIVIDER = 0xFF9EA2B0;
+
+    private static final int HINT_BG = 0xFFEAE2C8;
+    private static final int HINT_BORDER = 0xFFB09B64;
+    private static final int HINT_TEXT = 0xFF5A4518;
+
+    private static final int BTN_BG = 0xFFC2C6D2;
+    private static final int BTN_HOVER = 0xFFDCE6F4;
+    private static final int BTN_PRIMARY = 0xFFADB8D0;
+    private static final int BTN_PRIMARY_HOVER = 0xFFC6D6F0;
+    private static final int BTN_DISABLED = 0xFFC8CAD2;
+
+    private static final int TEXT_DARK = 0xFF2B2E3B;
+    private static final int TEXT_BODY = 0xFF333745;
+    private static final int TEXT_MUTED = 0xFF6B7080;
+
+    private static final int CARD_WIDTH = 214;
+    private static final int CARD_MAX_HEIGHT = 188;
+    private static final int HEADER_HEIGHT = 20;
+    private static final int FOOTER_HEIGHT = 22;
+    private static final int PAD_X = 8;
+    private static final int PAD_Y = 5;
+    private static final int LINE_H = 10;
+    private static final int INDEX_ROW_H = 13;
+    private static final int SPOT_GAP = 8;
 
     private final TargetLocator locator;
     private boolean active;
@@ -144,32 +159,34 @@ public final class WcwtOnboardingOverlay {
 
         var pose = guiGraphics.pose();
         pose.pushPose();
-        pose.translate(0, 0, 500.0F);
+        pose.translate(0, 0, 600.0F);
 
         renderBackdrop(guiGraphics, spotlight, screenW, screenH);
         if (spotlight != null) {
             renderSpotlightFrame(guiGraphics, spotlight);
         }
 
-        int cardW = Math.min(CARD_MAX_WIDTH, Math.max(180, screenW - 16));
-        int textWidth = cardW - BODY_PAD_X * 2 - 6;
+        int cardW = Math.min(CARD_WIDTH, Math.max(168, screenW - 16));
+        int textWidth = cardW - PAD_X * 2 - 4;
 
         List<FormattedCharSequence> hintLines = area.statusHint() != null
-                ? font.split(area.statusHint(), textWidth - 6)
+                ? font.split(area.statusHint(), textWidth - 4)
                 : List.of();
-        int hintBlockH = hintLines.isEmpty() ? 0 : hintLines.size() * LINE_HEIGHT + 8;
+        int hintBlockH = hintLines.isEmpty() ? 0 : hintLines.size() * LINE_H + 7;
 
         List<FormattedCharSequence> bodyLines = buildWrappedBody(font, Component.translatable(step.bodyKey()), textWidth);
         int contentHeight = showingIndex
-                ? steps.length * INDEX_ROW_HEIGHT + 4
-                : bodyLines.size() * LINE_HEIGHT + 4;
+                ? steps.length * INDEX_ROW_H + 2
+                : bodyLines.size() * LINE_H + 2;
 
-        int maxCardH = Math.min(CARD_MAX_HEIGHT, Math.max(120, screenH - 16));
-        int desiredH = HEADER_HEIGHT + FOOTER_HEIGHT + BODY_PAD_Y * 2 + hintBlockH + contentHeight;
-        int cardH = Mth.clamp(desiredH, 108, maxCardH);
+        int maxCardH = Math.min(CARD_MAX_HEIGHT, Math.max(88, screenH - 16));
+        int desiredH = HEADER_HEIGHT + FOOTER_HEIGHT + PAD_Y * 2 + hintBlockH + contentHeight;
+        int cardH = Mth.clamp(desiredH, 74, maxCardH);
 
-        cardRect = placeCard(spotlight, cardW, cardH, screenW, screenH);
-        renderCard(guiGraphics, font, step, steps, hintLines, hintBlockH, bodyLines, contentHeight, mouseX, mouseY);
+        CardPlacement placement = placeCard(spotlight, cardW, cardH, screenW, screenH);
+        cardRect = placement.rect();
+        renderCard(guiGraphics, font, step, steps, spotlight, placement.arrowSide(),
+                hintLines, hintBlockH, bodyLines, contentHeight, mouseX, mouseY);
 
         pose.popPose();
     }
@@ -227,7 +244,7 @@ public final class WcwtOnboardingOverlay {
         if (!active) {
             return false;
         }
-        int delta = scrollY > 0 ? -16 : 16;
+        int delta = scrollY > 0 ? -14 : 14;
         if (showingIndex) {
             indexScroll = Mth.clamp(indexScroll + delta, 0, maxIndexScroll);
         } else {
@@ -269,17 +286,17 @@ public final class WcwtOnboardingOverlay {
         }
         if (keyCode == GLFW.GLFW_KEY_UP) {
             if (showingIndex) {
-                indexScroll = Mth.clamp(indexScroll - 16, 0, maxIndexScroll);
+                indexScroll = Mth.clamp(indexScroll - 14, 0, maxIndexScroll);
             } else {
-                bodyScroll = Mth.clamp(bodyScroll - 16, 0, maxBodyScroll);
+                bodyScroll = Mth.clamp(bodyScroll - 14, 0, maxBodyScroll);
             }
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_DOWN) {
             if (showingIndex) {
-                indexScroll = Mth.clamp(indexScroll + 16, 0, maxIndexScroll);
+                indexScroll = Mth.clamp(indexScroll + 14, 0, maxIndexScroll);
             } else {
-                bodyScroll = Mth.clamp(bodyScroll + 16, 0, maxBodyScroll);
+                bodyScroll = Mth.clamp(bodyScroll + 14, 0, maxBodyScroll);
             }
             return true;
         }
@@ -324,32 +341,13 @@ public final class WcwtOnboardingOverlay {
         int y0 = spotlight.getY();
         int x1 = x0 + spotlight.getWidth();
         int y1 = y0 + spotlight.getHeight();
-
-        float pulse = 0.55F + 0.45F * Mth.sin((float) (Util.getMillis() % 1800L) / 1800.0F * Mth.TWO_PI);
-        int haloAlpha = Mth.clamp((int) (pulse * 170.0F), 50, 190);
-        int haloColor = (haloAlpha << 24) | 0x38BDF8;
-
-        drawBorder(guiGraphics, x0 - 2, y0 - 2, x1 + 2, y1 + 2, haloColor);
-        drawBorder(guiGraphics, x0 - 1, y0 - 1, x1 + 1, y1 + 1, ACCENT_CYAN);
-
-        int corner = Math.min(6, Math.min(spotlight.getWidth() / 3, spotlight.getHeight() / 3));
-        if (corner >= 3) {
-            // 四个金色角标，让高亮区在浅色/深色主题下都一眼可见
-            guiGraphics.fill(x0 - 2, y0 - 2, x0 - 2 + corner, y0 - 1, ACCENT_GOLD);
-            guiGraphics.fill(x0 - 2, y0 - 2, x0 - 1, y0 - 2 + corner, ACCENT_GOLD);
-
-            guiGraphics.fill(x1 + 2 - corner, y0 - 2, x1 + 2, y0 - 1, ACCENT_GOLD);
-            guiGraphics.fill(x1 + 1, y0 - 2, x1 + 2, y0 - 2 + corner, ACCENT_GOLD);
-
-            guiGraphics.fill(x0 - 2, y1 + 1, x0 - 2 + corner, y1 + 2, ACCENT_GOLD);
-            guiGraphics.fill(x0 - 2, y1 + 2 - corner, x0 - 1, y1 + 2, ACCENT_GOLD);
-
-            guiGraphics.fill(x1 + 2 - corner, y1 + 1, x1 + 2, y1 + 2, ACCENT_GOLD);
-            guiGraphics.fill(x1 + 1, y1 + 2 - corner, x1 + 2, y1 + 2, ACCENT_GOLD);
-        }
+        // 干净的 AE 风格白色聚焦边框，无霓虹杂色
+        drawBorder(guiGraphics, x0 - 2, y0 - 2, x1 + 2, y1 + 2, 0x55FFFFFF);
+        drawBorder(guiGraphics, x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFFFFFFFF);
     }
 
     private void renderCard(GuiGraphics guiGraphics, Font font, Step step, Step[] steps,
+                            @Nullable Rect2i spotlight, ArrowSide arrowSide,
                             List<FormattedCharSequence> hintLines, int hintBlockH,
                             List<FormattedCharSequence> bodyLines, int contentHeight,
                             int mouseX, int mouseY) {
@@ -358,160 +356,193 @@ public final class WcwtOnboardingOverlay {
         int w = cardRect.getWidth();
         int h = cardRect.getHeight();
 
-        // 投影与主底板
-        guiGraphics.fill(x + 3, y + 3, x + w + 3, y + h + 3, 0x66000000);
-        guiGraphics.fill(x, y, x + w, y + h, CARD_BG);
-        guiGraphics.fill(x, y, x + w, y + HEADER_HEIGHT, CARD_HEADER_BG);
-        guiGraphics.fill(x, y + h - FOOTER_HEIGHT, x + w, y + h, CARD_FOOTER_BG);
-        guiGraphics.fill(x, y, x + w, y + 2, ACCENT_CYAN);
-        drawBorder(guiGraphics, x, y, x + w, y + h, CARD_BORDER);
-        guiGraphics.fill(x + 1, y + HEADER_HEIGHT, x + w - 1, y + HEADER_HEIGHT + 1, 0xFF2D3748);
-        guiGraphics.fill(x + 1, y + h - FOOTER_HEIGHT, x + w - 1, y + h - FOOTER_HEIGHT + 1, 0xFF2D3748);
+        // 投影 + AE2 立体浮雕底板
+        guiGraphics.fill(x + 2, y + 2, x + w + 2, y + h + 2, 0x55000000);
+        drawBevelPanel(guiGraphics, x, y, w, h, PANEL_BG);
 
-        // 标题栏：步骤编号胶囊 + 标题 + 目录按钮 + 关闭按钮
-        String badge = (stepIndex + 1) + "/" + steps.length;
-        int badgeW = font.width(badge) + 8;
-        int badgeX = x + 7;
-        int badgeY = y + 6;
-        guiGraphics.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, 0xFF0C4A6E);
-        drawBorder(guiGraphics, badgeX, badgeY, badgeX + badgeW, badgeY + 12, ACCENT_CYAN);
-        guiGraphics.drawString(font, badge, badgeX + 4, badgeY + 2, 0xFFE0F2FE, false);
+        // 顶部标题条
+        guiGraphics.fill(x + 2, y + 2, x + w - 2, y + HEADER_HEIGHT, HEADER_BG);
+        guiGraphics.fill(x + 2, y + HEADER_HEIGHT, x + w - 2, y + HEADER_HEIGHT + 1, DIVIDER);
 
-        closeBtnRect = new Rect2i(x + w - 19, y + 5, 14, 14);
+        closeBtnRect = new Rect2i(x + w - 16, y + 4, 12, 12);
         Component indexLabel = Component.translatable(showingIndex
                 ? "gui.wcwt.guide.back_to_step" : "gui.wcwt.guide.index");
-        int indexBtnW = Math.max(28, font.width(indexLabel) + 10);
-        indexBtnRect = new Rect2i(closeBtnRect.getX() - indexBtnW - 4, y + 5, indexBtnW, 14);
+        int indexBtnW = Math.max(24, font.width(indexLabel) + 8);
+        indexBtnRect = new Rect2i(closeBtnRect.getX() - indexBtnW - 3, y + 4, indexBtnW, 12);
 
-        drawPillButton(guiGraphics, font, indexBtnRect, indexLabel,
+        drawAeButton(guiGraphics, font, indexBtnRect, indexLabel,
                 showingIndex, true, contains(indexBtnRect, mouseX, mouseY));
-        drawPillButton(guiGraphics, font, closeBtnRect, Component.literal("×"),
+        drawAeButton(guiGraphics, font, closeBtnRect, Component.literal("×"),
                 false, true, contains(closeBtnRect, mouseX, mouseY));
 
-        int titleX = badgeX + badgeW + 6;
+        int titleX = x + 7;
         int titleMaxW = Math.max(24, indexBtnRect.getX() - titleX - 4);
         Component headerTitle = showingIndex
                 ? Component.translatable("gui.wcwt.guide.index_title")
                 : Component.translatable(step.titleKey());
         String clippedTitle = font.plainSubstrByWidth(headerTitle.getString(), titleMaxW);
-        guiGraphics.drawString(font, clippedTitle, titleX, y + 8, TEXT_PRIMARY, true);
+        guiGraphics.drawString(font, clippedTitle, titleX, y + 7, TEXT_DARK, false);
 
-        // 可选状态提示条（例如当前处于折叠模式或未打开某扩展面板）
-        int contentTop = y + HEADER_HEIGHT + BODY_PAD_Y;
+        // 指向高亮区域的像素小三角
+        if (spotlight != null && arrowSide != ArrowSide.NONE) {
+            renderArrow(guiGraphics, spotlight, arrowSide);
+        }
+
+        // 可选状态提示条
+        int contentTop = y + HEADER_HEIGHT + PAD_Y;
         if (!showingIndex && !hintLines.isEmpty()) {
-            int hx0 = x + BODY_PAD_X;
-            int hx1 = x + w - BODY_PAD_X;
-            int hy0 = contentTop - 2;
+            int hx0 = x + PAD_X;
+            int hx1 = x + w - PAD_X;
+            int hy0 = contentTop - 1;
             int hy1 = hy0 + hintBlockH - 2;
             guiGraphics.fill(hx0, hy0, hx1, hy1, HINT_BG);
             drawBorder(guiGraphics, hx0, hy0, hx1, hy1, HINT_BORDER);
             int ly = hy0 + 3;
             for (FormattedCharSequence line : hintLines) {
-                guiGraphics.drawString(font, line, hx0 + 4, ly, 0xFFFDE68A, false);
-                ly += LINE_HEIGHT;
+                guiGraphics.drawString(font, line, hx0 + 4, ly, HINT_TEXT, false);
+                ly += LINE_H;
             }
             contentTop += hintBlockH;
         }
 
-        int contentBottom = y + h - FOOTER_HEIGHT - BODY_PAD_Y;
-        int visibleH = Math.max(20, contentBottom - contentTop);
-        bodyRect = new Rect2i(x + BODY_PAD_X, contentTop, w - BODY_PAD_X * 2, visibleH);
+        int contentBottom = y + h - FOOTER_HEIGHT - PAD_Y;
+        int visibleH = Math.max(16, contentBottom - contentTop);
+        bodyRect = new Rect2i(x + PAD_X, contentTop, w - PAD_X * 2, visibleH);
 
-        // 主体内容或目录列表（带裁剪和滚动条）
         guiGraphics.enableScissor(bodyRect.getX(), bodyRect.getY(),
                 bodyRect.getX() + bodyRect.getWidth(), bodyRect.getY() + bodyRect.getHeight());
         indexRowRects.clear();
         if (showingIndex) {
             maxIndexScroll = Math.max(0, contentHeight - visibleH);
             indexScroll = Mth.clamp(indexScroll, 0, maxIndexScroll);
-            int rowW = bodyRect.getWidth() - (maxIndexScroll > 0 ? 6 : 0);
+            int rowW = bodyRect.getWidth() - (maxIndexScroll > 0 ? 5 : 0);
             for (int i = 0; i < steps.length; i++) {
-                int ry = bodyRect.getY() + 1 + i * INDEX_ROW_HEIGHT - indexScroll;
-                Rect2i rowRect = new Rect2i(bodyRect.getX(), ry, rowW, INDEX_ROW_HEIGHT - 1);
+                int ry = bodyRect.getY() + i * INDEX_ROW_H - indexScroll;
+                Rect2i rowRect = new Rect2i(bodyRect.getX(), ry, rowW, INDEX_ROW_H - 1);
                 indexRowRects.add(rowRect);
                 boolean selected = i == stepIndex;
                 boolean hovered = contains(bodyRect, mouseX, mouseY) && contains(rowRect, mouseX, mouseY);
                 if (selected) {
                     guiGraphics.fill(rowRect.getX(), rowRect.getY(),
-                            rowRect.getX() + rowRect.getWidth(), rowRect.getY() + rowRect.getHeight(), 0x4438BDF8);
-                    guiGraphics.fill(rowRect.getX(), rowRect.getY(),
-                            rowRect.getX() + 2, rowRect.getY() + rowRect.getHeight(), ACCENT_CYAN);
+                            rowRect.getX() + rowRect.getWidth(), rowRect.getY() + rowRect.getHeight(), 0xFFB8C8E0);
                 } else if (hovered) {
                     guiGraphics.fill(rowRect.getX(), rowRect.getY(),
-                            rowRect.getX() + rowRect.getWidth(), rowRect.getY() + rowRect.getHeight(), 0x3364748B);
+                            rowRect.getX() + rowRect.getWidth(), rowRect.getY() + rowRect.getHeight(), 0xFFC5C9D4);
                 }
-                String prefix = String.format("%02d. ", i + 1);
-                String label = prefix + Component.translatable(steps[i].shortKey()).getString();
-                String clipped = font.plainSubstrByWidth(label, rowW - 8);
-                int color = selected ? 0xFF7DD3FC : hovered ? TEXT_PRIMARY : TEXT_SECONDARY;
-                guiGraphics.drawString(font, clipped, rowRect.getX() + 5, rowRect.getY() + 3, color, false);
+                String label = (i + 1) + ". " + Component.translatable(steps[i].shortKey()).getString();
+                String clipped = font.plainSubstrByWidth(label, rowW - 6);
+                guiGraphics.drawString(font, clipped, rowRect.getX() + 3, rowRect.getY() + 2,
+                        selected ? 0xFF1A2540 : TEXT_BODY, false);
             }
         } else {
             maxBodyScroll = Math.max(0, contentHeight - visibleH);
             bodyScroll = Mth.clamp(bodyScroll, 0, maxBodyScroll);
-            int ly = bodyRect.getY() + 1 - bodyScroll;
+            int ly = bodyRect.getY() - bodyScroll;
             for (FormattedCharSequence line : bodyLines) {
-                if (ly + LINE_HEIGHT >= bodyRect.getY() && ly <= bodyRect.getY() + bodyRect.getHeight()) {
-                    guiGraphics.drawString(font, line, bodyRect.getX(), ly, TEXT_SECONDARY, false);
+                if (ly + LINE_H >= bodyRect.getY() && ly <= bodyRect.getY() + bodyRect.getHeight()) {
+                    guiGraphics.drawString(font, line, bodyRect.getX(), ly, TEXT_BODY, false);
                 }
-                ly += LINE_HEIGHT;
+                ly += LINE_H;
             }
         }
         guiGraphics.disableScissor();
 
-        // 细滚动条指示器
         int activeMaxScroll = showingIndex ? maxIndexScroll : maxBodyScroll;
         int activeScroll = showingIndex ? indexScroll : bodyScroll;
         if (activeMaxScroll > 0) {
             int trackX = bodyRect.getX() + bodyRect.getWidth() - 3;
             int trackY = bodyRect.getY();
             int trackH = bodyRect.getHeight();
-            guiGraphics.fill(trackX, trackY, trackX + 3, trackY + trackH, 0x55334155);
-            int thumbH = Math.max(14, Math.round((float) trackH * trackH / (trackH + activeMaxScroll)));
+            guiGraphics.fill(trackX, trackY, trackX + 3, trackY + trackH, 0xFFB4B8C4);
+            int thumbH = Math.max(12, Math.round((float) trackH * trackH / (trackH + activeMaxScroll)));
             int thumbY = trackY + Math.round((float) (trackH - thumbH) * activeScroll / activeMaxScroll);
-            guiGraphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, ACCENT_CYAN);
+            guiGraphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, 0xFF666C7E);
         }
 
-        // 底栏：上一步 + 进度条 + 下一步/完成
+        // 底部分隔线 + 简洁页码与翻页按钮
+        int footerY = y + h - FOOTER_HEIGHT;
+        guiGraphics.fill(x + 2, footerY, x + w - 2, footerY + 1, DIVIDER);
+
         Component prevLabel = Component.translatable("gui.wcwt.guide.prev");
         Component nextLabel = Component.translatable(stepIndex + 1 < steps.length
                 ? "gui.wcwt.guide.next" : "gui.wcwt.guide.done");
-        int prevW = Math.max(46, font.width(prevLabel) + 12);
-        int nextW = Math.max(46, font.width(nextLabel) + 12);
-        int btnY = y + h - FOOTER_HEIGHT + 4;
-        prevBtnRect = new Rect2i(x + 7, btnY, prevW, 16);
-        nextBtnRect = new Rect2i(x + w - nextW - 7, btnY, nextW, 16);
+        int prevW = Math.max(38, font.width(prevLabel) + 10);
+        int nextW = Math.max(38, font.width(nextLabel) + 10);
+        int btnY = footerY + 4;
+        prevBtnRect = new Rect2i(x + 6, btnY, prevW, 14);
+        nextBtnRect = new Rect2i(x + w - nextW - 6, btnY, nextW, 14);
 
         boolean canPrev = stepIndex > 0;
-        drawPillButton(guiGraphics, font, prevBtnRect, prevLabel, false, canPrev,
+        drawAeButton(guiGraphics, font, prevBtnRect, prevLabel, false, canPrev,
                 canPrev && contains(prevBtnRect, mouseX, mouseY));
-        drawPillButton(guiGraphics, font, nextBtnRect, nextLabel, true, true,
+        drawAeButton(guiGraphics, font, nextBtnRect, nextLabel, true, true,
                 contains(nextBtnRect, mouseX, mouseY));
 
-        int barX0 = prevBtnRect.getX() + prevBtnRect.getWidth() + 8;
-        int barX1 = nextBtnRect.getX() - 8;
-        if (barX1 - barX0 >= 24) {
-            int barY = y + h - FOOTER_HEIGHT + 11;
-            guiGraphics.fill(barX0, barY, barX1, barY + 3, 0xFF2D3748);
-            int filled = Math.max(4, Math.round((float) (barX1 - barX0) * (stepIndex + 1) / steps.length));
-            guiGraphics.fill(barX0, barY, barX0 + filled, barY + 3, ACCENT_CYAN);
+        String page = (stepIndex + 1) + " / " + steps.length;
+        int pageX = x + (w - font.width(page)) / 2;
+        guiGraphics.drawString(font, page, pageX, footerY + 7, TEXT_MUTED, false);
+    }
+
+    private void renderArrow(GuiGraphics guiGraphics, Rect2i spotlight, ArrowSide side) {
+        int cx = Mth.clamp(spotlight.getX() + spotlight.getWidth() / 2,
+                cardRect.getX() + 10, cardRect.getX() + cardRect.getWidth() - 10);
+        int cy = Mth.clamp(spotlight.getY() + spotlight.getHeight() / 2,
+                cardRect.getY() + HEADER_HEIGHT + 6, cardRect.getY() + cardRect.getHeight() - FOOTER_HEIGHT - 6);
+        int x0 = cardRect.getX();
+        int y0 = cardRect.getY();
+        int x1 = x0 + cardRect.getWidth();
+        int y1 = y0 + cardRect.getHeight();
+        switch (side) {
+            case LEFT -> {
+                for (int i = 0; i < 4; i++) {
+                    guiGraphics.fill(x0 - 4 + i, cy - i, x0 - 3 + i, cy + i + 1, i == 0 ? OUTER_BORDER : PANEL_BG);
+                }
+            }
+            case RIGHT -> {
+                for (int i = 0; i < 4; i++) {
+                    guiGraphics.fill(x1 + 3 - i, cy - i, x1 + 4 - i, cy + i + 1, i == 0 ? OUTER_BORDER : PANEL_BG);
+                }
+            }
+            case TOP -> {
+                for (int i = 0; i < 4; i++) {
+                    guiGraphics.fill(cx - i, y0 - 4 + i, cx + i + 1, y0 - 3 + i, i == 0 ? OUTER_BORDER : HEADER_BG);
+                }
+            }
+            case BOTTOM -> {
+                for (int i = 0; i < 4; i++) {
+                    guiGraphics.fill(cx - i, y1 + 3 - i, cx + i + 1, y1 + 4 - i, i == 0 ? OUTER_BORDER : PANEL_BG);
+                }
+            }
+            case NONE -> {
+            }
         }
     }
 
-    private void drawPillButton(GuiGraphics guiGraphics, Font font, Rect2i rect, Component label,
-                                boolean primary, boolean enabled, boolean hovered) {
-        int bg = !enabled ? BTN_BG_DISABLED
-                : primary ? (hovered ? BTN_BG_PRIMARY_HOVER : BTN_BG_PRIMARY)
-                : (hovered ? BTN_BG_HOVER : BTN_BG);
-        int border = !enabled ? 0xFF2A3244 : primary ? 0xFF7DD3FC : (hovered ? ACCENT_CYAN : CARD_BORDER);
-        int textColor = !enabled ? TEXT_MUTED : TEXT_PRIMARY;
+    private static void drawBevelPanel(GuiGraphics guiGraphics, int x, int y, int w, int h, int fill) {
+        guiGraphics.fill(x, y, x + w, y + h, OUTER_BORDER);
+        guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+        // 顶部/左侧亮边
+        guiGraphics.fill(x + 1, y + 1, x + w - 2, y + 2, PANEL_HI);
+        guiGraphics.fill(x + 1, y + 1, x + 2, y + h - 2, PANEL_HI);
+        // 底部/右侧暗边
+        guiGraphics.fill(x + 2, y + h - 2, x + w - 1, y + h - 1, PANEL_LO);
+        guiGraphics.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, PANEL_LO);
+    }
 
-        guiGraphics.fill(rect.getX(), rect.getY(), rect.getX() + rect.getWidth(), rect.getY() + rect.getHeight(), bg);
-        drawBorder(guiGraphics, rect.getX(), rect.getY(),
-                rect.getX() + rect.getWidth(), rect.getY() + rect.getHeight(), border);
-        int textX = rect.getX() + (rect.getWidth() - font.width(label)) / 2;
-        int textY = rect.getY() + (rect.getHeight() - font.lineHeight) / 2 + 1;
-        guiGraphics.drawString(font, label, textX, textY, textColor, false);
+    private static void drawAeButton(GuiGraphics guiGraphics, Font font, Rect2i rect, Component label,
+                                     boolean primary, boolean enabled, boolean hovered) {
+        int x = rect.getX();
+        int y = rect.getY();
+        int w = rect.getWidth();
+        int h = rect.getHeight();
+        int bg = !enabled ? BTN_DISABLED
+                : primary ? (hovered ? BTN_PRIMARY_HOVER : BTN_PRIMARY)
+                : (hovered ? BTN_HOVER : BTN_BG);
+        drawBevelPanel(guiGraphics, x, y, w, h, bg);
+        int textColor = !enabled ? TEXT_MUTED : TEXT_DARK;
+        int tx = x + (w - font.width(label)) / 2;
+        int ty = y + (h - font.lineHeight) / 2 + 1;
+        guiGraphics.drawString(font, label, tx, ty, textColor, false);
     }
 
     private static List<FormattedCharSequence> buildWrappedBody(Font font, Component text, int maxWidth) {
@@ -528,10 +559,11 @@ public final class WcwtOnboardingOverlay {
         return lines;
     }
 
-    private static Rect2i placeCard(@Nullable Rect2i spotlight, int cardW, int cardH, int screenW, int screenH) {
+    private static CardPlacement placeCard(@Nullable Rect2i spotlight, int cardW, int cardH, int screenW, int screenH) {
         int pad = 8;
         if (spotlight == null) {
-            return new Rect2i((screenW - cardW) / 2, (screenH - cardH) / 2, cardW, cardH);
+            return new CardPlacement(new Rect2i((screenW - cardW) / 2, (screenH - cardH) / 2, cardW, cardH),
+                    ArrowSide.NONE);
         }
         int sx0 = spotlight.getX();
         int sy0 = spotlight.getY();
@@ -540,44 +572,32 @@ public final class WcwtOnboardingOverlay {
         int centerY = Mth.clamp(sy0 + (spotlight.getHeight() - cardH) / 2, pad, Math.max(pad, screenH - cardH - pad));
         int centerX = Mth.clamp(sx0 + (spotlight.getWidth() - cardW) / 2, pad, Math.max(pad, screenW - cardW - pad));
 
-        // 1. 优先右侧
-        if (sx1 + SPOTLIGHT_MARGIN + cardW <= screenW - pad) {
-            return new Rect2i(sx1 + SPOTLIGHT_MARGIN, centerY, cardW, cardH);
-        }
-        // 2. 其次左侧
-        if (sx0 - SPOTLIGHT_MARGIN - cardW >= pad) {
-            return new Rect2i(sx0 - SPOTLIGHT_MARGIN - cardW, centerY, cardW, cardH);
-        }
-        // 3. 其次下方
-        if (sy1 + SPOTLIGHT_MARGIN + cardH <= screenH - pad) {
-            return new Rect2i(centerX, sy1 + SPOTLIGHT_MARGIN, cardW, cardH);
-        }
-        // 4. 其次上方
-        if (sy0 - SPOTLIGHT_MARGIN - cardH >= pad) {
-            return new Rect2i(centerX, sy0 - SPOTLIGHT_MARGIN - cardH, cardW, cardH);
-        }
-        // 5. 兜底：选离高亮区最远的半边，尽量少遮挡
-        int rightSpace = screenW - sx1;
-        int leftSpace = sx0;
-        int bottomSpace = screenH - sy1;
-        int topSpace = sy0;
-        int x;
-        int y;
-        if (Math.max(rightSpace, leftSpace) >= Math.max(bottomSpace, topSpace)) {
-            x = rightSpace >= leftSpace
-                    ? Math.max(pad, screenW - cardW - pad)
-                    : pad;
-            y = centerY;
+        // 优先放在屏幕中段方向（若焦点偏右则优先放左侧，偏左则优先放右侧），尽量不碰 JEI 边缘
+        boolean preferLeft = (sx0 + sx1) > screenW;
+        if (preferLeft) {
+            if (sx0 - SPOT_GAP - cardW >= pad) {
+                return new CardPlacement(new Rect2i(sx0 - SPOT_GAP - cardW, centerY, cardW, cardH), ArrowSide.RIGHT);
+            }
+            if (sx1 + SPOT_GAP + cardW <= screenW - pad) {
+                return new CardPlacement(new Rect2i(sx1 + SPOT_GAP, centerY, cardW, cardH), ArrowSide.LEFT);
+            }
         } else {
-            x = centerX;
-            y = bottomSpace >= topSpace
-                    ? Math.max(pad, screenH - cardH - pad)
-                    : pad;
+            if (sx1 + SPOT_GAP + cardW <= screenW - pad) {
+                return new CardPlacement(new Rect2i(sx1 + SPOT_GAP, centerY, cardW, cardH), ArrowSide.LEFT);
+            }
+            if (sx0 - SPOT_GAP - cardW >= pad) {
+                return new CardPlacement(new Rect2i(sx0 - SPOT_GAP - cardW, centerY, cardW, cardH), ArrowSide.RIGHT);
+            }
         }
-        return new Rect2i(
-                Mth.clamp(x, pad, Math.max(pad, screenW - cardW - pad)),
-                Mth.clamp(y, pad, Math.max(pad, screenH - cardH - pad)),
-                cardW, cardH);
+        if (sy0 - SPOT_GAP - cardH >= pad) {
+            return new CardPlacement(new Rect2i(centerX, sy0 - SPOT_GAP - cardH, cardW, cardH), ArrowSide.BOTTOM);
+        }
+        if (sy1 + SPOT_GAP + cardH <= screenH - pad) {
+            return new CardPlacement(new Rect2i(centerX, sy1 + SPOT_GAP, cardW, cardH), ArrowSide.TOP);
+        }
+        int x = Mth.clamp(preferLeft ? pad : screenW - cardW - pad, pad, Math.max(pad, screenW - cardW - pad));
+        int y = Mth.clamp(centerY, pad, Math.max(pad, screenH - cardH - pad));
+        return new CardPlacement(new Rect2i(x, y, cardW, cardH), ArrowSide.NONE);
     }
 
     @Nullable

@@ -14,6 +14,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -48,7 +49,30 @@ public class ModClientSetup {
         event.register(WcwtKeybindings.TOOLKIT_BAR_RIGHT);
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScreenMousePressedPre(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen
+                && screen.handleOnboardingMouseClickPre(event.getMouseX(), event.getMouseY(), event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScreenMouseScrolledPre(ScreenEvent.MouseScrolled.Pre event) {
+        if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen
+                && screen.handleOnboardingMouseScrollPre(event.getMouseX(), event.getMouseY(), event.getScrollDeltaY())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
+        if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen) {
+            screen.renderOnboardingOverlayPost(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenKeyPressedPre(ScreenEvent.KeyPressed.Pre event) {
         var minecraft = Minecraft.getInstance();
         Screen activeScreen = minecraft.screen;
@@ -56,6 +80,10 @@ public class ModClientSetup {
                 activeScreen instanceof WirelessComprehensiveWorkTerminalScreen wcwtScreen ? wcwtScreen : null;
 
         if (screen == null) {
+            return;
+        }
+        if (screen.handleOnboardingKeyPressPre(event.getKeyCode(), event.getScanCode(), event.getModifiers())) {
+            event.setCanceled(true);
             return;
         }
         if (!screen.isTypingInPatternManagementField() && screen.getFocused() == null

@@ -17,6 +17,7 @@
 11. Fixed: Extracting cells from Neo ECO AE storage drives clears the drive with null and verifies removal before handing the cell to the player to prevent item duplication; adds the MEGA Cells bulk compression cutoff button to the drive workbench drawer, routes Shift-clicked storage cells from the player inventory into the first compatible currently displayed drive while the drive panel is open, centers the encode pattern button between the blank and encoded pattern slots in collapsed mode, defaults newly created terminals to the collapsed layout, and enables Just Enough Characters pinyin matching in the drive panel search box.
 12. Updated: Upgrades JEI to 19.76.1.484, LDLib2 to 2.2.48, and ExtendedAE Plus to 1.6.4.2 alongside Neo ECO AE 21.3.0, adds ExtendedAE Plus 1.6.4+ hover lookup compatibility, and replaces reflection in NeoEcoDriveCompat with direct Neo ECO AE public storage API calls.
 13. Added: Updates the drive button icon to row 4 column 10 on the sprite sheet, fixes Neo ECO AE working station interfaces being miscounted as ECO crafting systems during crafting pattern auto-upload (and notifies the player when multiple crafting systems make auto-upload ambiguous), auto-selects the matching stonecutter recipe when pulling stonecutting recipes from JEI or EMI into the manual workspace, and adds an interactive spotlight onboarding guide button with a custom icon to the left of Wireless Terminal Settings covering all terminal areas including detailed ExtendedAE Plus upload and recipe-type mapping instructions.
+14. Optimized: Redesigns the interactive onboarding guide into a compact AE2-style beveled popover with a directional pointer and 16 concise pinpoint steps (including a 4-step control-by-control ExtendedAE Plus mapping walkthrough), renders and intercepts input above JEI and EMI via NeoForge screen events so buttons overlapping recipe overlays always respond, and redraws the guide button icon in crisp white fitted cleanly inside the button frame.
 
 ### 中文
 
@@ -33,6 +34,7 @@
 11. 修复与新增：修复生态存储驱动器提取元件时未清空槽位导致可无限拿出的问题，驱动器元件工作台抽屉新增大宗存储元件压缩截断切换按钮，打开驱动器界面时按住快捷移动键优先将元件存入当前显示且可容纳的驱动器，调整折叠界面编写样板按钮居中位于空白与输出样板槽之间，默认界面改为折叠终端，并为驱动器搜索框接入通用拼音搜索支持。
 12. 更新与优化：升级物品管理器、界面依赖库与扩展应用能源增强附属至最新兼容版本，补齐扩展应用能源增强新版悬停查词兼容，并将驱动器面板的生态存储子系统兼容由反射重构为直接调用公开接口。
 13. 新增与修复：调整驱动器扩展按钮图标至精灵图第四排第十格，修复生态大型集成工作站通信接口被误判为合成系统导致合成样板无法自动上传并在多系统冲突时给出提示，新增从配方管理器拉取切石配方到手动合成区时自动点选对应切石配方，并在无线终端设置左侧新增自绘图标的交互式聚光灯新手指南覆盖层与详尽样板上传映射教程。
+14. 优化与修复：将新手指南重做为应用能源原生灰白浮雕风格的紧凑指向气泡并拆分为十六步逐控件简短引导，通过屏幕事件拦截输入并在配方管理器之上渲染以修复按钮重合区域无法点击的问题，同时将指南按钮图标改为白色并缩小至按钮内框以内。
 
 ## v1.3.12
 
