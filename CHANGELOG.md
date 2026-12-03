@@ -12,6 +12,7 @@
 6. Fixed: Drive workbench detail sync no longer crashes when a modded cell returns a null fuzzy mode, config inventory, or upgrade inventory; bulk crafting in manual stonecutter, smithing, and anvil throttles sound per tick and batches stonecutter shift-crafting without per-item menu broadcasts; collapsed terminals sync their initial state on menu open without flashing the expanded layout; and collapse, expand, and drive button icons match the monochrome extended UI button style.
 7. Updated: Just Enough Characters runtime dependency updated to file 9163765 and enabled in runClientEMI.
 8. Fixed: Manual stonecutter, smithing, and anvil result clicks match AE2 crafting semantics (Shift crafts one stack, Space crafts a full inventory, right-click crafts one stack to cursor); collapsed smithing clear buttons match anvil layout, uncollapsed mode buttons restore button backgrounds with stonecutter controls shifted left 4px, and collapsed pattern encoding trims 2px off the top background bar; drive panel immediately reflects priority edits, sorts drives by descending priority, renders a 3D drive icon and white border per card, uses standard slot hover highlights and rich AE2 cell tooltips with stored item previews, supports JEI and EMI green drop highlights in the workbench drawer, and fixes workbench ghost tooltips rendering behind items.
+9. Fixed: Manual stonecutter space-click crafting fills the player inventory reliably by aligning result slots with AE2 pickup guards and player inventory insertion, resizes uncollapsed manual mode buttons to match the clear button while displaying the active mode, shifts uncollapsed stonecutter controls 1px left, adds self-contained two-column processing multiplier buttons in collapsed mode, moves the drive panel white outline to the cell grid, switches hover highlights to AE2 style, syncs full cell stacks for complete tooltips in both the drive list and cell workbench drawer, shows full usage bars and workbench battery for infinite cells, blocks non-editable cells from opening the workbench and toggles the drawer closed on repeated right-click, dims disabled workbench slots, adds header coordinate tooltips with clickable teleport chat links and custom-name compatibility, adds optional Neo ECO AE storage subsystem support, and adds a bookmark import button to the cell workbench drawer.
 
 ### 中文
 
@@ -23,6 +24,7 @@
 6. 修复：驱动器面板兼容模糊模式为空的元件避免崩溃，修复手动切石/锻造/铁砧批量合成音效重复与卡顿，修复折叠模式打开终端首帧闪现未折叠界面，优化折叠与驱动器按钮图标风格。
 7. 更新：升级拼音搜索模组运行时依赖版本并在本地客户端环境启用。
 8. 修复：对齐原版手工合成的快捷批量合成键位，调整折叠锻造台、未折叠切换按钮底图与切石机按钮布局及折叠编码区顶边裁切，修复驱动器优先级实时刷新、按优先级降序排序、标题三维图标、列表白框、标准悬停高亮、完整元件提示、拖拽绿色高亮与标记提示被遮挡问题。
+9. 新增与修复：修复手动切石机空格批量合成至装满背包的问题，调整未折叠模式按钮尺寸为与取走按钮一致并显示当前模式及切石机按钮左移一像素，新增折叠模式独立双列处理样板倍增按钮，将驱动器白框移至元件槽区域并对齐应用能源悬停高亮，同步完整元件数据以自动兼容各类元件在列表与工作台中的完整提示并修复无限元件容量条与电池显示，禁止不可编辑元件打开工作台且再次右键已选元件时关闭抽屉并灰显未启用配置槽，支持驱动器标题悬停显示坐标、点击发送可传送坐标与重命名兼容，新增生态存储子系统驱动器兼容及一键导入收藏栏至元件配置按钮。
 
 ## v1.3.12
 

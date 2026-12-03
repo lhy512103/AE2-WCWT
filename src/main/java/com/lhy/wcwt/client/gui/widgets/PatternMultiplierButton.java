@@ -48,42 +48,59 @@ public class PatternMultiplierButton extends Button implements ITooltip {
     private final MultiplierType type;
     
     public PatternMultiplierButton(MultiplierType type, OnPress onPress) {
-        super(0, 0, 17, 16, Component.empty(), onPress, Button.DEFAULT_NARRATION);
+        this(type, 17, 16, onPress);
+    }
+
+    public PatternMultiplierButton(MultiplierType type, int width, int height, OnPress onPress) {
+        super(0, 0, width, height, Component.empty(), onPress, Button.DEFAULT_NARRATION);
         this.type = type;
     }
-    
+
     @Override
     public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partial) {
         if (!visible) return;
         boolean pressedLook = isHovered();
-        
-        // 选择底图纹理（17x16）
-        int bgSrcX = pressedLook ? 224 : 192;
-        int bgSrcY = 160;
-        
-        // 渲染底图（纹理区域17x16，与按钮尺寸匹配）
-        guiGraphics.blit(TEXTURE, getX(), getY(), bgSrcX, bgSrcY, 17, 16, 256, 256);
-        
+        int w = getWidth();
+        int h = getHeight();
+
+        if (w == 17 && h == 16) {
+            int bgSrcX = pressedLook ? 224 : 192;
+            int bgSrcY = 160;
+            guiGraphics.blit(TEXTURE, getX(), getY(), bgSrcX, bgSrcY, 17, 16, 256, 256);
+        } else {
+            int x0 = getX();
+            int y0 = getY();
+            int fill = pressedLook ? 0xFF6B7390 : 0xFF8B91AC;
+            int topLight = pressedLook ? 0xFF474C63 : 0xFFB8BDD2;
+            int bottomDark = pressedLook ? 0xFFB0B5CA : 0xFF555B75;
+            guiGraphics.fill(x0, y0, x0 + w, y0 + h, 0xFF3E4257);
+            guiGraphics.fill(x0 + 1, y0 + 1, x0 + w - 1, y0 + h - 1, fill);
+            guiGraphics.hLine(x0 + 1, x0 + w - 2, y0 + 1, topLight);
+            guiGraphics.vLine(x0 + 1, y0 + 1, y0 + h - 2, topLight);
+            guiGraphics.hLine(x0 + 1, x0 + w - 2, y0 + h - 2, bottomDark);
+            guiGraphics.vLine(x0 + w - 2, y0 + 1, y0 + h - 2, bottomDark);
+        }
+
         // 在按钮上绘制文本
         var font = net.minecraft.client.Minecraft.getInstance().font;
         var text = type.getDisplay();
-        int textColor = pressedLook ? 0xA0A0A0 : 0xFFFFFF;
-        
-        // 居中绘制文本
-        float scale = WcwtTextRendering.scale(1.0F);
-        float textX = getX() + (17 - font.width(text) * scale) / 2.0F;
-        float textY = getY() + (16 - font.lineHeight * scale) / 2.0F + (pressedLook ? 1 : 0);
+        int textColor = pressedLook ? 0xE6E6E6 : 0xFFFFFF;
+
+        float baseScale = (w == 17 && h == 16) ? 1.0F : 0.72F;
+        float scale = WcwtTextRendering.scale(baseScale);
+        float textX = getX() + (w - font.width(text) * scale) / 2.0F;
+        float textY = getY() + (h - font.lineHeight * scale) / 2.0F + (pressedLook ? 0.5F : 0.0F);
         WcwtTextRendering.drawString(guiGraphics, font, text, textX, textY, textColor, true);
     }
-    
+
     @Override
     public List<Component> getTooltipMessage() {
         return List.of(Component.translatable(type.getTranslationKey()));
     }
-    
+
     @Override
     public Rect2i getTooltipArea() {
-        return new Rect2i(getX(), getY(), 17, 16);
+        return new Rect2i(getX(), getY(), getWidth(), getHeight());
     }
     
     @Override

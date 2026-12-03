@@ -17,13 +17,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Server → client: the single cell open in the drive workbench drawer. Sent only while a cell is selected and
+ * Server -> client: the single cell open in the drive workbench drawer. Sent only while a cell is selected and
  * only when its config, upgrades, modes or usage change. {@code slot < 0} means the drawer has nothing to edit.
  * {@code config} entries may be null (empty filter slot).
  */
-public record DriveCellDetailPacket(long pos, int slot, List<AEKey> config, List<ItemStack> upgrades,
-                                    int fuzzyMode, boolean fuzzyAvailable, boolean copyKeep,
-                                    long usedBytes, long totalBytes, long usedTypes, long totalTypes)
+public record DriveCellDetailPacket(long pos, int slot, ItemStack cellStack, List<AEKey> config,
+                                    List<ItemStack> upgrades, int fuzzyMode, boolean fuzzyAvailable,
+                                    boolean copyKeep, long usedBytes, long totalBytes, long usedTypes,
+                                    long totalTypes, boolean infiniteFull)
         implements CustomPacketPayload {
     public static final int MAX_CONFIG = 63;
     public static final int MAX_UPGRADES = 8;
@@ -35,7 +36,8 @@ public record DriveCellDetailPacket(long pos, int slot, List<AEKey> config, List
             StreamCodec.of(DriveCellDetailPacket::write, DriveCellDetailPacket::read);
 
     public static DriveCellDetailPacket closed() {
-        return new DriveCellDetailPacket(0L, -1, List.of(), List.of(), 0, false, false, 0, 0, 0, 0);
+        return new DriveCellDetailPacket(0L, -1, ItemStack.EMPTY, List.of(), List.of(),
+                0, false, false, 0, 0, 0, 0, false);
     }
 
     public boolean isClosed() {
@@ -53,6 +55,7 @@ public record DriveCellDetailPacket(long pos, int slot, List<AEKey> config, List
         if (p.slot < 0) {
             return;
         }
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, p.cellStack);
         int configCount = Math.min(p.config.size(), MAX_CONFIG);
         buf.writeVarInt(configCount);
         for (int i = 0; i < configCount; i++) {
@@ -70,6 +73,7 @@ public record DriveCellDetailPacket(long pos, int slot, List<AEKey> config, List
         buf.writeVarLong(p.totalBytes);
         buf.writeVarLong(p.usedTypes);
         buf.writeVarLong(p.totalTypes);
+        buf.writeBoolean(p.infiniteFull);
     }
 
     private static DriveCellDetailPacket read(RegistryFriendlyByteBuf buf) {
@@ -78,6 +82,7 @@ public record DriveCellDetailPacket(long pos, int slot, List<AEKey> config, List
         if (slot < 0) {
             return closed();
         }
+        ItemStack cellStack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
         int configCount = WcwtPacketLimits.readCount(buf, MAX_CONFIG, "drive cell config");
         var config = new ArrayList<AEKey>(configCount);
         for (int i = 0; i < configCount; i++) {
@@ -91,8 +96,8 @@ public record DriveCellDetailPacket(long pos, int slot, List<AEKey> config, List
         int fuzzy = buf.readVarInt();
         boolean fuzzyAvailable = buf.readBoolean();
         boolean copyKeep = buf.readBoolean();
-        return new DriveCellDetailPacket(pos, slot, config, upgrades, fuzzy, fuzzyAvailable, copyKeep,
-                buf.readVarLong(), buf.readVarLong(), buf.readVarLong(), buf.readVarLong());
+        return new DriveCellDetailPacket(pos, slot, cellStack, config, upgrades, fuzzy, fuzzyAvailable, copyKeep,
+                buf.readVarLong(), buf.readVarLong(), buf.readVarLong(), buf.readVarLong(), buf.readBoolean());
     }
 
     public static void handle(DriveCellDetailPacket packet, IPayloadContext context) {

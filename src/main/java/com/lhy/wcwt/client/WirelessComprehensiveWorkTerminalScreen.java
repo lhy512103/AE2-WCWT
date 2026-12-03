@@ -248,6 +248,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     
     // 样板倍增按钮
     private PatternMultiplierButton[] multiplierButtons;
+    private PatternMultiplierButton[] collapsedMultiplierButtons;
     
     // 过滤显示按钮
     private ItemDisplayButton itemDisplayButton;
@@ -643,34 +644,34 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 32, 48, 32, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.ae2.CraftingTerminal"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING))
+                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button0", manualCraftingButton);
 
-        manualSmithingButton = new IconButton(0, 0, 12, 12,
+        manualSmithingButton = new IconButton(0, 0, 8, 8,
                 64, 48, 64, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.smithing"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING))
+                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button1", manualSmithingButton);
 
-        manualAnvilButton = new IconButton(0, 0, 12, 12,
+        manualAnvilButton = new IconButton(0, 0, 8, 8,
                 48, 48, 48, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.anvil"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL))
+                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button2", manualAnvilButton);
 
-        manualStonecutterButton = new IconButton(0, 0, 12, 12,
+        manualStonecutterButton = new IconButton(0, 0, 8, 8,
                 80, 48, 80, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.stonecutter"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER))
+                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button3", manualStonecutterButton);
@@ -1230,7 +1231,36 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         updateViewCellsPanelVisibility();
         installViewCellsOverlayRenderable();
         installToolkitMemoryOverlayRenderable();
+        initCollapsedProcessingMultiplierButtons();
         updateManualWorkspaceUi();
+    }
+
+    private void initCollapsedProcessingMultiplierButtons() {
+        if (!collapsedLayout) {
+            collapsedMultiplierButtons = null;
+            return;
+        }
+        // Left column: =1, /2, /3, /5; Right column: swap, x2, x3, x5 (EAEP-style, self-contained).
+        PatternMultiplierButton.MultiplierType[] types = {
+                PatternMultiplierButton.MultiplierType.EQUALS_1,
+                PatternMultiplierButton.MultiplierType.DIVIDE_2,
+                PatternMultiplierButton.MultiplierType.DIVIDE_3,
+                PatternMultiplierButton.MultiplierType.DIVIDE_5,
+                PatternMultiplierButton.MultiplierType.SWAP,
+                PatternMultiplierButton.MultiplierType.TIMES_2,
+                PatternMultiplierButton.MultiplierType.TIMES_3,
+                PatternMultiplierButton.MultiplierType.TIMES_5
+        };
+        collapsedMultiplierButtons = new PatternMultiplierButton[types.length];
+        for (int i = 0; i < types.length; i++) {
+            var type = types[i];
+            var btn = new PatternMultiplierButton(type, 14, 10,
+                    b -> PacketDistributor.sendToServer(new PatternMultiplierPacket(type, true)));
+            btn.visible = false;
+            btn.active = false;
+            collapsedMultiplierButtons[i] = btn;
+            addRenderableWidget(btn);
+        }
     }
 
     private void syncRepoRowSize() {
@@ -2449,20 +2479,20 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         hideManualCycleButton(manualTabStonecutting);
 
         var first = mainLayout.widget("manual_mode_button0",
-                new ExtendedPanelLayout.Rect(120, imageHeight - 162, 8, 8), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(154, imageHeight - 214, 8, 8), imageWidth, imageHeight);
         var second = mainLayout.widget("manual_mode_button1",
-                new ExtendedPanelLayout.Rect(154, imageHeight - 214, 12, 12), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(154, imageHeight - 214, 8, 8), imageWidth, imageHeight);
         var third = mainLayout.widget("manual_mode_button2",
-                new ExtendedPanelLayout.Rect(154, imageHeight - 214, 12, 12), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(98, imageHeight - 168, 8, 8), imageWidth, imageHeight);
         var fourth = mainLayout.widget("manual_mode_button3",
-                new ExtendedPanelLayout.Rect(98, imageHeight - 168, 12, 12), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(119, imageHeight - 162, 8, 8), imageWidth, imageHeight);
 
         if (manualCraftingButton != null) {
             manualCraftingButton.setX(leftPos + first.left());
             manualCraftingButton.setY(topPos + first.top());
             manualCraftingButton.setWidth(first.width());
             manualCraftingButton.setHeight(first.height());
-            manualCraftingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER;
+            manualCraftingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
             manualCraftingButton.active = manualCraftingButton.visible;
         }
         if (manualSmithingButton != null) {
@@ -2470,7 +2500,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             manualSmithingButton.setY(topPos + second.top());
             manualSmithingButton.setWidth(second.width());
             manualSmithingButton.setHeight(second.height());
-            manualSmithingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
+            manualSmithingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING;
             manualSmithingButton.active = manualSmithingButton.visible;
         }
         if (manualAnvilButton != null) {
@@ -2478,7 +2508,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             manualAnvilButton.setY(topPos + third.top());
             manualAnvilButton.setWidth(third.width());
             manualAnvilButton.setHeight(third.height());
-            manualAnvilButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING;
+            manualAnvilButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL;
             manualAnvilButton.active = manualAnvilButton.visible;
         }
         if (manualStonecutterButton != null) {
@@ -2486,7 +2516,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             manualStonecutterButton.setY(topPos + fourth.top());
             manualStonecutterButton.setWidth(fourth.width());
             manualStonecutterButton.setHeight(fourth.height());
-            manualStonecutterButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL;
+            manualStonecutterButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER;
             manualStonecutterButton.active = manualStonecutterButton.visible;
         }
     }
@@ -2527,9 +2557,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         var clearToPlayerAnvilRect = mainLayout.widget("manual_clearToPlayerInv_anvil",
                 new ExtendedPanelLayout.Rect(88, imageHeight - 168, 8, 8), imageWidth, imageHeight);
         var clearGridStonecutterRect = mainLayout.widget("manual_clearCraftingGrid_stonecutter",
-                new ExtendedPanelLayout.Rect(collapsedLayout ? 104 : 100, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(collapsedLayout ? 104 : 99, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
         var clearToPlayerStonecutterRect = mainLayout.widget("manual_clearToPlayerInv_stonecutter",
-                new ExtendedPanelLayout.Rect(collapsedLayout ? 114 : 110, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(collapsedLayout ? 114 : 109, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
         var activeClearGridRect = switch (mode) {
             case ANVIL -> clearGridAnvilRect;
             case SMITHING -> collapsedLayout ? clearGridAnvilRect : clearGridRect;
@@ -3069,7 +3099,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 for (var drive : lastDriveList) {
                     if (drive.pos() == pos) {
                         updated.add(new com.lhy.wcwt.network.DriveListPacket.Drive(
-                                drive.pos(), drive.name(), value, drive.cells()));
+                                drive.pos(), drive.slotOffset(), drive.slotCount(),
+                                drive.name(), drive.dimension(), value, drive.blockIcon(), drive.cells()));
                     } else {
                         updated.add(drive);
                     }
@@ -3215,6 +3246,26 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             var bg = getPatternEncodingBackgroundOrigin();
             cycleProcessingOutputButton.setX(leftPos + bg.left() + 90);
             cycleProcessingOutputButton.setY(topPos + bg.top() + 6);
+        }
+        if (collapsedMultiplierButtons != null) {
+            boolean showCollapsedMultipliers = collapsedLayout && patternEncodingMode == EncodingMode.PROCESSING;
+            var outBase = mainLayout.slot("PROCESSING_OUTPUTS",
+                    new ExtendedPanelLayout.Rect(277, imageHeight - 170, 16, 16), imageWidth, imageHeight);
+            int col0X = leftPos + outBase.left() - 30;
+            int col1X = leftPos + outBase.left() - 15;
+            int baseY = topPos + outBase.top() + 10;
+            for (int i = 0; i < collapsedMultiplierButtons.length; i++) {
+                var btn = collapsedMultiplierButtons[i];
+                if (btn == null) {
+                    continue;
+                }
+                int col = i / 4;
+                int row = i % 4;
+                btn.setX(col == 0 ? col0X : col1X);
+                btn.setY(baseY + row * 11);
+                btn.visible = showCollapsedMultipliers;
+                btn.active = showCollapsedMultipliers;
+            }
         }
     }
 
@@ -5500,18 +5551,22 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 rect.width(), rect.height());
     }
 
+    private void dispatchManualWorkspaceResultClick(Slot slot, int mouseButton) {
+        InventoryAction action;
+        if (hasShiftDown()) {
+            action = InventoryAction.CRAFT_SHIFT;
+        } else if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_KEY_SPACE)) {
+            action = InventoryAction.CRAFT_ALL;
+        } else {
+            action = mouseButton == 1 ? InventoryAction.CRAFT_STACK : InventoryAction.CRAFT_ITEM;
+        }
+        PacketDistributor.sendToServer(new InventoryActionPacket(action, slot.index, 0));
+    }
+
     @Override
     protected void slotClicked(Slot slot, int slotIdx, int mouseButton, ClickType clickType) {
         if (menu.isManualWorkspaceResultSlot(slot) && (mouseButton == 0 || mouseButton == 1)) {
-            InventoryAction action;
-            if (hasShiftDown()) {
-                action = InventoryAction.CRAFT_SHIFT;
-            } else if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_KEY_SPACE)) {
-                action = InventoryAction.CRAFT_ALL;
-            } else {
-                action = mouseButton == 1 ? InventoryAction.CRAFT_STACK : InventoryAction.CRAFT_ITEM;
-            }
-            PacketDistributor.sendToServer(new InventoryActionPacket(action, slot.index, 0));
+            dispatchManualWorkspaceResultClick(slot, mouseButton);
             return;
         }
         if (patternSelectionLockedMode) {
@@ -5551,6 +5606,14 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                     switchToScreen(screen);
                     return true;
                 }
+            }
+        }
+
+        if (button == 0 || button == 1) {
+            var manualResultSlot = getSlotAt(mouseX, mouseY);
+            if (menu.isManualWorkspaceResultSlot(manualResultSlot)) {
+                dispatchManualWorkspaceResultClick(manualResultSlot, button);
+                return true;
             }
         }
 

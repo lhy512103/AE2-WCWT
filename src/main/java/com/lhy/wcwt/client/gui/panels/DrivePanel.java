@@ -14,21 +14,23 @@ import appeng.core.localization.GuiText;
 import appeng.core.localization.Tooltips;
 import appeng.items.storage.StorageCellTooltipComponent;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.compat.jei.WcwtJeiBookmarkKeys;
+import com.lhy.wcwt.compat.neoeco.NeoEcoDriveCompat;
 import com.lhy.wcwt.network.DriveActionPacket;
 import com.lhy.wcwt.network.DriveCellDetailPacket;
+import com.lhy.wcwt.network.DriveImportBookmarksPacket;
 import com.lhy.wcwt.network.DriveListPacket;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -42,15 +44,16 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Drive extension panel: lists the grid's ME drives (5x2 cells each) and slides up a cell workbench drawer for the
- * right-clicked cell. All data comes from compact server summaries; the panel never asks the server for anything
- * while idle, and edits are sent as single small actions.
+ * Drive extension panel: lists the grid's ME drives (and optional Neo ECO AE storage subsystems, 5x2 cells per card)
+ * and slides up a cell workbench drawer for the right-clicked editable cell.
  */
 public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     private static final ResourceLocation PANEL_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_drive_panel.png");
     private static final ResourceLocation DRAWER_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_cell_drawer.png");
+    private static final ResourceLocation ECO_UPLOAD_ICON =
+            ResourceLocation.fromNamespaceAndPath("neoecoae", "textures/gui/widget/upload.png");
 
     public static final int PANEL_W = 134;
     public static final int PANEL_H = 186;
@@ -60,18 +63,20 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     private static final int BAR_U = 160, BAR_V = 56, BAR_H = 32;
     private static final int DRAWER_H = 94;
     private static final int CONFIG_COLS = 6, CONFIG_ROWS = 3;
-    private static final int[] BUTTON_X = {66, 79, 92, 105};
+    private static final int[] BUTTON_X = {65, 78, 91, 104, 117};
     private static final long ANIM_MS = 160L;
-    private static final int HOVER = 0x80FFFFFF;
     private static final int SELECTED = 0xFFFFC34D;
+    private static final int DISABLED_SLOT_SHADE = 0x7A3A3E4C;
+    private static final int HIT_PRIORITY = -1;
+    private static final int HIT_HEADER = -2;
 
     @FunctionalInterface
     public interface PriorityOpener {
         void open(long pos, int priority);
     }
 
-    private record Card(DriveListPacket.Drive drive, ItemStack[] stacks, Component name, String coords,
-                        String search) {
+    private record Card(DriveListPacket.Drive drive, ItemStack[] stacks, ItemStack iconStack,
+                        Component name, String coords, String search) {
     }
 
     private final Supplier<ItemStack> carried;
@@ -103,7 +108,9 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     @Nullable
     private DriveListPacket.Cell hoveredCell;
     @Nullable
-    private ItemStack driveIconStack;
+    private String hoveredDrawerCoords;
+    @Nullable
+    private ItemStack defaultDriveIconStack;
 
     public record ConfigDropTarget(int slotIndex, Rect2i area) {
     }
@@ -168,26 +175,42 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     public void setDrives(List<DriveListPacket.Drive> drives) {
         var sorted = new ArrayList<>(drives);
         sorted.sort(Comparator.comparingInt(DriveListPacket.Drive::priority).reversed()
-                .thenComparingLong(DriveListPacket.Drive::pos));
+                .thenComparingLong(DriveListPacket.Drive::pos)
+                .thenComparingInt(DriveListPacket.Drive::slotOffset));
+        if (defaultDriveIconStack == null) {
+            defaultDriveIconStack = AEBlocks.DRIVE.stack();
+        }
         var built = new ArrayList<Card>(sorted.size());
         for (var drive : sorted) {
             var stacks = new ItemStack[DriveListPacket.CELLS_PER_DRIVE];
             var search = new StringBuilder();
-            Component name = drive.name().isEmpty()
-                    ? Component.translatable("block.ae2.drive")
-                    : Component.literal(drive.name());
+            ItemStack iconStack = drive.blockIcon().isEmpty() ? defaultDriveIconStack : drive.blockIcon();
+            Component name;
+            if (!drive.name().isEmpty()) {
+                name = Component.literal(drive.name());
+            } else if (!drive.blockIcon().isEmpty()) {
+                String base = drive.blockIcon().getHoverName().getString();
+                if (drive.slotOffset() > 0) {
+                    base = base + " #" + (drive.slotOffset() / DriveListPacket.CELLS_PER_DRIVE + 1);
+                }
+                name = Component.literal(base);
+            } else {
+                name = Component.translatable("block.ae2.drive");
+            }
             search.append(name.getString());
             var pos = BlockPos.of(drive.pos());
             String coords = pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
             search.append(' ').append(coords);
             for (int i = 0; i < stacks.length; i++) {
-                Item item = i < drive.cells().size() ? drive.cells().get(i).item() : null;
-                stacks[i] = item == null ? ItemStack.EMPTY : new ItemStack(item);
-                if (item != null) {
-                    search.append(' ').append(item.getDescription().getString());
+                var cell = i < drive.cells().size() ? drive.cells().get(i) : DriveListPacket.Cell.EMPTY;
+                if (cell.isEmpty()) {
+                    stacks[i] = ItemStack.EMPTY;
+                } else {
+                    stacks[i] = !cell.stack().isEmpty() ? cell.stack() : new ItemStack(cell.item());
+                    search.append(' ').append(stacks[i].getHoverName().getString());
                 }
             }
-            built.add(new Card(drive, stacks, name, coords, search.toString().toLowerCase(Locale.ROOT)));
+            built.add(new Card(drive, stacks, iconStack, name, coords, search.toString().toLowerCase(Locale.ROOT)));
         }
         allCards = built;
         refilter();
@@ -248,9 +271,11 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     @Nullable
-    private Card findCard(long pos) {
+    private Card findCardForSlot(long pos, int globalSlot) {
         for (var card : allCards) {
-            if (card.drive().pos() == pos) {
+            int offset = card.drive().slotOffset();
+            int count = card.drive().slotCount();
+            if (card.drive().pos() == pos && globalSlot >= offset && globalSlot < offset + count) {
                 return card;
             }
         }
@@ -258,12 +283,16 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     @Nullable
-    private DriveListPacket.Cell findCell(long pos, int slot) {
-        var card = findCard(pos);
-        if (card == null || slot < 0 || slot >= card.drive().cells().size()) {
+    private DriveListPacket.Cell findCell(long pos, int globalSlot) {
+        var card = findCardForSlot(pos, globalSlot);
+        if (card == null) {
             return null;
         }
-        var cell = card.drive().cells().get(slot);
+        int local = globalSlot - card.drive().slotOffset();
+        if (local < 0 || local >= card.drive().cells().size()) {
+            return null;
+        }
+        var cell = card.drive().cells().get(local);
         return cell.isEmpty() ? null : cell;
     }
 
@@ -358,7 +387,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         return configScrollbar != null ? configScrollbar.getCurrentScroll() : 0;
     }
 
-    /** {visibleCardIndex, slot} where slot -1 = priority button, or null. */
+    /** {visibleCardIndex, slot} where slot -1 = priority button, -2 = header, 0..9 = local cell slot, or null. */
     @Nullable
     private int[] hitList(double mx, double my) {
         if (mx < x + LIST_X || mx >= x + LIST_X + LIST_W || my < y + LIST_Y || my >= listBottom()) {
@@ -372,18 +401,33 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         int relX = (int) mx - (x + LIST_X);
         int relY = (int) my - (y + LIST_Y + k * CARD_H);
         if (relX >= 99 && relX < 109 && relY >= 1 && relY < 11) {
-            return new int[] {index, -1};
+            return new int[] {index, HIT_PRIORITY};
+        }
+        if (relX >= 2 && relX < 98 && relY >= 1 && relY < 13) {
+            return new int[] {index, HIT_HEADER};
         }
         if (relX >= 3 && relX < 3 + 90 && relY >= 15 && relY < 15 + 36) {
             int col = (relX - 3) / 18;
             int row = (relY - 15) / 18;
-            return new int[] {index, row * 5 + col};
+            int slot = row * 5 + col;
+            if (slot < cards.get(index).drive().slotCount()) {
+                return new int[] {index, slot};
+            }
         }
         return null;
     }
 
     private static boolean in(double mx, double my, int x0, int y0, int w, int h) {
         return mx >= x0 && mx < x0 + w && my >= y0 && my < y0 + h;
+    }
+
+    /** Matches AE2's {@code AEBaseScreen.renderSlotHighlight} cyan-bordered translucent highlight. */
+    private static void renderAeSlotHighlight(GuiGraphics g, int x, int y) {
+        g.hLine(x, x + 16, y - 1, 0xFFDAFFFF);
+        g.hLine(x - 1, x + 16, y + 16, 0xFFDAFFFF);
+        g.vLine(x - 1, y - 2, y + 16, 0xFFDAFFFF);
+        g.vLine(x + 16, y - 2, y + 16, 0xFFDAFFFF);
+        g.fillGradient(RenderType.guiOverlay(), x, y, x + 16, y + 16, 0x669CD3FF, 0x669CD3FF, 0);
     }
 
     // ───────────────────────────── rendering ─────────────────────────────
@@ -394,6 +438,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             currentTooltip = List.of();
             hoveredCellStack = ItemStack.EMPTY;
             hoveredCell = null;
+            hoveredDrawerCoords = null;
             return;
         }
         advanceAnimation();
@@ -402,6 +447,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         currentTooltipArea = new Rect2i(mouseX, mouseY, 1, 1);
         hoveredCellStack = ItemStack.EMPTY;
         hoveredCell = null;
+        hoveredDrawerCoords = null;
         super.render(g, mouseX, mouseY, partialTick);
     }
 
@@ -451,12 +497,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     private void renderCards(GuiGraphics g, int mouseX, int mouseY, int textColor) {
         var font = Minecraft.getInstance().font;
         boolean darkTheme = isLight(textColor);
-        int coordColor = darkTheme ? 0xFF8FB4EC : 0xFF1F4E8C;
         int nameColor = darkTheme ? 0xFFE0E0E6 : 0xFF303038;
         int borderColor = darkTheme ? 0xFF8E8E8E : 0xFFF2F2F2;
-        if (driveIconStack == null) {
-            driveIconStack = AEBlocks.DRIVE.stack();
-        }
         int scroll = cardScroll();
         var hit = hitList(mouseX, mouseY);
         for (int k = 0; k < VISIBLE_CARDS; k++) {
@@ -469,25 +511,36 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             int cy = y + LIST_Y + k * CARD_H;
             g.blit(PANEL_TEXTURE, cx, cy, CARD_U, CARD_V, CARD_W, CARD_H, 256, 256);
 
-            // Render 3D ME Drive icon on the left of the card header
+            // Render 3D Drive / ECO Storage System icon on the left of the card header
             var iconPose = g.pose();
             iconPose.pushPose();
             iconPose.translate(cx + 2, cy + 2, 0);
             iconPose.scale(10.0F / 16.0F, 10.0F / 16.0F, 1.0F);
-            g.renderItem(driveIconStack, 0, 0);
+            g.renderItem(card.iconStack(), 0, 0);
             iconPose.popPose();
 
             float scale = WcwtTextRendering.isEnglish() ? WcwtTextRendering.ENGLISH_SCALE : 1f;
-            int coordWidth = Math.round(font.width(card.coords()) * scale);
-            int nameMax = Math.max(8, 84 - 4 - coordWidth);
+            int nameMax = 84;
             String name = card.name().getString();
             if (font.width(name) * scale > nameMax) {
                 name = font.plainSubstrByWidth(name, Math.max(1, (int) (nameMax / scale) - font.width("…"))) + "…";
             }
-            int nameWidth = WcwtTextRendering.drawString(g, font, name, cx + 13, cy + 3, nameColor, false);
-            WcwtTextRendering.drawString(g, font, card.coords(), cx + 13 + nameWidth + 4, cy + 3, coordColor, false);
+            WcwtTextRendering.drawString(g, font, name, cx + 13, cy + 3, nameColor, false);
 
-            boolean prioHover = hit != null && hit[0] == index && hit[1] == -1;
+            if (hit != null && hit[0] == index && hit[1] == HIT_HEADER) {
+                var headerTip = new ArrayList<Component>(4);
+                headerTip.add(card.name());
+                headerTip.add(Component.literal(card.coords()).withStyle(ChatFormatting.AQUA));
+                if (!card.drive().dimension().isEmpty()) {
+                    headerTip.add(Component.literal(card.drive().dimension()).withStyle(ChatFormatting.GRAY));
+                }
+                headerTip.add(Component.translatable("gui.wcwt.drive.click_coords_hint")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+                currentTooltip = headerTip;
+                currentTooltipArea = new Rect2i(cx + 2, cy + 1, 96, 12);
+            }
+
+            boolean prioHover = hit != null && hit[0] == index && hit[1] == HIT_PRIORITY;
             var bg = prioHover ? Icon.TAB_BUTTON_BACKGROUND_FOCUS : Icon.TAB_BUTTON_BACKGROUND;
             bg.getBlitter().dest(cx + 99, cy + 1, 10, 10).blit(g);
             Icon.PRIORITY.getBlitter().dest(cx + 100, cy + 2, 8, 8).blit(g);
@@ -498,9 +551,16 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             }
 
             long usedBytes = 0, totalBytes = 0, usedTypes = 0, totalTypes = 0;
+            boolean hasInfiniteCell = false;
+            int slotCount = card.drive().slotCount();
+            int slotOffset = card.drive().slotOffset();
             for (int slot = 0; slot < DriveListPacket.CELLS_PER_DRIVE; slot++) {
                 int sx = cx + 3 + 18 * (slot % 5);
                 int sy = cy + 15 + 18 * (slot / 5);
+                if (slot >= slotCount) {
+                    g.fill(sx, sy, sx + 16, sy + 16, DISABLED_SLOT_SHADE);
+                    continue;
+                }
                 var stack = card.stacks()[slot];
                 var cell = slot < card.drive().cells().size() ? card.drive().cells().get(slot) : DriveListPacket.Cell.EMPTY;
                 if (stack.isEmpty()) {
@@ -511,9 +571,13 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     totalBytes += cell.totalBytes();
                     usedTypes += cell.usedTypes();
                     totalTypes += cell.totalTypes();
+                    if (cell.infiniteFull()) {
+                        hasInfiniteCell = true;
+                    }
                     drawCellUsage(g, sx, sy, cell);
                 }
-                boolean selected = hasSelection && selectedPos == card.drive().pos() && selectedSlot == slot;
+                boolean selected = hasSelection && selectedPos == card.drive().pos()
+                        && selectedSlot == slotOffset + slot;
                 boolean hovered = hit != null && hit[0] == index && hit[1] == slot;
                 if (selected) {
                     var pose = g.pose();
@@ -523,22 +587,35 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     pose.popPose();
                 }
                 if (hovered) {
-                    AbstractContainerScreen.renderSlotHighlight(g, sx, sy, 0);
+                    renderAeSlotHighlight(g, sx, sy);
                 }
                 if (hovered && !stack.isEmpty()) {
                     hoveredCellStack = stack;
                     hoveredCell = cell;
+                    hoveredDrawerCoords = null;
                 }
             }
-            drawBar(g, cx + 97, cy + 16, BAR_U, usedBytes, totalBytes);
-            drawBar(g, cx + 104, cy + 16, BAR_U + 4, usedTypes, totalTypes);
-            g.renderOutline(cx, cy, CARD_W, CARD_H, borderColor);
+            // White outer border specifically around the 5x2 cell slot grid.
+            g.renderOutline(cx + 2, cy + 14, 92, 38, borderColor);
+
+            if (totalBytes > 0) {
+                drawBar(g, cx + 97, cy + 16, BAR_U, usedBytes, totalBytes);
+            } else if (hasInfiniteCell) {
+                drawBar(g, cx + 97, cy + 16, BAR_U, 1, 1);
+            }
+            if (totalTypes > 0) {
+                drawBar(g, cx + 104, cy + 16, BAR_U + 4, usedTypes, totalTypes);
+            } else if (hasInfiniteCell) {
+                drawBar(g, cx + 104, cy + 16, BAR_U + 4, 1, 1);
+            }
+
             if (in(mouseX, mouseY, cx + 96, cy + 15, 5, 34) && mouseY < listBottom()) {
-                currentTooltip = List.of(Component.translatable("gui.ae2.BytesUsed", usedBytes + " / " + totalBytes));
+                String bytesStr = totalBytes > 0 ? (usedBytes + " / " + totalBytes) : (hasInfiniteCell ? "∞" : "0 / 0");
+                currentTooltip = List.of(Component.translatable("gui.ae2.BytesUsed", bytesStr));
                 currentTooltipArea = new Rect2i(cx + 96, cy + 15, 5, 34);
             } else if (in(mouseX, mouseY, cx + 103, cy + 15, 5, 34) && mouseY < listBottom()) {
-                currentTooltip = List.of(
-                        Component.translatable("gui.ae2.Types").append(": " + usedTypes + " / " + totalTypes));
+                String typesStr = totalTypes > 0 ? (usedTypes + " / " + totalTypes) : (hasInfiniteCell ? "∞" : "0 / 0");
+                currentTooltip = List.of(Component.translatable("gui.ae2.Types").append(": " + typesStr));
                 currentTooltipArea = new Rect2i(cx + 103, cy + 15, 5, 34);
             }
         }
@@ -555,10 +632,17 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     private static void drawCellUsage(GuiGraphics g, int sx, int sy, DriveListPacket.Cell cell) {
         int barX = sx + 1;
         int barWidth = 14;
-        int byteWidth = cell.totalBytes() > 0
-                ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedBytes() / cell.totalBytes())) : 0;
-        int typeWidth = cell.totalTypes() > 0
-                ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedTypes() / cell.totalTypes())) : 0;
+        int byteWidth;
+        int typeWidth;
+        if (cell.infiniteFull() && cell.totalBytes() <= 0) {
+            byteWidth = barWidth;
+            typeWidth = barWidth;
+        } else {
+            byteWidth = cell.totalBytes() > 0
+                    ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedBytes() / cell.totalBytes())) : 0;
+            typeWidth = cell.totalTypes() > 0
+                    ? (int) Math.min(barWidth, Math.round(barWidth * (double) cell.usedTypes() / cell.totalTypes())) : 0;
+        }
         g.fill(barX, sy + 16, barX + barWidth, sy + 17, 0xB0202430);
         g.fill(barX, sy + 17, barX + barWidth, sy + 18, 0xB0202430);
         if (byteWidth > 0) {
@@ -570,10 +654,28 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     public boolean renderRichTooltip(GuiGraphics g, int mouseX, int mouseY) {
-        if (!visible || hoveredCellStack.isEmpty() || hoveredCell == null) {
+        if (!visible || hoveredCellStack.isEmpty()) {
             return false;
         }
         var mc = Minecraft.getInstance();
+        if (hoveredDrawerCoords != null) {
+            var lines = new ArrayList<>(Screen.getTooltipFromItem(mc, hoveredCellStack));
+            lines.add(Component.literal(hoveredDrawerCoords).withStyle(ChatFormatting.GRAY));
+            g.renderTooltip(mc.font, lines, hoveredCellStack.getTooltipImage(), hoveredCellStack, mouseX, mouseY);
+            return true;
+        }
+        if (hoveredCell == null) {
+            return false;
+        }
+        if (hoveredCell.hasFullStack()) {
+            var lines = new ArrayList<>(Screen.getTooltipFromItem(mc, hoveredCellStack));
+            if (hoveredCell.editable()) {
+                lines.add(Component.translatable("gui.wcwt.drive.cell_hint").withStyle(ChatFormatting.DARK_GRAY));
+            }
+            g.renderTooltip(mc.font, lines, hoveredCellStack.getTooltipImage(), hoveredCellStack, mouseX, mouseY);
+            return true;
+        }
+        // Compact fallback when a huge network exceeded the stack serialization budget.
         var rawLines = Screen.getTooltipFromItem(mc, hoveredCellStack);
         var lines = new ArrayList<Component>(rawLines.size() + 4);
         String zeroBytesText = hoveredCell.totalBytes() > 0
@@ -608,13 +710,14 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             int at = insertIndex >= 0 ? insertIndex : Math.min(1, lines.size());
             lines.addAll(at, cellStats);
         }
-        lines.add(Component.translatable("gui.wcwt.drive.cell_hint").withStyle(ChatFormatting.DARK_GRAY));
-
+        if (hoveredCell.editable()) {
+            lines.add(Component.translatable("gui.wcwt.drive.cell_hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
         Optional<TooltipComponent> image = (!hoveredCell.upgrades().isEmpty()
                 || !hoveredCell.contentPreview().isEmpty())
                 ? Optional.of(new StorageCellTooltipComponent(
                         hoveredCell.upgrades(), hoveredCell.contentPreview(), hoveredCell.hasMoreContent(), true))
-                : Optional.empty();
+                : hoveredCellStack.getTooltipImage();
         g.renderTooltip(mc.font, lines, image, hoveredCellStack, mouseX, mouseY);
         return true;
     }
@@ -634,14 +737,21 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         Icon[] icons = {Icon.COG, Icon.CLEAR,
                 d != null && d.copyKeep() ? Icon.COPY_MODE_ON : Icon.COPY_MODE_OFF,
                 fuzzyIcon(d)};
-        for (int i = 0; i < 4; i++) {
+        boolean ecoLoaded = NeoEcoDriveCompat.isLoaded();
+        for (int i = 0; i < BUTTON_X.length; i++) {
             int bx = dx + BUTTON_X[i];
             int by = dy + 2;
             boolean hovered = interactive && in(mouseX, mouseY, bx, by, 12, 12);
             (hovered ? Icon.TOOLBAR_BUTTON_BACKGROUND_HOVER : Icon.TOOLBAR_BUTTON_BACKGROUND)
                     .getBlitter().dest(bx, by, 12, 12).blit(g);
-            float alpha = i == 3 && (d == null || !d.fuzzyAvailable()) ? 0.4f : 1f;
-            icons[i].getBlitter().dest(bx + 1, by + 1, 10, 10).opacity(alpha).blit(g);
+            if (i < 4) {
+                float alpha = i == 3 && (d == null || !d.fuzzyAvailable()) ? 0.4f : 1f;
+                icons[i].getBlitter().dest(bx + 1, by + 1, 10, 10).opacity(alpha).blit(g);
+            } else if (ecoLoaded) {
+                g.blit(ECO_UPLOAD_ICON, bx + 1, by + 1, 10, 10, 0, 0, 16, 16, 16, 16);
+            } else {
+                Icon.ARROW_UP.getBlitter().dest(bx + 1, by + 1, 10, 10).blit(g);
+            }
             if (hovered) {
                 currentTooltip = buttonTooltip(i, d);
                 currentTooltipArea = new Rect2i(bx, by, 12, 12);
@@ -649,14 +759,23 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         }
 
         var cell = hasSelection ? findCell(selectedPos, selectedSlot) : null;
-        var card = hasSelection ? findCard(selectedPos) : null;
-        if (cell != null && card != null) {
-            var stack = card.stacks()[selectedSlot];
-            g.renderItem(stack, dx + 4, dy + 17);
+        var card = hasSelection ? findCardForSlot(selectedPos, selectedSlot) : null;
+        ItemStack drawerCellStack = ItemStack.EMPTY;
+        if (d != null && !d.cellStack().isEmpty()) {
+            drawerCellStack = d.cellStack();
+        } else if (cell != null && card != null) {
+            int localSlot = selectedSlot - card.drive().slotOffset();
+            if (localSlot >= 0 && localSlot < card.stacks().length) {
+                drawerCellStack = card.stacks()[localSlot];
+            }
+        }
+        if (!drawerCellStack.isEmpty()) {
+            g.renderItem(drawerCellStack, dx + 4, dy + 17);
             if (interactive && in(mouseX, mouseY, dx + 4, dy + 17, 16, 16)) {
-                currentTooltip = List.of(stack.getHoverName(),
-                        Component.literal(card.coords()).withStyle(ChatFormatting.GRAY));
-                currentTooltipArea = new Rect2i(dx + 4, dy + 17, 16, 16);
+                renderAeSlotHighlight(g, dx + 4, dy + 17);
+                hoveredCellStack = drawerCellStack;
+                hoveredCell = cell;
+                hoveredDrawerCoords = card != null ? card.coords() : BlockPos.of(selectedPos).toShortString();
             }
         } else {
             Icon.BACKGROUND_STORAGE_CELL.getBlitter().dest(dx + 4, dy + 17).opacity(0.4f).blit(g);
@@ -666,14 +785,18 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         for (int i = 0; i < 4; i++) {
             int ux = dx + 25 + 18 * i;
             int uy = dy + 17;
-            var up = i < upgradeSlots ? d.upgrades().get(i) : ItemStack.EMPTY;
+            if (i >= upgradeSlots) {
+                g.fill(ux, uy, ux + 16, uy + 16, DISABLED_SLOT_SHADE);
+                continue;
+            }
+            var up = d.upgrades().get(i);
             if (up.isEmpty()) {
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(ux, uy).opacity(i < upgradeSlots ? 0.4f : 0.15f).blit(g);
+                Icon.BACKGROUND_UPGRADE.getBlitter().dest(ux, uy).opacity(0.4f).blit(g);
             } else {
                 g.renderItem(up, ux, uy);
             }
-            if (interactive && i < upgradeSlots && in(mouseX, mouseY, ux, uy, 16, 16)) {
-                AbstractContainerScreen.renderSlotHighlight(g, ux, uy, 0);
+            if (interactive && in(mouseX, mouseY, ux, uy, 16, 16)) {
+                renderAeSlotHighlight(g, ux, uy);
                 if (!up.isEmpty()) {
                     currentTooltip = Screen.getTooltipFromItem(Minecraft.getInstance(), up);
                     currentTooltipArea = new Rect2i(ux, uy, 16, 16);
@@ -681,19 +804,33 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             }
         }
 
-        if (d != null && d.totalBytes() > 0) {
-            double ratio = Math.min(1.0, (double) d.usedBytes() / d.totalBytes());
-            boolean typesFull = d.totalTypes() > 0 && d.usedTypes() >= d.totalTypes();
-            int level = ratio >= 0.95 || typesFull ? 2 : ratio >= 0.75 ? 1 : 0;
-            int w = d.usedBytes() > 0 ? (int) Math.max(1, Math.round(19 * ratio)) : 0;
-            if (w > 0) {
-                g.blit(DRAWER_TEXTURE, dx + 104, dy + 21, 0, 100 + 10 * level, w, 8, 256, 256);
+        if (d != null) {
+            if (d.totalBytes() > 0) {
+                double ratio = Math.min(1.0, (double) d.usedBytes() / d.totalBytes());
+                boolean typesFull = d.totalTypes() > 0 && d.usedTypes() >= d.totalTypes();
+                int level = ratio >= 0.95 || typesFull ? 2 : ratio >= 0.75 ? 1 : 0;
+                int w = d.usedBytes() > 0 ? (int) Math.max(1, Math.round(19 * ratio)) : 0;
+                if (w > 0) {
+                    g.blit(DRAWER_TEXTURE, dx + 104, dy + 21, 0, 100 + 10 * level, w, 8, 256, 256);
+                }
+            } else if (d.infiniteFull()) {
+                g.blit(DRAWER_TEXTURE, dx + 104, dy + 21, 0, 100, 19, 8, 256, 256);
             }
         }
         if (interactive && d != null && in(mouseX, mouseY, dx + 102, dy + 19, 26, 12)) {
-            currentTooltip = List.of(
-                    Component.translatable("gui.ae2.BytesUsed", d.usedBytes() + " / " + d.totalBytes()),
-                    Component.translatable("gui.ae2.Types").append(": " + d.usedTypes() + " / " + d.totalTypes()));
+            if (d.totalBytes() > 0) {
+                currentTooltip = List.of(
+                        Component.translatable("gui.ae2.BytesUsed", d.usedBytes() + " / " + d.totalBytes()),
+                        Component.translatable("gui.ae2.Types").append(": " + d.usedTypes() + " / " + d.totalTypes()));
+            } else if (d.infiniteFull()) {
+                currentTooltip = List.of(
+                        Component.translatable("gui.ae2.BytesUsed", "∞"),
+                        Component.translatable("gui.ae2.Types").append(": ∞"));
+            } else {
+                currentTooltip = List.of(
+                        Component.translatable("gui.ae2.BytesUsed", "0 / 0"),
+                        Component.translatable("gui.ae2.Types").append(": 0 / 0"));
+            }
             currentTooltipArea = new Rect2i(dx + 102, dy + 19, 26, 12);
         }
 
@@ -704,6 +841,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 int sx = dx + 4 + 18 * col;
                 int sy = dy + 37 + 18 * row;
                 if (idx >= localConfig.size()) {
+                    // Match vanilla AE2 CellWorkbenchScreen: dim/gray out disabled partition slots.
+                    g.fill(sx, sy, sx + 16, sy + 16, DISABLED_SLOT_SHADE);
                     continue;
                 }
                 var key = localConfig.get(idx);
@@ -714,7 +853,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     g.renderOutline(sx, sy, 16, 16, SELECTED);
                 }
                 if (interactive && in(mouseX, mouseY, sx, sy, 16, 16)) {
-                    AbstractContainerScreen.renderSlotHighlight(g, sx, sy, 0);
+                    renderAeSlotHighlight(g, sx, sy);
                     if (key != null) {
                         currentTooltip = key.wrapForDisplayOrFilter().getTooltipLines(
                                 net.minecraft.world.item.Item.TooltipContext.EMPTY, Minecraft.getInstance().player,
@@ -756,7 +895,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             case 1 -> List.of(Component.translatable("gui.tooltips.ae2.Clear"));
             case 2 -> List.of(Component.translatable("gui.ae2.CopyMode"),
                     Component.translatable("gui.ae2.CopyModeDesc").withStyle(ChatFormatting.GRAY));
-            default -> {
+            case 3 -> {
                 String key = d == null ? "gui.tooltips.ae2.FZIgnoreAll" : switch (fuzzyMode(d)) {
                     case PERCENT_25 -> "gui.tooltips.ae2.FZPercent_25";
                     case PERCENT_50 -> "gui.tooltips.ae2.FZPercent_50";
@@ -767,6 +906,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 yield List.of(Component.translatable("gui.tooltips.ae2.FuzzyMode"),
                         Component.translatable(key).withStyle(ChatFormatting.GRAY));
             }
+            default -> List.of(Component.translatable("gui.wcwt.drive.import_bookmarks"),
+                    Component.translatable("gui.wcwt.drive.import_bookmarks_hint").withStyle(ChatFormatting.GRAY));
         };
     }
 
@@ -793,6 +934,9 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (returnButton != null && returnButton.mouseClicked(mx, my, button)) {
             return true;
         }
+        boolean prevHasSelection = hasSelection;
+        long prevSelectedPos = selectedPos;
+        int prevSelectedSlot = selectedSlot;
         if (hasSelection && drawerProgress > 0f
                 && !in(mx, my, x, drawerTop(), width, y + height - drawerTop())) {
             closeDrawerLocal();
@@ -830,28 +974,41 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (hit != null) {
             var card = cards.get(hit[0]);
             long pos = card.drive().pos();
-            if (hit[1] == -1) {
+            if (hit[1] == HIT_PRIORITY) {
                 if (button == 0) {
                     priorityOpener.open(pos, card.drive().priority());
                 }
                 return true;
             }
-            int slot = hit[1];
-            boolean filled = !card.stacks()[slot].isEmpty();
-            if (button == 1 && filled && carried.get().isEmpty()) {
-                if (hasSelection && selectedPos == pos && selectedSlot == slot) {
-                    closeDrawerLocal();
-                } else {
-                    hasSelection = true;
-                    selectedPos = pos;
-                    selectedSlot = slot;
-                    detail = null;
-                    localConfig.clear();
-                    updateConfigRange();
-                    send(DriveActionPacket.Action.SELECT, pos, slot, 0, null);
+            if (hit[1] == HIT_HEADER) {
+                if (button == 0) {
+                    send(DriveActionPacket.Action.CHAT_COORDS, pos, 0, 0, null);
+                    playClick();
                 }
+                return true;
+            }
+            int localSlot = hit[1];
+            int globalSlot = card.drive().slotOffset() + localSlot;
+            var cell = localSlot < card.drive().cells().size()
+                    ? card.drive().cells().get(localSlot) : DriveListPacket.Cell.EMPTY;
+            boolean filled = !cell.isEmpty();
+            if (button == 1 && filled && carried.get().isEmpty()) {
+                if (prevHasSelection && prevSelectedPos == pos && prevSelectedSlot == globalSlot) {
+                    // Already closed above — right-clicking the selected cell toggles it closed.
+                    return true;
+                }
+                if (!cell.editable()) {
+                    return true;
+                }
+                hasSelection = true;
+                selectedPos = pos;
+                selectedSlot = globalSlot;
+                detail = null;
+                localConfig.clear();
+                updateConfigRange();
+                send(DriveActionPacket.Action.SELECT, pos, globalSlot, 0, null);
             } else if (button == 0 || button == 1) {
-                send(DriveActionPacket.Action.CELL_CLICK, pos, slot, Screen.hasShiftDown() ? 1 : 0, null);
+                send(DriveActionPacket.Action.CELL_CLICK, pos, globalSlot, Screen.hasShiftDown() ? 1 : 0, null);
             }
         }
         return true;
@@ -859,15 +1016,21 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
     private void clickDrawer(double mx, double my, int button) {
         int dy = drawerTop();
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < BUTTON_X.length; i++) {
             if (in(mx, my, x + BUTTON_X[i], dy + 2, 12, 12)) {
                 switch (i) {
                     case 0 -> send(DriveActionPacket.Action.PARTITION, 0L, 0, 0, null);
                     case 1 -> send(DriveActionPacket.Action.CLEAR, 0L, 0, 0, null);
                     case 2 -> send(DriveActionPacket.Action.COPY_MODE, 0L, 0, 0, null);
-                    default -> {
+                    case 3 -> {
                         if (detail != null && detail.fuzzyAvailable()) {
                             send(DriveActionPacket.Action.FUZZY, 0L, 0, button == 1 ? -1 : 1, null);
+                        }
+                    }
+                    default -> {
+                        var bookmarks = WcwtJeiBookmarkKeys.getBookmarkKeys();
+                        if (!bookmarks.isEmpty()) {
+                            PacketDistributor.sendToServer(new DriveImportBookmarksPacket(bookmarks));
                         }
                     }
                 }

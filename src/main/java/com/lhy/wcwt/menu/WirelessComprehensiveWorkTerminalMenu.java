@@ -1138,6 +1138,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         @Override
         public boolean mayPickup(Player player) {
+            return false;
+        }
+
+        private boolean canCraft(Player player) {
             return active && !getItem().isEmpty();
         }
 
@@ -1187,7 +1191,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         @Override
         public boolean mayPickup(Player player) {
-            return active && manualSmithingBridge.mayPickupResult(player);
+            return false;
+        }
+
+        private boolean canCraft(Player player) {
+            return active && !getItem().isEmpty() && manualSmithingBridge.mayPickupResult(player);
         }
 
         @Override
@@ -1222,7 +1230,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         @Override
         public boolean mayPickup(Player player) {
-            return active && manualAnvilBridge.mayPickupResult(player);
+            return false;
+        }
+
+        private boolean canCraft(Player player) {
+            return active && !getItem().isEmpty() && manualAnvilBridge.mayPickupResult(player);
         }
 
         @Override
@@ -1257,6 +1269,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         @Override
         public boolean mayPickup(Player player) {
+            return false;
+        }
+
+        private boolean canCraft(Player player) {
             return active && !getItem().isEmpty();
         }
 
@@ -2394,6 +2410,17 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return;
         }
         driveSession.handle(player, this, getMenuGrid(), packet);
+        forceInventorySyncOnNextBroadcast();
+        broadcastChanges();
+    }
+
+    /** Server: batch-import JEI/EMI bookmarks into the currently selected drive cell's config inventory. */
+    public void handleDriveImportBookmarks(ServerPlayer player,
+                                           com.lhy.wcwt.network.DriveImportBookmarksPacket packet) {
+        if (menuHost == null || menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.DRIVE) {
+            return;
+        }
+        driveSession.importBookmarks(player, getMenuGrid(), packet);
         forceInventorySyncOnNextBroadcast();
         broadcastChanges();
     }
@@ -3734,9 +3761,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     private ItemStack quickMoveManualSmithingResult(Player player) {
-        if (manualSmithingResultSlot == null
-                || !manualSmithingResultSlot.hasItem()
-                || !manualSmithingResultSlot.mayPickup(player)) {
+        if (!canCraftManualWorkspaceResult(player, manualSmithingResultSlot)) {
             return ItemStack.EMPTY;
         }
 
@@ -3750,7 +3775,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     private ItemStack quickMoveManualAnvilResult(Player player) {
-        if (manualAnvilResultSlot == null || !manualAnvilResultSlot.hasItem() || !manualAnvilResultSlot.mayPickup(player)) {
+        if (!canCraftManualWorkspaceResult(player, manualAnvilResultSlot)) {
             return ItemStack.EMPTY;
         }
 
@@ -3764,9 +3789,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     private ItemStack quickMoveManualStonecutterResult(Player player) {
-        if (manualStonecutterResultSlot == null
-                || !manualStonecutterResultSlot.hasItem()
-                || !manualStonecutterResultSlot.mayPickup(player)
+        if (!canCraftManualWorkspaceResult(player, manualStonecutterResultSlot)
                 || menuHost == null) {
             return ItemStack.EMPTY;
         }
@@ -3782,7 +3805,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         ItemStack unitResult = manualStonecutterResultSlot.getItem().copy();
         int perCraft = Math.max(1, unitResult.getCount());
         int maxStackSize = Math.max(1, unitResult.getMaxStackSize());
-        int roomInPlayer = countInventoryCapacityFor(unitResult);
+        int roomInPlayer = countInventoryCapacityFor(player, unitResult);
         int maxCraftsByRoom = roomInPlayer / perCraft;
         if (maxCraftsByRoom <= 0) {
             return ItemStack.EMPTY;
@@ -3809,18 +3832,17 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
 
         int totalOutputs = totalCrafts * perCraft;
-        int playerStart = getPlayerInventoryStartMenuIndex();
-        int playerEnd = slots.size();
+        var playerTarget = new PlayerInternalInventory(player.getInventory());
         int remainingOutputs = totalOutputs;
         while (remainingOutputs > 0) {
             int chunk = Math.min(maxStackSize, remainingOutputs);
             ItemStack chunkStack = unitResult.copyWithCount(chunk);
             chunkStack.onCraftedBy(player.level(), player, chunk);
-            moveItemStackTo(chunkStack, playerStart, playerEnd, true);
-            remainingOutputs -= (chunk - chunkStack.getCount());
-            if (!chunkStack.isEmpty()) {
+            ItemStack leftover = playerTarget.addItems(chunkStack);
+            remainingOutputs -= (chunk - leftover.getCount());
+            if (!leftover.isEmpty()) {
                 // Unexpectedly ran out of room; return any excess we couldn't insert.
-                int uncraftedOutputs = remainingOutputs + chunkStack.getCount();
+                int uncraftedOutputs = remainingOutputs + leftover.getCount();
                 int refundCrafts = uncraftedOutputs / perCraft;
                 if (refundCrafts > 0 && inputKey != null && !isClientSide()) {
                     returnExtracted(energySource, storage, inputKey, refundCrafts);
@@ -3846,15 +3868,15 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return unitResult;
     }
 
-    private int countInventoryCapacityFor(ItemStack template) {
-        int start = getPlayerInventoryStartMenuIndex();
-        if (start < 0 || template.isEmpty()) {
+    private int countInventoryCapacityFor(Player player, ItemStack template) {
+        if (player == null || template.isEmpty()) {
             return 0;
         }
+        var items = player.getInventory().items;
         int maxStack = Math.max(1, template.getMaxStackSize());
         int capacity = 0;
-        for (int i = start; i < slots.size(); i++) {
-            ItemStack existing = slots.get(i).getItem();
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack existing = items.get(i);
             if (existing.isEmpty()) {
                 capacity += maxStack;
             } else if (ItemStack.isSameItemSameComponents(existing, template) && existing.getCount() < maxStack) {
@@ -4080,13 +4102,30 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 && isManualWorkspaceResultSlot(slots.get(slotIndex));
     }
 
+    private boolean canCraftManualWorkspaceResult(Player player, @Nullable Slot resultSlot) {
+        if (resultSlot == null) {
+            return false;
+        }
+        if (resultSlot instanceof ManualStonecutterResultSlot s) {
+            return s.canCraft(player);
+        }
+        if (resultSlot instanceof ManualSmithingResultSlot s) {
+            return s.canCraft(player);
+        }
+        if (resultSlot instanceof ManualAnvilResultSlot s) {
+            return s.canCraft(player);
+        }
+        return resultSlot.isActive() && resultSlot.hasItem() && resultSlot.mayPickup(player);
+    }
+
     private void handleManualWorkspaceResultAction(ServerPlayer player, InventoryAction action, Slot resultSlot) {
-        if (!resultSlot.isActive() || !resultSlot.hasItem() || !resultSlot.mayPickup(player)) {
+        if (!canCraftManualWorkspaceResult(player, resultSlot)) {
             return;
         }
         if (resultSlot == manualStonecutterResultSlot) {
             handleManualStonecutterAction(player, action);
             updateManualStonecutterResult();
+            forceInventorySyncOnNextBroadcast();
             broadcastChanges();
             return;
         }
@@ -4094,6 +4133,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             handleManualBridgeAction(player, action, manualSmithingResultSlot,
                     () -> manualSmithingBridge.takeResult(player, manualSmithingResultSlot.getItem().copy()),
                     this::updateManualSmithingResult);
+            forceInventorySyncOnNextBroadcast();
             broadcastChanges();
             return;
         }
@@ -4101,6 +4141,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             handleManualBridgeAction(player, action, manualAnvilResultSlot,
                     () -> manualAnvilBridge.takeResult(player, manualAnvilResultSlot.getItem().copy()),
                     this::updateManualAnvilResult);
+            forceInventorySyncOnNextBroadcast();
             broadcastChanges();
         }
     }
@@ -4144,7 +4185,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
 
         // CRAFT_SHIFT -> up to 1 stack into player inventory; CRAFT_ALL (Space) -> fill player inventory.
-        int roomInInv = countInventoryCapacityFor(unitResult);
+        int roomInInv = countInventoryCapacityFor(player, unitResult);
         int maxByInv = roomInInv / perCraft;
         int requested = action == InventoryAction.CRAFT_ALL
                 ? maxByInv
@@ -4156,17 +4197,16 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (crafted <= 0) {
             return;
         }
-        int playerStart = getPlayerInventoryStartMenuIndex();
-        int playerEnd = slots.size();
+        var playerTarget = new PlayerInternalInventory(player.getInventory());
         int remainingOutputs = crafted * perCraft;
         while (remainingOutputs > 0) {
             int chunk = Math.min(maxStackSize, remainingOutputs);
             ItemStack chunkStack = unitResult.copyWithCount(chunk);
             chunkStack.onCraftedBy(player.level(), player, chunk);
-            moveItemStackTo(chunkStack, playerStart, playerEnd, true);
+            ItemStack leftover = playerTarget.addItems(chunkStack);
             remainingOutputs -= chunk;
-            if (!chunkStack.isEmpty()) {
-                player.drop(chunkStack, false);
+            if (!leftover.isEmpty()) {
+                Platform.spawnDrops(player.level(), player.blockPosition(), List.of(leftover));
             }
         }
     }
@@ -4220,7 +4260,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         };
         boolean toHand = action == InventoryAction.CRAFT_ITEM || action == InventoryAction.CRAFT_STACK;
         for (int i = 0; i < maxCrafts; i++) {
-            if (!resultSlot.hasItem() || !resultSlot.mayPickup(player)) {
+            if (!canCraftManualWorkspaceResult(player, resultSlot)) {
                 break;
             }
             ItemStack current = resultSlot.getItem().copy();

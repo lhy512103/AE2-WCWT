@@ -377,14 +377,14 @@
     },
     "manual_clearCraftingGrid_stonecutter": {
       "$comment": "手动切石机模式下的快捷放入终端按钮位置。",
-      "left": 100,
+      "left": 99,
       "bottom": 162,
       "width": 8,
       "height": 8
     },
     "manual_clearToPlayerInv_stonecutter": {
       "$comment": "手动切石机模式下快捷放入玩家背包按钮位置。",
-      "left": 110,
+      "left": 109,
       "bottom": 162,
       "width": 8,
       "height": 8
@@ -431,32 +431,32 @@
       "height": 40
     },
     "manual_mode_button0": {
-      "$comment": "未折叠切石机模式下显示的模式按钮 0：工作台，紧邻取走物品按钮右侧。",
-      "left": 120,
-      "bottom": 162,
+      "$comment": "未折叠工作台模式下显示的模式按钮 0：工作台（点击切换锻造台）。",
+      "left": 154,
+      "bottom": 214,
       "width": 8,
       "height": 8
     },
     "manual_mode_button1": {
-      "$comment": "左上手动工作区模式按钮 1：锻造台。",
+      "$comment": "未折叠锻造台模式下显示的模式按钮 1：锻造台（点击切换铁砧）。",
       "left": 154,
       "bottom": 214,
-      "width": 12,
-      "height": 12
+      "width": 8,
+      "height": 8
     },
     "manual_mode_button2": {
-      "$comment": "左上手动工作区模式按钮 2：铁砧。",
-      "left": 154,
-      "bottom": 214,
-      "width": 12,
-      "height": 12
-    },
-    "manual_mode_button3": {
-      "$comment": "铁砧模式下显示的模式按钮 3：切石机。",
+      "$comment": "未折叠铁砧模式下显示的模式按钮 2：铁砧（点击切换切石机）。",
       "left": 98,
       "bottom": 168,
-      "width": 12,
-      "height": 12
+      "width": 8,
+      "height": 8
+    },
+    "manual_mode_button3": {
+      "$comment": "未折叠切石机模式下显示的模式按钮 3：切石机（点击切换工作台），紧邻取走物品按钮右侧。",
+      "left": 119,
+      "bottom": 162,
+      "width": 8,
+      "height": 8
     },
     "manual_tab_button0": {
       "$comment": "折叠模式手动工作区标签 0：工作台（未折叠隐藏）。",
