@@ -1,7 +1,9 @@
 package com.lhy.wcwt.network;
 
+import appeng.api.stacks.GenericStack;
 import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
+import com.lhy.wcwt.client.gui.WcwtDrivePrioritySubScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -10,6 +12,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -57,6 +60,20 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
                     buf.writeVarLong(cell.totalBytes());
                     buf.writeVarLong(cell.usedTypes());
                     buf.writeVarLong(cell.totalTypes());
+                    buf.writeBoolean(cell.hasMoreContent());
+                    buf.writeBoolean(cell.preformatted());
+                    buf.writeBoolean(cell.whitelist());
+                    buf.writeBoolean(cell.fuzzy());
+                    int upCount = Math.min(cell.upgrades().size(), 8);
+                    buf.writeVarInt(upCount);
+                    for (int u = 0; u < upCount; u++) {
+                        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, cell.upgrades().get(u));
+                    }
+                    int previewCount = Math.min(cell.contentPreview().size(), 8);
+                    buf.writeVarInt(previewCount);
+                    for (int p = 0; p < previewCount; p++) {
+                        GenericStack.STREAM_CODEC.encode(buf, cell.contentPreview().get(p));
+                    }
                 }
             }
         }
@@ -77,8 +94,29 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
                 }
                 Item item = ITEM_CODEC.decode(buf);
                 int state = buf.readVarInt();
-                cells.add(new Cell(item, state, buf.readVarLong(), buf.readVarLong(), buf.readVarLong(),
-                        buf.readVarLong()));
+                long usedBytes = buf.readVarLong();
+                long totalBytes = buf.readVarLong();
+                long usedTypes = buf.readVarLong();
+                long totalTypes = buf.readVarLong();
+                boolean hasMoreContent = buf.readBoolean();
+                boolean preformatted = buf.readBoolean();
+                boolean whitelist = buf.readBoolean();
+                boolean fuzzy = buf.readBoolean();
+                int upCount = WcwtPacketLimits.readCount(buf, 8, "drive_cell_upgrades");
+                var upgrades = new ArrayList<ItemStack>(upCount);
+                for (int u = 0; u < upCount; u++) {
+                    ItemStack up = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+                    if (!up.isEmpty()) {
+                        upgrades.add(up);
+                    }
+                }
+                int previewCount = WcwtPacketLimits.readCount(buf, 8, "drive_cell_preview");
+                var preview = new ArrayList<GenericStack>(previewCount);
+                for (int p = 0; p < previewCount; p++) {
+                    preview.add(GenericStack.STREAM_CODEC.decode(buf));
+                }
+                cells.add(new Cell(item, state, usedBytes, totalBytes, usedTypes, totalTypes,
+                        upgrades, preview, hasMoreContent, preformatted, whitelist, fuzzy));
             }
             drives.add(new Drive(pos, name, priority, cells));
         }
@@ -91,8 +129,11 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
 
     @OnlyIn(Dist.CLIENT)
     private static void handleClient(DriveListPacket packet) {
-        if (Minecraft.getInstance().screen instanceof WirelessComprehensiveWorkTerminalScreen screen) {
-            screen.updateDriveList(packet.drives());
+        var screen = Minecraft.getInstance().screen;
+        if (screen instanceof WirelessComprehensiveWorkTerminalScreen terminal) {
+            terminal.updateDriveList(packet.drives());
+        } else if (screen instanceof WcwtDrivePrioritySubScreen sub) {
+            sub.getParent().updateDriveList(packet.drives());
         }
     }
 
@@ -101,8 +142,9 @@ public record DriveListPacket(List<Drive> drives) implements CustomPacketPayload
 
     /** {@code state} is a {@link appeng.api.storage.cells.CellState} ordinal; usage is 0 for non-basic cells. */
     public record Cell(@Nullable Item item, int state, long usedBytes, long totalBytes, long usedTypes,
-                       long totalTypes) {
-        public static final Cell EMPTY = new Cell(null, 0, 0, 0, 0, 0);
+                       long totalTypes, List<ItemStack> upgrades, List<GenericStack> contentPreview,
+                       boolean hasMoreContent, boolean preformatted, boolean whitelist, boolean fuzzy) {
+        public static final Cell EMPTY = new Cell(null, 0, 0, 0, 0, 0, List.of(), List.of(), false, false, true, false);
 
         public boolean isEmpty() {
             return item == null;

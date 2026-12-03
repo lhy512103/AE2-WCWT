@@ -377,14 +377,14 @@
     },
     "manual_clearCraftingGrid_stonecutter": {
       "$comment": "手动切石机模式下的快捷放入终端按钮位置。",
-      "left": 104,
+      "left": 100,
       "bottom": 162,
       "width": 8,
       "height": 8
     },
     "manual_clearToPlayerInv_stonecutter": {
       "$comment": "手动切石机模式下快捷放入玩家背包按钮位置。",
-      "left": 114,
+      "left": 110,
       "bottom": 162,
       "width": 8,
       "height": 8
@@ -431,11 +431,11 @@
       "height": 40
     },
     "manual_mode_button0": {
-      "$comment": "未折叠切石机模式下显示的模式按钮 0：工作台。",
-      "left": 156,
-      "bottom": 234,
-      "width": 12,
-      "height": 10
+      "$comment": "未折叠切石机模式下显示的模式按钮 0：工作台，紧邻取走物品按钮右侧。",
+      "left": 120,
+      "bottom": 162,
+      "width": 8,
+      "height": 8
     },
     "manual_mode_button1": {
       "$comment": "左上手动工作区模式按钮 1：锻造台。",

@@ -639,12 +639,12 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         // 以下所有 widgets.add() 必须在构造函数中完成，确保 populateScreen() 在 init() 中运行时
         // compositeWidgets 已有内容，才能被正确定位显示。（AE2 的约定：composite widget 在构造函数注册）
-        manualCraftingButton = new IconButton(0, 0, 12, 10,
+        manualCraftingButton = new IconButton(0, 0, 8, 8,
                 32, 48, 32, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.ae2.CraftingTerminal"),
                 btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING))
-                .drawTextureUnscaledCentered()
+                .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button0", manualCraftingButton);
 
@@ -653,7 +653,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.smithing"),
                 btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING))
-                .drawTextureUnscaledCentered()
+                .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button1", manualSmithingButton);
 
@@ -662,7 +662,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.anvil"),
                 btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL))
-                .drawTextureUnscaledCentered()
+                .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button2", manualAnvilButton);
 
@@ -671,7 +671,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.stonecutter"),
                 btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER))
-                .drawTextureUnscaledCentered()
+                .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button3", manualStonecutterButton);
 
@@ -1739,6 +1739,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return advancedCodingPanel;
     }
 
+    public com.lhy.wcwt.client.gui.panels.DrivePanel getDrivePanel() {
+        return drivePanel;
+    }
+
     private void closeExtendedUIFromPanel() {
         var host = menu.getMenuHost();
         if (host == null) {
@@ -2445,7 +2449,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         hideManualCycleButton(manualTabStonecutting);
 
         var first = mainLayout.widget("manual_mode_button0",
-                new ExtendedPanelLayout.Rect(156, imageHeight - 234, 12, 10), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(120, imageHeight - 162, 8, 8), imageWidth, imageHeight);
         var second = mainLayout.widget("manual_mode_button1",
                 new ExtendedPanelLayout.Rect(154, imageHeight - 214, 12, 12), imageWidth, imageHeight);
         var third = mainLayout.widget("manual_mode_button2",
@@ -2523,16 +2527,18 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         var clearToPlayerAnvilRect = mainLayout.widget("manual_clearToPlayerInv_anvil",
                 new ExtendedPanelLayout.Rect(88, imageHeight - 168, 8, 8), imageWidth, imageHeight);
         var clearGridStonecutterRect = mainLayout.widget("manual_clearCraftingGrid_stonecutter",
-                new ExtendedPanelLayout.Rect(104, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(collapsedLayout ? 104 : 100, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
         var clearToPlayerStonecutterRect = mainLayout.widget("manual_clearToPlayerInv_stonecutter",
-                new ExtendedPanelLayout.Rect(114, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(collapsedLayout ? 114 : 110, imageHeight - (collapsedLayout ? 118 : 162), 8, 8), imageWidth, imageHeight);
         var activeClearGridRect = switch (mode) {
             case ANVIL -> clearGridAnvilRect;
+            case SMITHING -> collapsedLayout ? clearGridAnvilRect : clearGridRect;
             case STONECUTTER -> clearGridStonecutterRect;
             default -> clearGridRect;
         };
         var activeClearToPlayerRect = switch (mode) {
             case ANVIL -> clearToPlayerAnvilRect;
+            case SMITHING -> collapsedLayout ? clearToPlayerAnvilRect : clearToPlayerRect;
             case STONECUTTER -> clearToPlayerStonecutterRect;
             default -> clearToPlayerRect;
         };
@@ -3058,6 +3064,18 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private void openDrivePriority(long pos, int priority) {
         switchToScreen(new com.lhy.wcwt.client.gui.WcwtDrivePrioritySubScreen(this, pos, priority, value -> {
+            if (lastDriveList != null) {
+                var updated = new ArrayList<com.lhy.wcwt.network.DriveListPacket.Drive>(lastDriveList.size());
+                for (var drive : lastDriveList) {
+                    if (drive.pos() == pos) {
+                        updated.add(new com.lhy.wcwt.network.DriveListPacket.Drive(
+                                drive.pos(), drive.name(), value, drive.cells()));
+                    } else {
+                        updated.add(drive);
+                    }
+                }
+                updateDriveList(updated);
+            }
         }));
     }
 
@@ -4615,10 +4633,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             case SMITHING_TABLE -> 70;
             case STONECUTTING -> 140;
         };
+        int topCrop = collapsedLayout ? 2 : 0;
         guiGraphics.blit(AE2_PATTERN_MODES_TEXTURE,
                 offsetX + inputBase.left() + PATTERN_ENCODING_BG_X_OFFSET_FROM_INPUT,
-                offsetY + inputBase.top() + PATTERN_ENCODING_BG_Y_OFFSET_FROM_INPUT,
-                srcX, srcY, PATTERN_ENCODING_BG_WIDTH, PATTERN_ENCODING_BG_HEIGHT, 256, 256);
+                offsetY + inputBase.top() + PATTERN_ENCODING_BG_Y_OFFSET_FROM_INPUT + topCrop,
+                srcX, srcY + topCrop, PATTERN_ENCODING_BG_WIDTH, PATTERN_ENCODING_BG_HEIGHT - topCrop, 256, 256);
         if (patternEncodingMode == EncodingMode.STONECUTTING) {
             renderStonecuttingResults(guiGraphics, offsetX, offsetY, inputBase);
         }
@@ -5483,6 +5502,18 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Override
     protected void slotClicked(Slot slot, int slotIdx, int mouseButton, ClickType clickType) {
+        if (menu.isManualWorkspaceResultSlot(slot) && (mouseButton == 0 || mouseButton == 1)) {
+            InventoryAction action;
+            if (hasShiftDown()) {
+                action = InventoryAction.CRAFT_SHIFT;
+            } else if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_KEY_SPACE)) {
+                action = InventoryAction.CRAFT_ALL;
+            } else {
+                action = mouseButton == 1 ? InventoryAction.CRAFT_STACK : InventoryAction.CRAFT_ITEM;
+            }
+            PacketDistributor.sendToServer(new InventoryActionPacket(action, slot.index, 0));
+            return;
+        }
         if (patternSelectionLockedMode) {
             int cacheIndex = getPatternCacheSlotIndex(slot);
             if (cacheIndex >= 0) {
@@ -6547,6 +6578,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     @Override
     protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         renderCosmeticArmorToggleOverlay(guiGraphics);
+        if (drivePanel != null && drivePanel.renderRichTooltip(guiGraphics, mouseX, mouseY)) {
+            return;
+        }
+
         ItemStack stonecuttingStack = getStonecuttingResultUnderMouse(mouseX, mouseY);
         if (!stonecuttingStack.isEmpty()) {
             guiGraphics.renderTooltip(font, stonecuttingStack, mouseX, mouseY);

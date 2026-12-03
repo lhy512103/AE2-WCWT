@@ -11,6 +11,7 @@
 5. Added: Terminal collapse mode toggled from the first extended button with a compact layout that hides batch processing and pattern cache, routes encoding, editing, extended tools, and provider uploads through the encoded pattern slot, adds a manual stonecutter workspace with bottom mode tabs, and adds a provider filter for non-empty pattern providers.
 6. Fixed: Drive workbench detail sync no longer crashes when a modded cell returns a null fuzzy mode, config inventory, or upgrade inventory; bulk crafting in manual stonecutter, smithing, and anvil throttles sound per tick and batches stonecutter shift-crafting without per-item menu broadcasts; collapsed terminals sync their initial state on menu open without flashing the expanded layout; and collapse, expand, and drive button icons match the monochrome extended UI button style.
 7. Updated: Just Enough Characters runtime dependency updated to file 9163765 and enabled in runClientEMI.
+8. Fixed: Manual stonecutter, smithing, and anvil result clicks match AE2 crafting semantics (Shift crafts one stack, Space crafts a full inventory, right-click crafts one stack to cursor); collapsed smithing clear buttons match anvil layout, uncollapsed mode buttons restore button backgrounds with stonecutter controls shifted left 4px, and collapsed pattern encoding trims 2px off the top background bar; drive panel immediately reflects priority edits, sorts drives by descending priority, renders a 3D drive icon and white border per card, uses standard slot hover highlights and rich AE2 cell tooltips with stored item previews, supports JEI and EMI green drop highlights in the workbench drawer, and fixes workbench ghost tooltips rendering behind items.
 
 ### 中文
 
@@ -21,6 +22,7 @@
 5. 新增：终端折叠模式与首颗固定折叠按钮，折叠后隐藏批处理区与样板缓存区并复用样板编辑槽，新增手动切石机工作区、底部四模式切换标签与已有样板供应器筛选模式。
 6. 修复：驱动器面板兼容模糊模式为空的元件避免崩溃，修复手动切石/锻造/铁砧批量合成音效重复与卡顿，修复折叠模式打开终端首帧闪现未折叠界面，优化折叠与驱动器按钮图标风格。
 7. 更新：升级拼音搜索模组运行时依赖版本并在本地客户端环境启用。
+8. 修复：对齐原版手工合成的快捷批量合成键位，调整折叠锻造台、未折叠切换按钮底图与切石机按钮布局及折叠编码区顶边裁切，修复驱动器优先级实时刷新、按优先级降序排序、标题三维图标、列表白框、标准悬停高亮、完整元件提示、拖拽绿色高亮与标记提示被遮挡问题。
 
 ## v1.3.12
 

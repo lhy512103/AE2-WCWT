@@ -1,6 +1,7 @@
 package com.lhy.wcwt.helpers;
 
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.IncludeExclude;
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
@@ -469,7 +470,8 @@ public final class WcwtDriveSession {
                 }
             }
         }
-        drives.sort(Comparator.comparingLong(d -> d.getBlockPos().asLong()));
+        drives.sort(Comparator.comparingInt(DriveBlockEntity::getPriority).reversed()
+                .thenComparingLong(d -> d.getBlockPos().asLong()));
         if (drives.size() > DriveListPacket.MAX_DRIVES) {
             return drives.subList(0, DriveListPacket.MAX_DRIVES);
         }
@@ -488,14 +490,53 @@ public final class WcwtDriveSession {
                     continue;
                 }
                 long usedBytes = 0, totalBytes = 0, usedTypes = 0, totalTypes = 0;
+                List<ItemStack> upgrades = List.of();
+                List<GenericStack> contentPreview = List.of();
+                boolean hasMoreContent = false;
+                boolean preformatted = false;
+                boolean whitelist = true;
+                boolean fuzzy = false;
                 if (drive.getOriginalCellInventory(slot) instanceof BasicCellInventory basic) {
                     usedBytes = basic.getUsedBytes();
                     totalBytes = basic.getTotalBytes();
                     usedTypes = basic.getStoredItemTypes();
                     totalTypes = basic.getTotalItemTypes();
+                    preformatted = basic.isPreformatted();
+                    whitelist = basic.getPartitionListMode() == IncludeExclude.WHITELIST;
+                    fuzzy = basic.isFuzzy();
+                    var upList = new ArrayList<ItemStack>();
+                    for (var up : basic.getUpgradesInventory()) {
+                        if (!up.isEmpty()) {
+                            upList.add(up.copyWithCount(1));
+                        }
+                    }
+                    upgrades = upList;
+                    var available = basic.getAvailableStacks();
+                    var preview = new ArrayList<GenericStack>();
+                    for (var entry : available) {
+                        preview.add(new GenericStack(entry.getKey(), entry.getLongValue()));
+                    }
+                    int maxShown = 5;
+                    if (preview.size() < maxShown && whitelist) {
+                        var cfg = basic.getConfigInventory();
+                        if (cfg != null) {
+                            for (int ci = 0; ci < cfg.size() && preview.size() <= maxShown; ci++) {
+                                var what = cfg.getKey(ci);
+                                if (what != null && available.get(what) <= 0) {
+                                    preview.add(new GenericStack(what, 0));
+                                }
+                            }
+                        }
+                    }
+                    preview.sort(Comparator.comparingLong(GenericStack::amount).reversed());
+                    hasMoreContent = preview.size() > maxShown;
+                    if (hasMoreContent) {
+                        preview = new ArrayList<>(preview.subList(0, maxShown));
+                    }
+                    contentPreview = preview;
                 }
                 cells.add(new DriveListPacket.Cell(item, drive.getCellStatus(slot).ordinal(), usedBytes, totalBytes,
-                        usedTypes, totalTypes));
+                        usedTypes, totalTypes, upgrades, contentPreview, hasMoreContent, preformatted, whitelist, fuzzy));
             }
             var customName = drive.getCustomName();
             String name = customName != null ? customName.getString() : "";
@@ -516,6 +557,12 @@ public final class WcwtDriveSession {
                 h = h * 31 + cell.usedBytes();
                 h = h * 31 + cell.usedTypes();
                 h = h * 31 + cell.totalBytes();
+                h = h * 31 + cell.upgrades().size();
+                h = h * 31 + (cell.preformatted() ? 1 : 0) + (cell.whitelist() ? 2 : 0) + (cell.fuzzy() ? 4 : 0);
+                for (var preview : cell.contentPreview()) {
+                    h = h * 31 + Objects.hashCode(preview.what());
+                    h = h * 31 + preview.amount();
+                }
             }
         }
         return h;

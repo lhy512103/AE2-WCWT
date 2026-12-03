@@ -142,31 +142,36 @@ public class WcwtJeiPlugin implements IModPlugin {
         public <I> List<Target<I>> getTargetsTyped(WirelessComprehensiveWorkTerminalScreen screen,
                                                    ITypedIngredient<I> ingredient,
                                                    boolean doStart) {
-            var panel = screen.getAdvancedCodingPanel();
-            if (panel == null || !panel.isVisible()) {
-                return List.of();
-            }
-
-            // 把 JEI 的 ITypedIngredient 转换成 AEKey（同时支持物品/流体）。
-            // 以前只接 getItemStack() → 流体被忽略。改用通用 toAEKey()。
             AEKey key = toAEKey(ingredient);
             if (key == null) {
                 return List.of();
             }
 
             var targets = new ArrayList<Target<I>>();
-            targets.add(new CellConfigTarget<>(panel.getReplaceInputArea(),
-                    accepted -> panel.setReplaceInputFromKey(key)));
-            targets.add(new CellConfigTarget<>(panel.getReplaceOutputArea(),
-                    accepted -> panel.setReplaceOutputFromKey(key)));
+            var panel = screen.getAdvancedCodingPanel();
+            if (panel != null && panel.isVisible()) {
+                targets.add(new CellConfigTarget<>(panel.getReplaceInputArea(),
+                        accepted -> panel.setReplaceInputFromKey(key)));
+                targets.add(new CellConfigTarget<>(panel.getReplaceOutputArea(),
+                        accepted -> panel.setReplaceOutputFromKey(key)));
 
-            int total = panel.getCellConfigRows() * panel.getCellConfigCols();
-            int firstSlot = panel.getCellConfigScroll() * panel.getCellConfigCols();
-            for (int i = 0; i < total; i++) {
-                int slotIdx = firstSlot + i;
-                var area = panel.getCellConfigSlotArea(slotIdx);
-                targets.add(new CellConfigTarget<>(area,
-                        accepted -> panel.setCellConfigSlotFromKey(slotIdx, key)));
+                int total = panel.getCellConfigRows() * panel.getCellConfigCols();
+                int firstSlot = panel.getCellConfigScroll() * panel.getCellConfigCols();
+                for (int i = 0; i < total; i++) {
+                    int slotIdx = firstSlot + i;
+                    var area = panel.getCellConfigSlotArea(slotIdx);
+                    targets.add(new CellConfigTarget<>(area,
+                            accepted -> panel.setCellConfigSlotFromKey(slotIdx, key)));
+                }
+            }
+
+            var drivePanel = screen.getDrivePanel();
+            if (drivePanel != null && drivePanel.isDrawerInteractive()) {
+                for (var drop : drivePanel.getConfigDropTargets()) {
+                    int slotIdx = drop.slotIndex();
+                    targets.add(new CellConfigTarget<>(drop.area(),
+                            accepted -> drivePanel.setConfigSlotFromKey(slotIdx, key)));
+                }
             }
             return targets;
         }

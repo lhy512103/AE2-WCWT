@@ -1576,6 +1576,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             handleManualCraftingResultAction(player, action);
             return;
         }
+        if (shouldHandleManualWorkspaceResultAction(action, slot)) {
+            handleManualWorkspaceResultAction(player, action, this.slots.get(slot));
+            return;
+        }
         super.doAction(player, action, slot, id);
     }
 
@@ -4061,6 +4065,191 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT
                 || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT
                 || semantic == WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT;
+    }
+
+    public boolean isManualWorkspaceResultSlot(@Nullable Slot slot) {
+        return slot != null && (slot == manualStonecutterResultSlot
+                || slot == manualSmithingResultSlot
+                || slot == manualAnvilResultSlot);
+    }
+
+    private boolean shouldHandleManualWorkspaceResultAction(InventoryAction action, int slotIndex) {
+        return isCraftingResultAction(action)
+                && slotIndex >= 0
+                && slotIndex < slots.size()
+                && isManualWorkspaceResultSlot(slots.get(slotIndex));
+    }
+
+    private void handleManualWorkspaceResultAction(ServerPlayer player, InventoryAction action, Slot resultSlot) {
+        if (!resultSlot.isActive() || !resultSlot.hasItem() || !resultSlot.mayPickup(player)) {
+            return;
+        }
+        if (resultSlot == manualStonecutterResultSlot) {
+            handleManualStonecutterAction(player, action);
+            updateManualStonecutterResult();
+            broadcastChanges();
+            return;
+        }
+        if (resultSlot == manualSmithingResultSlot) {
+            handleManualBridgeAction(player, action, manualSmithingResultSlot,
+                    () -> manualSmithingBridge.takeResult(player, manualSmithingResultSlot.getItem().copy()),
+                    this::updateManualSmithingResult);
+            broadcastChanges();
+            return;
+        }
+        if (resultSlot == manualAnvilResultSlot) {
+            handleManualBridgeAction(player, action, manualAnvilResultSlot,
+                    () -> manualAnvilBridge.takeResult(player, manualAnvilResultSlot.getItem().copy()),
+                    this::updateManualAnvilResult);
+            broadcastChanges();
+        }
+    }
+
+    private void handleManualStonecutterAction(ServerPlayer player, InventoryAction action) {
+        if (menuHost == null) {
+            return;
+        }
+        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
+        if (inv == null) {
+            return;
+        }
+        ItemStack unitResult = manualStonecutterResultSlot.getItem().copy();
+        if (unitResult.isEmpty()) {
+            return;
+        }
+        int perCraft = Math.max(1, unitResult.getCount());
+        int maxStackSize = Math.max(1, unitResult.getMaxStackSize());
+        int craftsPerStack = Math.max(1, maxStackSize / perCraft);
+
+        if (action == InventoryAction.CRAFT_ITEM || action == InventoryAction.CRAFT_STACK) {
+            ItemStack carried = getCarried();
+            if (!carried.isEmpty() && !ItemStack.isSameItemSameComponents(carried, unitResult)) {
+                return;
+            }
+            int roomInHand = carried.isEmpty() ? maxStackSize : Math.max(0, maxStackSize - carried.getCount());
+            int maxByHand = roomInHand / perCraft;
+            int requested = action == InventoryAction.CRAFT_STACK ? Math.min(craftsPerStack, maxByHand) : (maxByHand > 0 ? 1 : 0);
+            if (requested <= 0) {
+                return;
+            }
+            int crafted = consumeManualStonecutterInputs(player, inv, requested);
+            if (crafted <= 0) {
+                return;
+            }
+            int totalOut = crafted * perCraft;
+            ItemStack out = unitResult.copyWithCount(carried.isEmpty() ? totalOut : carried.getCount() + totalOut);
+            out.onCraftedBy(player.level(), player, totalOut);
+            setCarried(out);
+            return;
+        }
+
+        // CRAFT_SHIFT -> up to 1 stack into player inventory; CRAFT_ALL (Space) -> fill player inventory.
+        int roomInInv = countInventoryCapacityFor(unitResult);
+        int maxByInv = roomInInv / perCraft;
+        int requested = action == InventoryAction.CRAFT_ALL
+                ? maxByInv
+                : Math.min(craftsPerStack, maxByInv);
+        if (requested <= 0) {
+            return;
+        }
+        int crafted = consumeManualStonecutterInputs(player, inv, requested);
+        if (crafted <= 0) {
+            return;
+        }
+        int playerStart = getPlayerInventoryStartMenuIndex();
+        int playerEnd = slots.size();
+        int remainingOutputs = crafted * perCraft;
+        while (remainingOutputs > 0) {
+            int chunk = Math.min(maxStackSize, remainingOutputs);
+            ItemStack chunkStack = unitResult.copyWithCount(chunk);
+            chunkStack.onCraftedBy(player.level(), player, chunk);
+            moveItemStackTo(chunkStack, playerStart, playerEnd, true);
+            remainingOutputs -= chunk;
+            if (!chunkStack.isEmpty()) {
+                player.drop(chunkStack, false);
+            }
+        }
+    }
+
+    private int consumeManualStonecutterInputs(Player player, InternalInventory inv, int requestedCrafts) {
+        ItemStack input = inv.getStackInSlot(0);
+        if (input.isEmpty() || requestedCrafts <= 0) {
+            return 0;
+        }
+        int fromSlot = Math.min(input.getCount(), requestedCrafts);
+        int fromNetwork = 0;
+        AEItemKey inputKey = AEItemKey.of(input);
+        if (fromSlot < requestedCrafts && !isClientSide() && inputKey != null) {
+            var filter = ViewCellItem.createItemFilter(getViewCells());
+            if (filter == null || filter.isListed(inputKey)) {
+                long extracted = StorageHelper.poweredExtraction(energySource, storage, inputKey,
+                        requestedCrafts - fromSlot, getActionSource());
+                fromNetwork = (int) Math.min(extracted, requestedCrafts - fromSlot);
+            }
+        }
+        int totalCrafts = fromSlot + fromNetwork;
+        if (totalCrafts <= 0) {
+            return 0;
+        }
+        ItemStack[] before = new ItemStack[] { input.copy() };
+        manualStonecutterResultContainer.awardUsedRecipes(player, List.of(input.copy()));
+        ItemStack remainingInput = input.copy();
+        remainingInput.shrink(fromSlot);
+        inv.setItemDirect(0, remainingInput.isEmpty() ? ItemStack.EMPTY : remainingInput);
+        playManualStonecutterSound(player);
+        if (remainingInput.isEmpty()) {
+            restockManualWorkspaceInputsAeStyle(inv, before);
+        }
+        return totalCrafts;
+    }
+
+    private void handleManualBridgeAction(ServerPlayer player, InventoryAction action, Slot resultSlot,
+                                          Runnable takeOne, Runnable refreshResult) {
+        ItemStack template = resultSlot.getItem().copy();
+        if (template.isEmpty()) {
+            return;
+        }
+        int perCraft = Math.max(1, template.getCount());
+        int maxStackSize = Math.max(1, template.getMaxStackSize());
+        int craftsPerStack = Math.max(1, maxStackSize / perCraft);
+        int maxCrafts = switch (action) {
+            case CRAFT_ITEM -> 1;
+            case CRAFT_STACK, CRAFT_SHIFT -> craftsPerStack;
+            case CRAFT_ALL -> craftsPerStack * Inventory.INVENTORY_SIZE;
+            default -> 0;
+        };
+        boolean toHand = action == InventoryAction.CRAFT_ITEM || action == InventoryAction.CRAFT_STACK;
+        for (int i = 0; i < maxCrafts; i++) {
+            if (!resultSlot.hasItem() || !resultSlot.mayPickup(player)) {
+                break;
+            }
+            ItemStack current = resultSlot.getItem().copy();
+            if (!ItemStack.isSameItemSameComponents(template, current)) {
+                break;
+            }
+            if (toHand) {
+                ItemStack carried = getCarried();
+                if (!carried.isEmpty()
+                        && (!ItemStack.isSameItemSameComponents(carried, current)
+                                || carried.getCount() + current.getCount() > current.getMaxStackSize())) {
+                    break;
+                }
+                takeOne.run();
+                if (carried.isEmpty()) {
+                    setCarried(current);
+                } else {
+                    ItemStack merged = carried.copy();
+                    merged.grow(current.getCount());
+                    setCarried(merged);
+                }
+            } else {
+                if (!moveWholeStackToPlayerInventory(current)) {
+                    break;
+                }
+                takeOne.run();
+            }
+            refreshResult.run();
+        }
     }
 
     private boolean shouldHandleManualCraftingResultAction(InventoryAction action, int slotIndex) {
