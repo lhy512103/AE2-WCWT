@@ -188,6 +188,8 @@
   "wcwt.config.patternUploadFailFallbackToEditor.tooltip": "Off: fall back to the pattern cache first, then the pattern edit slot if the cache is full. On: fall back to the pattern edit slot first.",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled": "Auto-Fill Provider Search when Upload is Off",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled.tooltip": "On: encoding also fills the provider search field when upload is disabled. Off: the field is filled only when upload is enabled.",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer": "Fill Provider Search on Recipe Transfer",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer.tooltip": "Fill Provider Search when a processing recipe is transferred. With this off, clicking Encode Pattern fills the search instead.",
   "wcwt.config.fillSearchHotkeySyncPatternManagement": "Fill pattern management search with F-key search",
   "wcwt.config.fillSearchHotkeySyncPatternManagement.tooltip": "On: the fill-search hotkey also updates the pattern management search field. Off: it only updates the terminal search field, like EAEP.",
   "wcwt.config.patternManagementShiftQuick": "Pattern management shift quick move",

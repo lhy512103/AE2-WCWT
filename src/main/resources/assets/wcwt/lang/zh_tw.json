@@ -186,6 +186,8 @@
   "wcwt.config.patternUploadFailFallbackToEditor.tooltip": "關：優先回退到樣板緩存區，緩存區放不下再回退到樣板編輯槽。開：優先回退到樣板編輯槽。",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled": "未開啟上傳時自動填充供應器搜索框",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled.tooltip": "開：未開啟上傳功能時，編碼樣板也會將映射後的搜索文本填入供應器搜索框。關：僅在開啟上傳功能時填入。",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer": "拉取配方時填入供應器搜尋詞",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer.tooltip": "開啟後，拉取處理配方時就會填入供應器搜尋詞。關閉後，點擊「編寫樣板」時填入。",
   "wcwt.config.fillSearchHotkeySyncPatternManagement": "F鍵填充樣板管理搜尋框",
   "wcwt.config.fillSearchHotkeySyncPatternManagement.tooltip": "開：F鍵填充搜尋時同時更新樣板管理搜尋框。關：只更新終端頂部搜尋框，與EAEP一致。",
   "wcwt.config.patternManagementShiftQuick": "樣板管理 Shift 快速移動",

@@ -180,6 +180,8 @@
   "wcwt.config.patternUploadFailFallbackToEditor.tooltip": "ВЫКЛ: сначала вернуть в кэш шаблонов, затем в слот редактирования, если кэш полон. ВКЛ: сначала вернуть в слот редактирования.",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled": "Заполнять поиск поставщика при отключённой загрузке",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled.tooltip": "ВКЛ: поле поиска заполняется и при отключённой загрузке. ВЫКЛ: поле заполняется только при включённой загрузке.",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer": "Заполнять поиск при переносе рецепта",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer.tooltip": "Заполняет поиск поставщика при переносе рецепта обработки. Если выключено, поиск заполняется при кодировании шаблона.",
   "wcwt.config.fillSearchHotkeySyncPatternManagement": "Заполнять поиск управления шаблонами клавишей F",
   "wcwt.config.fillSearchHotkeySyncPatternManagement.tooltip": "ВКЛ: клавиша заполнения поиска также обновляет поиск управления шаблонами. ВЫКЛ: обновляется только верхний поиск терминала, как в EAEP.",
   "wcwt.config.patternManagementShiftQuick": "Быстрое Shift-перемещение в управлении шаблонами",

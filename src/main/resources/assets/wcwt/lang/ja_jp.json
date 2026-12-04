@@ -178,6 +178,8 @@
   "wcwt.config.patternUploadFailFallbackToEditor.tooltip": "OFF: まずパターンキャッシュへ、満杯なら編集スロットへ戻します。ON: まず編集スロットへ戻します。",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled": "アップロード無効時も供給器検索を自動入力",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled.tooltip": "ON: アップロードが無効でも、エンコード時にマッピング済み検索語を供給器検索欄へ入力します。OFF: アップロードが有効な場合のみ入力します。",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer": "レシピ転送時に供給器検索を入力",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer.tooltip": "加工レシピの転送時に検索語を入力します。オフの場合はパターンのエンコード時に入力します。",
   "wcwt.config.fillSearchHotkeySyncPatternManagement": "Fキーでパターン管理検索欄も入力",
   "wcwt.config.fillSearchHotkeySyncPatternManagement.tooltip": "ON: 検索入力キーでパターン管理検索欄も更新します。OFF: EAEPと同じく端末上部の検索欄だけを更新します。",
   "wcwt.config.patternManagementShiftQuick": "パターン管理 Shift クイック移動",

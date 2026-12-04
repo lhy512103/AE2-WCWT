@@ -1096,6 +1096,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 "patternUploadFailFallbackToEditor",
                 Component.translatable("wcwt.config.patternUploadFailFallbackToEditor"),
                 this::saveClientSettings);
+        private final AECheckbox autoFillPatternProviderSearchOnRecipeTransfer = widgets.addCheckbox(
+                "autoFillPatternProviderSearchOnRecipeTransfer",
+                Component.translatable("wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer"),
+                this::saveClientSettings);
         private final AECheckbox patternMultiplierApplyToEditorProcessing = widgets.addCheckbox(
                 "patternMultiplierApplyToEditorProcessing",
                 Component.translatable("wcwt.config.patternMultiplierApplyToEditorProcessing"),
@@ -1128,6 +1132,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             magnet.setSelected(readMagnetSetting(stack, "magnet"));
             pickupToME.setSelected(readMagnetSetting(stack, "pickupToME"));
             patternUploadFailFallbackToEditor.setSelected(WcwtClientConfig.patternUploadFailFallbackToEditor());
+            autoFillPatternProviderSearchOnRecipeTransfer
+                    .setSelected(WcwtClientConfig.autoFillPatternProviderSearchOnRecipeTransfer());
             patternMultiplierApplyToEditorProcessing
                     .setSelected(WcwtClientConfig.patternMultiplierApplyToEditorProcessing());
             autoSwitchManualWorkspaceOnRecipeTransfer
@@ -1188,6 +1194,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             otherTitleY = y;
             y += SETTINGS_HEADER_H;
             y = placeCheckbox(patternUploadFailFallbackToEditor, x, y, checkWidth, apply);
+            y = placeCheckbox(autoFillPatternProviderSearchOnRecipeTransfer, x, y, checkWidth, apply);
             y = placeCheckbox(patternMultiplierApplyToEditorProcessing, x, y, checkWidth, apply);
             y = placeCheckbox(autoSwitchManualWorkspaceOnRecipeTransfer, x, y, checkWidth, apply);
             y = placeCheckbox(expandToolkitInManagementArea, x, y, checkWidth, apply);
@@ -1229,6 +1236,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         private void saveClientSettings() {
             WcwtClientConfig.PATTERN_UPLOAD_FAIL_FALLBACK_TO_EDITOR
                     .set(patternUploadFailFallbackToEditor.isSelected());
+            WcwtClientConfig.AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER
+                    .set(autoFillPatternProviderSearchOnRecipeTransfer.isSelected());
             WcwtClientConfig.PATTERN_MULTIPLIER_APPLY_TO_EDITOR_PROCESSING
                     .set(patternMultiplierApplyToEditorProcessing.isSelected());
             WcwtClientConfig.AUTO_SWITCH_MANUAL_WORKSPACE_ON_RECIPE_TRANSFER
@@ -2949,6 +2958,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (WcwtPracticeClient.inRoom()) {
             syncPracticeSearch();
         } else if (patternManageSearchField != null && transferredSearch != null
+                && WcwtClientConfig.autoFillPatternProviderSearchOnRecipeTransfer()
                 && (patternManagementUploadEnabled || WcwtClientConfig.autoFillPatternProviderSearchWhenUploadDisabled())) {
             patternManageSearchField.setValue(transferredSearch);
         }

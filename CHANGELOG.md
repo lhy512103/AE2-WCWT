@@ -23,6 +23,7 @@
 17. Added: A separate practice room that guides players through ME storage, manual pattern upload, automatic upload, and mapping repair, then restores their inventory and position.
 18. Fixed: Clear practice equipment and supplies when leaving or restarting a lesson so used items do not spill into the room.
 19. Improved: Use draggable, single-action practice hints with spotlights and arrows across the terminal and recipe viewers, and let players revisit individual chapters.
+20. Added: A client and wireless terminal setting for filling Provider Search on recipe transfer, disabled by default.
 
 ### 中文
 
@@ -45,6 +46,7 @@
 17. 新增：独立教学房间，实操存取物品、上传样板和修正映射，退出后恢复背包与位置。
 18. 修复：清理退出或重开教学时的设备和材料，防止练习物品掉落。
 19. 优化：实操提示可拖动并逐步聚焦终端与配方界面的目标，支持选择章节复习。
+20. 新增：拉取配方时填入供应器搜索词的设置，默认关闭。
 
 ## v1.3.12
 
