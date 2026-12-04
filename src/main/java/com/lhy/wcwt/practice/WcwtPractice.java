@@ -3,6 +3,8 @@ package com.lhy.wcwt.practice;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
+import appeng.core.definitions.AEItems;
+import appeng.menu.SlotSemantics;
 import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.compat.plus.PlusEncodingUpload;
@@ -45,6 +47,7 @@ import java.util.List;
 public final class WcwtPractice {
     public static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION,
             ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "practice"));
+    public static final String SECOND_PROVIDER = "WCWT Furnace B";
     public static final String SMELTING_KEY = "minecraft:smelting";
     private static final String SESSION = "wcwtPractice";
     private static final String ROOM = "wcwtPracticeRoom";
@@ -53,7 +56,7 @@ public final class WcwtPractice {
     private WcwtPractice() {
     }
 
-    public static boolean start(ServerPlayer player, boolean recipeViewer) {
+    public static boolean start(ServerPlayer player, boolean recipeViewer, WcwtPracticeChapter chapter) {
         ServerLevel level = player.server.getLevel(DIMENSION);
         if (!WcwtServerConfig.PRACTICE_ENABLED.get() || level == null) {
             say(player, "unavailable");
@@ -61,6 +64,11 @@ public final class WcwtPractice {
         }
         if (session(player) != null || player.level().dimension().equals(DIMENSION)
                 || player.isPassenger() || player.isSleeping() || !player.isAlive()) {
+            return false;
+        }
+        boolean autoUpload = recipeViewer && PlusPresence.available();
+        if (!chapter.isAvailable(autoUpload)) {
+            say(player, "chapter_requires_mods");
             return false;
         }
         CompoundTag persisted = persisted(player);
@@ -73,10 +81,10 @@ public final class WcwtPractice {
         WcwtPracticeRoom room = room(player, level);
         player.closeContainer();
         CompoundTag session = rememberPlayer(player);
-        session.putBoolean("AutoUploadLesson", recipeViewer && PlusPresence.available());
+        session.putBoolean("AutoUploadLesson", autoUpload);
         persisted.put(SESSION, session);
         try {
-            prepare(player, room, session);
+            prepare(player, room, session, chapter);
             return true;
         } catch (RuntimeException failure) {
             WcwtMod.LOGGER.error("Could not prepare the WCWT practice room for {}", player.getGameProfile().getName(), failure);
@@ -87,26 +95,34 @@ public final class WcwtPractice {
     }
 
     public static void reset(ServerPlayer player) {
+        selectChapter(player, WcwtPracticeChapter.STORAGE);
+    }
+
+    public static void selectChapter(ServerPlayer player, WcwtPracticeChapter chapter) {
         CompoundTag session = session(player);
         if (session == null || !player.level().dimension().equals(DIMENSION)) {
             return;
         }
+        if (!chapter.isAvailable(session.getBoolean("AutoUploadLesson"))) {
+            say(player, "chapter_requires_mods");
+            return;
+        }
         player.closeContainer();
         try {
-            prepare(player, room(player, player.serverLevel()), session);
+            prepare(player, room(player, player.serverLevel()), session, chapter);
         } catch (RuntimeException failure) {
             WcwtMod.LOGGER.error("Could not reset the WCWT practice room", failure);
             exit(player);
         }
     }
 
-    private static void prepare(ServerPlayer player, WcwtPracticeRoom room, CompoundTag session) {
+    private static void prepare(ServerPlayer player, WcwtPracticeRoom room, CompoundTag session, WcwtPracticeChapter chapter) {
         room.build();
         player.setGameMode(GameType.ADVENTURE);
-        room.provision(player);
+        room.provision(player, chapter == WcwtPracticeChapter.MAPPING);
         room.teleportHere(player);
         session.remove("Mapped");
-        next(player, session, WcwtPracticeStep.TAKE_LOG);
+        next(player, session, chapter.firstStep());
         say(player, "entered");
     }
 
@@ -165,7 +181,7 @@ public final class WcwtPractice {
             next(player, session, WcwtPracticeStep.ENCODE_IRON);
         } else if (recipeMatches(inputs, outputs, Items.RAW_GOLD, Items.GOLD_INGOT)) {
             if (step == WcwtPracticeStep.TRANSFER_GOLD) {
-                room(player, player.serverLevel()).renameProvider(WcwtPracticeRoom.SECOND_PROVIDER);
+                room(player, player.serverLevel()).renameProvider(SECOND_PROVIDER);
                 next(player, session, WcwtPracticeStep.SAVE_MAPPING);
                 if (player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu) {
                     PacketDistributor.sendToPlayer(player, PatternProviderListPacket.buildForPlayer(
@@ -183,7 +199,7 @@ public final class WcwtPractice {
                 || !(player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu)) {
             return;
         }
-        if (!source.strip().equals(SMELTING_KEY) || !target.strip().equals(WcwtPracticeRoom.SECOND_PROVIDER)) {
+        if (!source.strip().equals(SMELTING_KEY) || !target.strip().equals(SECOND_PROVIDER)) {
             say(player, "mapping_invalid");
             return;
         }
@@ -209,7 +225,7 @@ public final class WcwtPractice {
         }
         var room = room(player, player.serverLevel());
         var grid = room.provider().getMainNode().getGrid();
-        String target = first ? WcwtPracticeRoom.FIRST_PROVIDER : WcwtPracticeRoom.SECOND_PROVIDER;
+        String target = first ? WcwtPracticeRoom.FIRST_PROVIDER : SECOND_PROVIDER;
         if (!target.equals(query)) {
             return false;
         }
@@ -219,7 +235,7 @@ public final class WcwtPractice {
             return false;
         }
         say(player, "uploaded");
-        next(player, session, first ? WcwtPracticeStep.TRANSFER_GOLD : WcwtPracticeStep.FINISHED);
+        next(player, session, first ? WcwtPracticeStep.LOAD_MAPPING_BLANK : WcwtPracticeStep.FINISHED);
         return true;
     }
 
@@ -269,8 +285,14 @@ public final class WcwtPractice {
                     ? WcwtPracticeStep.ENCODE_MANUAL : step;
             case ENCODE_MANUAL -> menu.practiceHasEncodedPattern() ? WcwtPracticeStep.UPLOAD_MANUAL : step;
             case UPLOAD_MANUAL -> hasPattern(room) ? session.getBoolean("AutoUploadLesson")
-                    ? WcwtPracticeStep.ENABLE_UPLOAD : WcwtPracticeStep.FINISHED_BASIC : step;
+                    ? WcwtPracticeStep.LOAD_AUTO_BLANK : WcwtPracticeStep.FINISHED_BASIC : step;
             case ENABLE_UPLOAD -> menu.isPatternManagementUploadEnabled() ? WcwtPracticeStep.TRANSFER_IRON : step;
+            case LOAD_AUTO_BLANK, LOAD_MAPPING_BLANK -> {
+                if (AEItems.BLANK_PATTERN.is(menu.getSlots(SlotSemantics.BLANK_PATTERN).getFirst().getItem())) {
+                    yield step == WcwtPracticeStep.LOAD_AUTO_BLANK ? WcwtPracticeStep.ENABLE_UPLOAD : WcwtPracticeStep.TRANSFER_GOLD;
+                }
+                yield step;
+            }
             default -> step;
         };
         if (advance != step) {
@@ -370,7 +392,7 @@ public final class WcwtPractice {
         };
         String target = switch (step) {
             case ENCODE_IRON -> WcwtPracticeRoom.FIRST_PROVIDER;
-            case TRANSFER_AGAIN, ENCODE_GOLD -> WcwtPracticeRoom.SECOND_PROVIDER;
+            case TRANSFER_AGAIN, ENCODE_GOLD -> SECOND_PROVIDER;
             default -> "";
         };
         PacketDistributor.sendToPlayer(player, new WcwtPracticePacket.State(step, search, target));

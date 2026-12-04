@@ -78,8 +78,10 @@ import com.lhy.wcwt.network.ToolkitMemorySlotPacket;
 import com.lhy.wcwt.network.CycleProcessingOutputPacket;
 import com.lhy.wcwt.network.WirelessSettingsPacket;
 import com.lhy.wcwt.network.WcwtPracticePacket;
+import com.lhy.wcwt.practice.WcwtPractice;
 import com.lhy.wcwt.practice.WcwtPracticeStep;
 import com.lhy.wcwt.client.gui.WcwtPracticeGuideScreen;
+import com.lhy.wcwt.client.gui.WcwtPracticeOverlay.Hint;
 import com.lhy.wcwt.util.PatternUploadMetadata;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu.WcwtActivatableSlot;
@@ -1860,6 +1862,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         addScreenOverflowZone(zones, toolkitPanel);
         addScreenOverflowZone(zones, resonatingLightningPatternCodingPanel);
         addScreenOverflowZone(zones, drivePanel);
+        var hint = WcwtPracticeClient.overlayBounds(this);
+        if (hint != null) {
+            zones.add(hint);
+        }
         return zones;
     }
 
@@ -6912,80 +6918,65 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     void renderOnboardingOverlayPost(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if (WcwtPracticeClient.inRoom()) {
-            renderPracticeGuide(guiGraphics);
-        } else if (onboardingOverlay.isActive()) {
+        if (onboardingOverlay.isActive()) {
             onboardingOverlay.render(guiGraphics, this.font, this.width, this.height, mouseX, mouseY);
         }
     }
 
-    private void renderPracticeGuide(GuiGraphics graphics) {
-        var practice = WcwtPracticeClient.state();
-        if (practice.step() == WcwtPracticeStep.INACTIVE) {
-            return;
-        }
-        Rect2i target = practiceTarget(practice.step());
-        var message = Component.translatable(practice.step().textKey());
-        int cardWidth = Math.min(width - 12, 236);
-        int x = target == null || target.getX() + target.getWidth() / 2 >= width / 2
-                ? 6 : width - cardWidth - 6;
-        var lines = font.split(message, cardWidth - 14);
-        int cardHeight = 34 + lines.size() * 10;
-        int y = target != null && target.getY() + target.getHeight() / 2 < height / 2
-                ? height - cardHeight - 5 : 5;
-        var pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(0, 0, 550);
-        graphics.fill(x, y, x + cardWidth, y + cardHeight, 0xF018202B);
-        graphics.renderOutline(x, y, cardWidth, cardHeight, 0xFFFFB950);
-        graphics.drawString(font, Component.translatable("gui.wcwt.practice.header"), x + 7, y + 6, 0xFFFFD483);
-        int lineY = y + 18;
-        for (var line : lines) {
-            graphics.drawString(font, line, x + 7, lineY, 0xFFF4F4F4, false);
-            lineY += 10;
-        }
-        if (!practice.target().isBlank()) {
-            graphics.drawString(font, Component.translatable("gui.wcwt.practice.target", practice.target()),
-                    x + 7, lineY + 3, 0xFF91F0AE, false);
-        } else {
-            graphics.drawString(font, Component.translatable("gui.wcwt.practice.hint"), x + 7, lineY + 3,
-                    0xFFB9C5D7, false);
-        }
-        if (target != null) {
-            graphics.renderOutline(target.getX(), target.getY(), target.getWidth(), target.getHeight(), 0xFFFFC45B);
-        }
-        pose.popPose();
-    }
-
-    @Nullable
-    private Rect2i practiceTarget(WcwtPracticeStep step) {
+    Hint practiceHint(WcwtPracticeStep step) {
         var log = appeng.api.stacks.AEItemKey.of(net.minecraft.world.item.Items.OAK_LOG);
         return switch (step) {
-            case TAKE_LOG -> menu.slots.stream().filter(RepoSlot.class::isInstance).map(RepoSlot.class::cast)
-                    .filter(slot -> slot.getEntry() != null && log.equals(slot.getEntry().getWhat()))
-                    .findFirst().map(this::practiceSlot).orElse(null);
-            case RETURN_LOG -> inventoryPracticeSlot(net.minecraft.world.item.Items.OAK_LOG);
-            case FILL_INPUT, FILL_OUTPUT -> {
-                if (patternEncodingMode != EncodingMode.PROCESSING) {
-                    yield widgetRect(tabProcessing, 2);
-                }
-                boolean input = step == WcwtPracticeStep.FILL_INPUT;
-                yield menu.getCarried().isEmpty()
-                        ? inventoryPracticeSlot(input ? net.minecraft.world.item.Items.RAW_COPPER
-                                : net.minecraft.world.item.Items.COPPER_INGOT)
-                        : practiceSlot(menu.getSlots(input ? WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_INPUTS
-                                : WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_OUTPUTS).getFirst());
-            }
-            case ENCODE_MANUAL -> menu.getSlots(appeng.menu.SlotSemantics.BLANK_PATTERN).getFirst().hasItem()
-                    ? widgetRect(encodePatternButton, 2) : practiceSlot(menu.getSlots(appeng.menu.SlotSemantics.BLANK_PATTERN).getFirst());
-            case ENCODE_IRON, ENCODE_GOLD -> widgetRect(encodePatternButton, 2);
-            case UPLOAD_MANUAL -> practiceUploadTarget();
-            case ENABLE_UPLOAD -> practiceRect(patternManagementAutoUploadButton);
-            case SAVE_MAPPING -> patternManageMappingField.getValue().isBlank()
-                    ? practiceRect(patternManagementMappingFieldRect) : practiceRect(patternManagementAddButton);
-            case FINISHED, FINISHED_BASIC -> widgetRect(onboardingGuideButton, 2);
-            default -> null;
+            case TAKE_LOG -> new Hint("action.take_log", menu.slots.stream().filter(RepoSlot.class::isInstance)
+                    .map(RepoSlot.class::cast).filter(slot -> slot.getEntry() != null && log.equals(slot.getEntry().getWhat()))
+                    .findFirst().map(this::practiceSlot).orElse(null));
+            case RETURN_LOG -> new Hint("action.return_log", inventoryPracticeSlot(net.minecraft.world.item.Items.OAK_LOG));
+            case FILL_INPUT, FILL_OUTPUT -> practiceGhostHint(step == WcwtPracticeStep.FILL_INPUT);
+            case ENCODE_MANUAL, LOAD_AUTO_BLANK, LOAD_MAPPING_BLANK -> practiceBlankHint();
+            case UPLOAD_MANUAL -> new Hint("action.manual_upload", practiceUploadTarget());
+            case ENABLE_UPLOAD -> new Hint("action.enable_upload", practiceRect(patternManagementAutoUploadButton));
+            case TRANSFER_IRON, TRANSFER_GOLD, TRANSFER_AGAIN -> WcwtPracticeClient.recipeSearchHint(step);
+            case ENCODE_IRON, ENCODE_GOLD -> new Hint("action.encode_upload", widgetRect(encodePatternButton, 2),
+                    WcwtPracticeClient.state().target());
+            case SAVE_MAPPING -> patternManageMappingField.getValue().strip().equals(WcwtPractice.SECOND_PROVIDER)
+                    ? new Hint("action.add_mapping", practiceRect(patternManagementAddButton))
+                    : new Hint("action.type_mapping", practiceRect(patternManagementMappingFieldRect), WcwtPractice.SECOND_PROVIDER);
+            case FINISHED, FINISHED_BASIC -> new Hint("action.finish", widgetRect(onboardingGuideButton, 2));
+            case INACTIVE -> new Hint(Component.empty(), null, null);
         };
+    }
+
+    Rect2i practiceGuideBounds() {
+        return widgetRect(onboardingGuideButton, 2);
+    }
+
+    private Hint practiceGhostHint(boolean input) {
+        if (patternEncodingMode != EncodingMode.PROCESSING) {
+            return new Hint("action.processing", widgetRect(tabProcessing, 2));
+        }
+        var item = input ? net.minecraft.world.item.Items.RAW_COPPER : net.minecraft.world.item.Items.COPPER_INGOT;
+        var ghost = menu.getSlots(input ? WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_INPUTS
+                : WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_OUTPUTS).getFirst();
+        if (menu.getCarried().isEmpty()) {
+            return new Hint("action.pick_up", inventoryPracticeSlot(item), item.getDescription());
+        }
+        if (ghost.getItem().is(item)) {
+            int index = input ? 1 : 2;
+            var originalSlot = menu.slots.stream().filter(this::isPlayerInventorySlot)
+                    .filter(slot -> slot.container == minecraft.player.getInventory() && slot.getContainerSlot() == index)
+                    .findFirst().orElse(null);
+            return new Hint("action.put_back", originalSlot == null ? null : practiceSlot(originalSlot));
+        }
+        return new Hint(input ? "action.fill_input" : "action.fill_output", practiceSlot(ghost));
+    }
+
+    private Hint practiceBlankHint() {
+        var slot = menu.getSlots(appeng.menu.SlotSemantics.BLANK_PATTERN).getFirst();
+        if (slot.hasItem()) {
+            return new Hint("action.encode", widgetRect(encodePatternButton, 2));
+        }
+        var blank = appeng.core.definitions.AEItems.BLANK_PATTERN.asItem();
+        return menu.getCarried().is(blank) ? new Hint("action.place_blank", practiceSlot(slot))
+                : new Hint("action.pick_up", inventoryPracticeSlot(blank), blank.getDescription());
     }
 
     private Rect2i practiceUploadTarget() {

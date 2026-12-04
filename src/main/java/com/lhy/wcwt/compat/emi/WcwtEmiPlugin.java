@@ -4,6 +4,7 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
+import com.lhy.wcwt.client.WcwtPracticeClient;
 import com.lhy.wcwt.compat.WcwtOptionalFeatureGates;
 import com.lhy.wcwt.compat.WcwtPullItemsSupport;
 import com.lhy.wcwt.init.ModMenus;
@@ -41,9 +42,13 @@ public class WcwtEmiPlugin implements EmiPlugin {
                     .anyMatch(output -> hiddenItems.contains(output.getItemStack().getItem())));
         }
         registry.addRecipeHandler(ModMenus.WCWT_MENU_TYPE, new WcwtEmiRecipeHandler());
-        registry.addExclusionArea(WirelessComprehensiveWorkTerminalScreen.class,
-                (screen, consumer) -> consumer.accept(new Bounds(screen.getGuiLeft(), screen.getGuiTop(),
-                        screen.getXSize(), screen.getYSize())));
+        registry.addExclusionArea(WirelessComprehensiveWorkTerminalScreen.class, (screen, consumer) -> {
+            consumer.accept(new Bounds(screen.getGuiLeft(), screen.getGuiTop(), screen.getXSize(), screen.getYSize()));
+            var hint = WcwtPracticeClient.overlayBounds(screen);
+            if (hint != null) {
+                consumer.accept(new Bounds(hint.getX(), hint.getY(), hint.getWidth(), hint.getHeight()));
+            }
+        });
         registry.addDragDropHandler(WirelessComprehensiveWorkTerminalScreen.class, new CellConfigDragDropHandler());
     }
 

@@ -8,14 +8,14 @@ import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.client.WcwtPracticeClient;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
 import com.lhy.wcwt.client.gui.WcwtPracticeGuideScreen;
+import com.lhy.wcwt.client.gui.WcwtPracticeOverlay;
+import com.lhy.wcwt.client.gui.WcwtPracticeRecipeView;
 import com.lhy.wcwt.init.ModItems;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import dev.emi.emi.api.EmiApi;
-import dev.emi.emi.api.widget.RecipeFillButtonWidget;
-import dev.emi.emi.screen.RecipeScreen;
-import dev.emi.emi.screen.WidgetGroup;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.gui.recipes.RecipesGui;
+import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -24,9 +24,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ClickType;
@@ -46,6 +46,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.util.HashSet;
@@ -66,6 +67,9 @@ public final class WcwtPracticeClientTest {
     private static Vec3 returnPosition;
     private static CompletableFuture<Set<AEItemKey>> patternOutputs;
     private static CompletableFuture<Boolean> roomCleared;
+    private static WcwtPracticeOverlay overlay;
+    private static Rect2i initialHint;
+    private static boolean searched;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -80,7 +84,10 @@ public final class WcwtPracticeClientTest {
             if (phase > 0 && tick - lastAction > 500) {
                 throw new AssertionError("Stalled at phase " + phase + ", lesson " + WcwtPracticeClient.state()
                         + ", screen " + mc.screen + (mc.screen instanceof WirelessComprehensiveWorkTerminalScreen terminal
-                        ? ", provider rows " + providerNames(terminal) + ", source " + search(terminal) : ""));
+                        ? ", provider rows " + providerNames(terminal) + ", source " + search(terminal) : "")
+                        + (WcwtPracticeRecipeView.isTransfer(WcwtPracticeClient.state().step())
+                        ? ", viewer search " + WcwtPracticeRecipeView.search(
+                                WcwtPracticeRecipeView.ingredient(WcwtPracticeClient.state().step())) : ""));
             }
             if (!worldRequested && mc.screen instanceof TitleScreen) {
                 worldRequested = true;
@@ -98,11 +105,11 @@ public final class WcwtPracticeClientTest {
                                 .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
                 return;
             }
-            if (phase == 28 && mc.screen instanceof BackupConfirmScreen) {
-                pressButton(mc, net.minecraft.network.chat.Component.translatable("selectWorld.backupJoinSkipButton").getString());
+            if (phase == 29 && mc.screen instanceof BackupConfirmScreen) {
+                pressButton(mc, "selectWorld.backupJoinSkipButton");
                 return;
             }
-            if (phase == 28 && mc.screen instanceof TitleScreen) {
+            if (phase == 29 && mc.screen instanceof TitleScreen) {
                 mc.createWorldOpenFlows().openWorld("practice-test", () -> {
                     throw new AssertionError("Test world did not reopen after disconnect");
                 });
@@ -119,7 +126,7 @@ public final class WcwtPracticeClientTest {
                     var room = new WcwtPracticeRoom(p.serverLevel(), new BlockPos(0, 80, 0));
                     p.serverLevel().getChunkAt(room.origin());
                     room.build();
-                    room.provision(p);
+                    room.provision(p, false);
                     room.teleportHere(p);
                     var inv = p.getInventory();
                     inv.getItem(0).remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
@@ -136,6 +143,11 @@ public final class WcwtPracticeClientTest {
             drive(mc);
         } catch (Throwable failure) {
             WcwtMod.LOGGER.error("WCWT practice client test failed at phase {}", phase, failure);
+            try (var pixels = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                pixels.writeToFile(mc.gameDirectory.toPath().resolve("practice-test-failure.png"));
+            } catch (Exception screenshotFailure) {
+                WcwtMod.LOGGER.warn("Could not save practice test failure screenshot", screenshotFailure);
+            }
             finish(mc, "FAIL phase " + phase + ": " + failure);
         }
     }
@@ -176,7 +188,23 @@ public final class WcwtPracticeClientTest {
                     var repo = terminal.getMenu().slots.stream().filter(RepoSlot.class::isInstance)
                             .map(RepoSlot.class::cast).filter(s -> s.getEntry() != null
                                     && log.equals(s.getEntry().getWhat())).findFirst().orElse(null);
-                    if (repo != null) {
+                    if (repo != null && WcwtPracticeClient.overlayBounds(terminal) != null) {
+                        if (initialHint == null) {
+                            var overlayField = WcwtPracticeClient.class.getDeclaredField("OVERLAY");
+                            overlayField.setAccessible(true);
+                            overlay = (WcwtPracticeOverlay) overlayField.get(null);
+                            initialHint = overlay.bounds(terminal);
+                            var focus = assertFocus(terminal);
+                            check(focus.contains(terminal.getGuiLeft() + repo.x + 8, terminal.getGuiTop() + repo.y + 8),
+                                    "Storage spotlight missed the oak log");
+                            verifyRenderedHint(mc, initialHint);
+                            dragHint(mc, initialHint);
+                            lastAction = tick;
+                            return;
+                        }
+                        var moved = overlay.bounds(terminal);
+                        check(initialHint.getY() != moved.getY(), "Dragging the hint did not reposition it");
+                        assertFocus(terminal);
                         clickSlot(mc, terminal, repo);
                         clickSlot(mc, terminal, playerSlot(mc, terminal, 10));
                         advance();
@@ -236,13 +264,59 @@ public final class WcwtPracticeClientTest {
             case 11, 14, 17 -> {
                 var needed = phase == 11 ? WcwtPracticeStep.TRANSFER_IRON
                         : phase == 14 ? WcwtPracticeStep.TRANSFER_GOLD : WcwtPracticeStep.TRANSFER_AGAIN;
-                if (terminal != null && state.step() == needed && openRecipe(phase == 11 ? "iron" : "gold")) {
-                    advance();
+                if (terminal != null && state.step() == needed) {
+                    var item = WcwtPracticeRecipeView.ingredient(needed);
+                    var search = WcwtPracticeRecipeView.search(item);
+                    if (search == null) {
+                        var hint = overlay.bounds(terminal);
+                        if (hint == null) return;
+                        click(mc, centerX(hint), hint.getY() + hint.getHeight() - 8);
+                        advance();
+                        return;
+                    }
+                    if (!searched) {
+                        clickRect(mc, search.field());
+                        key(mc, GLFW.GLFW_KEY_END);
+                        for (int i = 0; i < search.text().length(); i++) {
+                            key(mc, GLFW.GLFW_KEY_BACKSPACE);
+                        }
+                        type(mc, item.getDescription().getString());
+                        searched = true;
+                        lastAction = tick;
+                    } else if (search.results() != null && search.text().equals(item.getDescription().getString())) {
+                        var focus = assertFocus(terminal);
+                        check(focus.contains(centerX(search.results()), centerY(search.results())),
+                                "The result highlight did not move to the searched item");
+                        clickRect(mc, search.results());
+                        searched = false;
+                        advance();
+                    }
                 }
             }
             case 12, 15, 18 -> {
-                if (clickRecipeTransfer(mc)) {
-                    advance();
+                if (terminal == null && mc.screen != null) {
+                    var page = WcwtPracticeRecipeView.page(mc.screen, state.step());
+                    if (page == null) return;
+                    if (!page.smelting()) {
+                        check(page.smeltingTab() != null, "Smelting tab is missing from the recipe view");
+                        var focus = assertFocus(mc.screen);
+                        check(focus.contains(centerX(page.smeltingTab()), centerY(page.smeltingTab())), "Smelting tab was not highlighted");
+                        clickRect(mc, page.smeltingTab());
+                        lastAction = tick;
+                    } else if (page.nextPage() != null) {
+                        assertFocus(mc.screen);
+                        clickRect(mc, page.nextPage());
+                        lastAction = tick;
+                    } else if (page.transfer() == null) {
+                        openExactRecipe(state.step());
+                        lastAction = tick;
+                    } else {
+                        var focus = assertFocus(mc.screen);
+                        check(focus.contains(centerX(page.transfer()), centerY(page.transfer())), "Recipe transfer button was not highlighted");
+                        verifyRenderedHint(mc, overlay.bounds(mc.screen));
+                        clickRect(mc, page.transfer());
+                        advance();
+                    }
                 }
             }
             case 13, 19 -> {
@@ -259,10 +333,10 @@ public final class WcwtPracticeClientTest {
                     check(search(terminal).equals(WcwtPractice.SMELTING_KEY), "Missing mapping did not retain the source key");
                     var field = (EditBox) field(terminal, "patternManageMappingField");
                     click(mc, field.getX() + 4, field.getY() + 4);
-                    for (char character : WcwtPracticeRoom.SECOND_PROVIDER.toCharArray()) {
+                    for (char character : WcwtPractice.SECOND_PROVIDER.toCharArray()) {
                         terminal.charTyped(character, 0);
                     }
-                    check(field.getValue().equals(WcwtPracticeRoom.SECOND_PROVIDER), "Could not type in Mapping Edit");
+                    check(field.getValue().equals(WcwtPractice.SECOND_PROVIDER), "Could not type in Mapping Edit");
                     clickManagement(mc, terminal, "patternManagementAddButton");
                     advance();
                 }
@@ -330,7 +404,7 @@ public final class WcwtPracticeClientTest {
             case 25 -> {
                 if (WcwtPracticeClient.inRoom() && state.step() == WcwtPracticeStep.TAKE_LOG) {
                     if (terminal != null) {
-                        check(providerNames(terminal).stream().noneMatch(WcwtPracticeRoom.SECOND_PROVIDER::equals),
+                        check(providerNames(terminal).stream().noneMatch(WcwtPractice.SECOND_PROVIDER::equals),
                                 "Renamed provider survived re-entry");
                         check(mc.player.getInventory().getItem(3).getCount() == 16, "Re-entry did not restock blank patterns");
                         clickWidget(mc, terminal, "onboardingGuideButton");
@@ -343,23 +417,61 @@ public final class WcwtPracticeClientTest {
             }
             case 26 -> {
                 if (mc.screen instanceof WcwtPracticeGuideScreen) {
-                    pressGuide(mc, "reset");
+                    pressGuide(mc, "choose");
+                    var mapping = findButton(mc, WcwtPracticeChapter.MAPPING.textKey());
+                    check(mapping.active != BASIC, "Mapping chapter did not check mod availability");
+                    pressGuide(mc, BASIC ? "chapter.manual" : "chapter.mapping");
                     advance();
                 }
             }
             case 27 -> {
-                if (mc.screen == null && state.step() == WcwtPracticeStep.TAKE_LOG) {
-                    check(mc.player.getInventory().getItem(3).getCount() == 16, "Reset did not restock blank patterns");
-                    mc.setScreen(new PauseScreen(true));
-                } else if (mc.screen instanceof PauseScreen) {
-                    advance();
-                    pressButton(mc, net.minecraft.network.chat.Component.translatable("menu.returnToMenu").getString());
+                var expected = BASIC ? WcwtPracticeStep.FILL_INPUT : WcwtPracticeStep.LOAD_MAPPING_BLANK;
+                if (mc.screen == null && state.step() == expected) {
+                    check(mc.player.getInventory().getItem(3).getCount() == 16, "Chapter selection did not restock blank patterns");
+                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                    lastAction = tick;
+                } else if (terminal != null && state.step() == expected && overlay.focusBounds(terminal) != null) {
+                    if (BASIC) {
+                        if (terminal.getMenu().getPatternEncodingMode() != appeng.parts.encoding.EncodingMode.PROCESSING) {
+                            clickWidget(mc, terminal, "tabProcessing");
+                        } else {
+                            var ghost = terminal.getMenu().getSlots(WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_INPUTS).getFirst();
+                            var slot = terminal.getMenu().getCarried().isEmpty() || ghost.getItem().is(Items.RAW_COPPER)
+                                    ? playerSlot(mc, terminal, 1) : ghost;
+                            var focus = assertFocus(terminal);
+                            if (!focus.contains(terminal.getGuiLeft() + slot.x + 8, terminal.getGuiTop() + slot.y + 8)) {
+                                return;
+                            }
+                            clickSlot(mc, terminal, slot);
+                            if (slot != ghost && ghost.getItem().is(Items.RAW_COPPER)) {
+                                advance();
+                                return;
+                            }
+                        }
+                        lastAction = tick;
+                    } else {
+                        check(terminal.getMenu().isPatternManagementUploadEnabled(), "Mapping chapter did not prepare automatic upload");
+                        clickSlot(mc, terminal, playerSlot(mc, terminal, 3));
+                        clickSlot(mc, terminal, terminal.getMenu().getSlots(SlotSemantics.BLANK_PATTERN).getFirst());
+                        advance();
+                    }
                 }
             }
             case 28 -> {
+                var expected = BASIC ? WcwtPracticeStep.FILL_OUTPUT : WcwtPracticeStep.TRANSFER_GOLD;
+                if (terminal != null && state.step() == expected) {
+                    terminal.onClose();
+                    mc.setScreen(new PauseScreen(true));
+                    lastAction = tick;
+                } else if (mc.screen instanceof PauseScreen) {
+                    advance();
+                    pressButton(mc, "menu.returnToMenu");
+                }
+            }
+            case 29 -> {
                 if (restored(mc)) {
-                    finish(mc, BASIC ? "PASS storage, manual upload, basic lesson completion, exit, reset, and reconnect recovery"
-                            : "PASS storage, manual upload, recipe transfers, zero-match mapping, automatic uploads, exit, reset, and reconnect recovery");
+                    finish(mc, BASIC ? "PASS storage, manual upload, drag and spotlight, chapter selection, cleanup, and reconnect recovery"
+                            : "PASS storage, manual upload, recipe viewer spotlight and transfers, mapping repair, automatic uploads, chapter selection, cleanup, and recovery");
                 }
             }
             default -> throw new AssertionError("Unknown test phase " + phase);
@@ -380,48 +492,53 @@ public final class WcwtPracticeClientTest {
         return true;
     }
 
-    private static boolean openRecipe(String metal) throws Exception {
-        var id = ResourceLocation.withDefaultNamespace(metal + "_ingot_from_smelting_raw_" + metal);
+    private static void openExactRecipe(WcwtPracticeStep step) throws Exception {
+        var id = WcwtPracticeRecipeView.recipeId(WcwtPracticeRecipeView.ingredient(step));
         if (ModList.get().isLoaded("emi")) {
             var recipe = EmiApi.getRecipeManager().getRecipe(id);
-            if (recipe == null) return false;
-            EmiApi.displayRecipe(recipe);
+            check(recipe != null, "Test smelting recipe is unavailable in EMI");
+            EmiApi.focusRecipe(recipe);
         } else {
             var internal = Class.forName("mezz.jei.common.Internal");
             var runtime = (mezz.jei.api.runtime.IJeiRuntime) internal.getMethod("getJeiRuntime").invoke(null);
-            if (runtime == null) return false;
             var manager = runtime.getRecipeManager();
             var recipe = manager.createRecipeLookup(RecipeTypes.SMELTING).get()
-                    .filter(r -> r.id().equals(id)).findFirst().orElse(null);
-            if (recipe == null) return false;
+                    .filter(r -> r.id().equals(id)).findFirst().orElseThrow();
             var gui = (RecipesGui) runtime.getGuiRuntime().getRecipesGui();
             gui.showRecipes(manager.getRecipeCategory(RecipeTypes.SMELTING), List.of(recipe), List.of());
         }
-        return true;
     }
 
-    private static boolean clickRecipeTransfer(Minecraft mc) throws Exception {
-        if (ModList.get().isLoaded("emi")) {
-            if (!(mc.screen instanceof RecipeScreen recipes)) return false;
-            for (var group : (List<?>) field(recipes, "currentPage")) {
-                var widgets = (WidgetGroup) group;
-                for (var widget : widgets.widgets) {
-                    if (widget instanceof RecipeFillButtonWidget) {
-                        var bounds = widget.getBounds();
-                        click(mc, widgets.x + bounds.x() + bounds.width() / 2, widgets.y + bounds.y() + bounds.height() / 2);
-                        return true;
-                    }
-                }
+    private static Rect2i assertFocus(net.minecraft.client.gui.screens.Screen screen) {
+        var hint = overlay.bounds(screen);
+        var focus = overlay.focusBounds(screen);
+        check(hint != null && focus != null, "Missing hint or spotlight on " + screen);
+        check(hint.getX() + hint.getWidth() <= focus.getX() || focus.getX() + focus.getWidth() <= hint.getX()
+                || hint.getY() + hint.getHeight() <= focus.getY() || focus.getY() + focus.getHeight() <= hint.getY(),
+                "The hint covered its current target");
+        return focus;
+    }
+
+    private static void verifyRenderedHint(Minecraft mc, Rect2i hint) {
+        var window = mc.getWindow();
+        try (var pixels = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            int x = centerX(hint) * pixels.getWidth() / window.getGuiScaledWidth();
+            int y = hint.getY() * pixels.getHeight() / window.getGuiScaledHeight();
+            boolean gold = false;
+            for (int py = Math.max(0, y - 2); py < Math.min(pixels.getHeight(), y + 7); py++) {
+                int abgr = pixels.getPixelRGBA(x, py);
+                gold |= (abgr & 0xFFFFFF) == 0x5BC4FF;
             }
-        } else if (mc.screen instanceof RecipesGui recipes && !recipes.getVisibleRecipeLayouts().isEmpty()) {
-            var recipe = recipes.getVisibleRecipeLayouts().getFirst();
-            var layout = recipe.getRect();
-            var button = recipe.getRecipeTransferButtonArea();
-            click(mc, layout.getX() + button.getX() + button.getWidth() / 2,
-                    layout.getY() + button.getY() + button.getHeight() / 2);
-            return true;
+            check(gold, "Hint border is not visible on " + mc.screen);
         }
-        return false;
+    }
+
+    private static void dragHint(Minecraft mc, Rect2i hint) throws Exception {
+        move(mc, hint.getX() + 9, hint.getY() + 6);
+        pressMouse(mc, GLFW.GLFW_PRESS);
+        move(mc, 16, mc.screen.height * 3 / 4);
+        mc.mouseHandler.handleAccumulatedMovement();
+        pressMouse(mc, GLFW.GLFW_RELEASE);
     }
 
     private static List<String> providerNames(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
@@ -457,12 +574,17 @@ public final class WcwtPracticeClientTest {
     }
 
     private static void pressGuide(Minecraft mc, String key) throws Exception {
-        pressButton(mc, net.minecraft.network.chat.Component.translatable("gui.wcwt.practice." + key).getString());
+        pressButton(mc, "gui.wcwt.practice." + key);
     }
 
-    private static void pressButton(Minecraft mc, String label) throws Exception {
-        var button = mc.screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+    private static Button findButton(Minecraft mc, String key) {
+        String label = net.minecraft.network.chat.Component.translatable(key).getString();
+        return mc.screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
                 .filter(b -> b.getMessage().getString().equals(label)).findFirst().orElseThrow();
+    }
+
+    private static void pressButton(Minecraft mc, String key) throws Exception {
+        var button = findButton(mc, key);
         click(mc, button.getX() + button.getWidth() / 2, button.getY() + button.getHeight() / 2);
     }
 
@@ -477,20 +599,50 @@ public final class WcwtPracticeClientTest {
                 terminal.getGuiTop() + button.top() + button.height() / 2);
     }
 
-    private static void clickRect(Minecraft mc, net.minecraft.client.renderer.Rect2i rect) throws Exception {
-        click(mc, rect.getX() + rect.getWidth() / 2, rect.getY() + rect.getHeight() / 2);
+    private static int centerX(Rect2i rect) {
+        return rect.getX() + rect.getWidth() / 2;
+    }
+
+    private static int centerY(Rect2i rect) {
+        return rect.getY() + rect.getHeight() / 2;
+    }
+
+    private static void clickRect(Minecraft mc, Rect2i rect) throws Exception {
+        click(mc, centerX(rect), centerY(rect));
     }
 
     private static void click(Minecraft mc, int x, int y) throws Exception {
+        move(mc, x, y);
+        pressMouse(mc, GLFW.GLFW_PRESS);
+        pressMouse(mc, GLFW.GLFW_RELEASE);
+    }
+
+    private static void move(Minecraft mc, int x, int y) throws Exception {
         var window = mc.getWindow();
         var move = MouseHandler.class.getDeclaredMethod("onMove", long.class, double.class, double.class);
-        var press = MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
         move.setAccessible(true);
-        press.setAccessible(true);
         move.invoke(mc.mouseHandler, window.getWindow(), (double) x * window.getScreenWidth() / window.getGuiScaledWidth(),
                 (double) y * window.getScreenHeight() / window.getGuiScaledHeight());
-        press.invoke(mc.mouseHandler, window.getWindow(), 0, 1, 0);
-        press.invoke(mc.mouseHandler, window.getWindow(), 0, 0, 0);
+    }
+
+    private static void pressMouse(Minecraft mc, int action) throws Exception {
+        var press = MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
+        press.setAccessible(true);
+        press.invoke(mc.mouseHandler, mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT, action, 0);
+    }
+
+    private static void key(Minecraft mc, int key) {
+        long window = mc.getWindow().getWindow();
+        mc.keyboardHandler.keyPress(window, key, 0, GLFW.GLFW_PRESS, 0);
+        mc.keyboardHandler.keyPress(window, key, 0, GLFW.GLFW_RELEASE, 0);
+    }
+
+    private static void type(Minecraft mc, String text) throws Exception {
+        var type = KeyboardHandler.class.getDeclaredMethod("charTyped", long.class, int.class, int.class);
+        type.setAccessible(true);
+        for (int codePoint : text.codePoints().toArray()) {
+            type.invoke(mc.keyboardHandler, mc.getWindow().getWindow(), codePoint, 0);
+        }
     }
 
     private static Object field(Object owner, String key) throws Exception {

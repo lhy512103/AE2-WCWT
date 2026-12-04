@@ -29,6 +29,11 @@ public final class WcwtJeiBookmarkKeys {
         jeiRuntime = runtime;
     }
 
+    @Nullable
+    static IJeiRuntime runtime() {
+        return jeiRuntime;
+    }
+
     public static boolean isSearchFieldFocused() {
         IJeiRuntime runtime = jeiRuntime;
         if (runtime == null) {

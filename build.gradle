@@ -362,10 +362,14 @@ if (providers.gradleProperty('wcwtPracticeTest').isPresent()) {
         gameDirectory = file("build/practice-test/" + testRoot + (basic ? "/basic" : "/jei"))
         jvmArguments.add('-Dwcwt.practiceTest=true')
         jvmArguments.add("-Dwcwt.practiceBasic=" + basic)
+        if (!basic) {
+            programArguments.addAll('--width', '1280', '--height', '720')
+        }
     }
     neoForge.runs.named('clientEMI').configure {
         gameDirectory = file("build/practice-test/" + testRoot + "/emi")
         jvmArguments.add('-Dwcwt.practiceTest=true')
+        programArguments.addAll('--width', '1280', '--height', '720')
     }
 }
 

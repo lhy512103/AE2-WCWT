@@ -3,8 +3,10 @@ package com.lhy.wcwt.client.gui;
 import com.lhy.wcwt.client.WcwtPracticeClient;
 import com.lhy.wcwt.compat.plus.PlusPresence;
 import com.lhy.wcwt.network.WcwtPracticePacket;
+import com.lhy.wcwt.practice.WcwtPracticeChapter;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModList;
@@ -17,6 +19,7 @@ public final class WcwtPracticeGuideScreen extends Screen {
     private final boolean recipeViewer;
     private int textTop;
     private Component description;
+    private boolean choosingChapter;
 
     public WcwtPracticeGuideScreen(Screen parent, Runnable reference) {
         super(Component.translatable("gui.wcwt.top_action.guide"));
@@ -28,38 +31,67 @@ public final class WcwtPracticeGuideScreen extends Screen {
 
     @Override
     protected void init() {
-        description = Component.translatable("gui.wcwt.practice." + (classroom ? "room"
+        description = Component.translatable("gui.wcwt.practice." + (choosingChapter ? "choose_body" : classroom ? "room"
                 : recipeViewer && PlusPresence.available() ? "welcome" : "welcome_basic"));
-        textTop = Math.max(24, height / 2 - 75);
         int textWidth = Math.min(width - 24, 280);
-        int buttons = textTop + font.split(description, textWidth).size() * 10 + 16;
-        if (classroom) {
+        int textHeight = font.split(description, textWidth).size() * 10;
+        int rows = choosingChapter ? WcwtPracticeChapter.values().length + 1 : 4;
+        textTop = Math.max(22, (height - (textHeight + 24 * rows + 16)) / 2);
+        int buttons = textTop + textHeight + 12;
+        if (choosingChapter) {
+            for (var chapter : WcwtPracticeChapter.values()) {
+                var button = addAction(chapter.textKey(), buttons,
+                        () -> request(classroom ? WcwtPracticePacket.Action.CHAPTER : WcwtPracticePacket.Action.START, chapter));
+                button.active = chapter.isAvailable(recipeViewer && PlusPresence.available());
+                if (!button.active) {
+                    button.setTooltip(Tooltip.create(Component.translatable("message.wcwt.practice.chapter_requires_mods")));
+                }
+                buttons += 24;
+            }
+            addAction("gui.back", buttons, () -> showChapters(false));
+        } else if (classroom) {
             addAction("resume", buttons, this::onClose);
-            addAction("reset", buttons + 24, () -> request(WcwtPracticePacket.Action.RESET));
-            addAction("exit", buttons + 48, () -> request(WcwtPracticePacket.Action.EXIT));
+            addAction("choose", buttons + 24, () -> showChapters(true));
+            addAction("reset", buttons + 48, () -> request(WcwtPracticePacket.Action.RESET));
+            addAction("exit", buttons + 72, () -> request(WcwtPracticePacket.Action.EXIT));
         } else {
             addAction("start", buttons, () -> request(WcwtPracticePacket.Action.START));
-            addAction("reference", buttons + 24, () -> {
+            addAction("choose", buttons + 24, () -> showChapters(true));
+            addAction("reference", buttons + 48, () -> {
                 onClose();
                 reference.run();
             });
-            addAction("later", buttons + 48, this::onClose);
+            addAction("later", buttons + 72, this::onClose);
         }
     }
 
-    private void addAction(String key, int y, Runnable action) {
-        addRenderableWidget(Button.builder(Component.translatable("gui.wcwt.practice." + key), b -> action.run())
+    private Button addAction(String key, int y, Runnable action) {
+        String translation = key.contains(".") ? key : "gui.wcwt.practice." + key;
+        return addRenderableWidget(Button.builder(Component.translatable(translation), b -> action.run())
                 .bounds(width / 2 - 85, y, 170, 20).build());
     }
 
+    private void showChapters(boolean open) {
+        choosingChapter = open;
+        rebuildWidgets();
+    }
+
     private void request(WcwtPracticePacket.Action action) {
-        onClose();
-        PacketDistributor.sendToServer(new WcwtPracticePacket.Request(action, recipeViewer, "", ""));
+        request(action, WcwtPracticeChapter.STORAGE);
+    }
+
+    private void request(WcwtPracticePacket.Action action, WcwtPracticeChapter chapter) {
+        minecraft.setScreen(parent);
+        PacketDistributor.sendToServer(new WcwtPracticePacket.Request(action, recipeViewer, "", "", chapter));
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        if (choosingChapter) {
+            showChapters(false);
+        } else {
+            minecraft.setScreen(parent);
+        }
     }
 
     @Override

@@ -49,6 +49,7 @@ public class WcwtJeiPlugin implements IModPlugin {
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         registration.addGuiScreenHandler(WirelessComprehensiveWorkTerminalScreen.class, screen -> {
             var bounds = screen.getJeiGuiBounds();
+            var window = net.minecraft.client.Minecraft.getInstance().getWindow();
             return new IGuiProperties() {
                 @Override
                 public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
@@ -77,12 +78,12 @@ public class WcwtJeiPlugin implements IModPlugin {
 
                 @Override
                 public int screenWidth() {
-                    return screen.width;
+                    return window.getGuiScaledWidth();
                 }
 
                 @Override
                 public int screenHeight() {
-                    return screen.height;
+                    return window.getGuiScaledHeight();
                 }
             };
         });

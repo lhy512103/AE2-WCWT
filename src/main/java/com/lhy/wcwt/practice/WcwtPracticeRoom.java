@@ -31,7 +31,6 @@ import net.minecraft.world.phys.Vec3;
 record WcwtPracticeRoom(ServerLevel level, BlockPos origin) {
     static final int LOG_COUNT = 16;
     static final String FIRST_PROVIDER = "WCWT Furnace A";
-    static final String SECOND_PROVIDER = "WCWT Furnace B";
 
     BlockPos accessPoint() {
         return drive().above();
@@ -100,7 +99,7 @@ record WcwtPracticeRoom(ServerLevel level, BlockPos origin) {
         clearDrops();
     }
 
-    void provision(ServerPlayer player) {
+    void provision(ServerPlayer player, boolean autoUpload) {
         var inv = player.getInventory();
         inv.clearContent();
         inv.selected = 0;
@@ -109,7 +108,7 @@ record WcwtPracticeRoom(ServerLevel level, BlockPos origin) {
         terminal.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
                 Component.translatable("item.wcwt.practice_terminal"));
         terminal.set(ModComponents.TERMINAL_COLLAPSED.get(), true);
-        terminal.set(ModComponents.PATTERN_MANAGEMENT_UPLOAD_ENABLED.get(), false);
+        terminal.set(ModComponents.PATTERN_MANAGEMENT_UPLOAD_ENABLED.get(), autoUpload);
         terminal.set(ModComponents.PATTERN_MANAGEMENT_SHOW_SLOTS.get(), true);
         WirelessTerminalItem.LINKABLE_HANDLER.link(terminal, GlobalPos.of(level.dimension(), accessPoint()));
         item.injectAEPower(terminal, item.getAEMaxPower(terminal), Actionable.MODULATE);
