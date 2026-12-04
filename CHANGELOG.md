@@ -4,61 +4,37 @@
 
 ### English
 
-1. Updated: Start development for version 1.4.0.
-2. Added: Drive sidebar, cell workbench drawer, and drive card artwork.
-3. Added: Drive card upgrade with a drive extension interface that lists network drives, moves cells and edits a cell in place through a cell workbench drawer.
-4. Fixed: Drive storage cells can be removed and edited, each cell shows its own usage, usage tooltips identify the selected metric, and clicking outside the workbench closes it.
-5. Added: Terminal collapse mode toggled from the first extended button with a compact layout that hides batch processing and pattern cache, routes encoding, editing, extended tools, and provider uploads through the encoded pattern slot, adds a manual stonecutter workspace with bottom mode tabs, and adds a provider filter for non-empty pattern providers.
-6. Fixed: Drive workbench detail sync no longer crashes when a modded cell returns a null fuzzy mode, config inventory, or upgrade inventory; bulk crafting in manual stonecutter, smithing, and anvil throttles sound per tick and batches stonecutter shift-crafting without per-item menu broadcasts; collapsed terminals sync their initial state on menu open without flashing the expanded layout; and collapse, expand, and drive button icons match the monochrome extended UI button style.
-7. Updated: Just Enough Characters runtime dependency updated to file 9163765 and enabled in runClientEMI.
-8. Fixed: Manual stonecutter, smithing, and anvil result clicks match AE2 crafting semantics (Shift crafts one stack, Space crafts a full inventory, right-click crafts one stack to cursor); collapsed smithing clear buttons match anvil layout, uncollapsed mode buttons restore button backgrounds with stonecutter controls shifted left 4px, and collapsed pattern encoding trims 2px off the top background bar; drive panel immediately reflects priority edits, sorts drives by descending priority, renders a 3D drive icon and white border per card, uses standard slot hover highlights and rich AE2 cell tooltips with stored item previews, supports JEI and EMI green drop highlights in the workbench drawer, and fixes workbench ghost tooltips rendering behind items.
-9. Fixed: Manual stonecutter space-click crafting fills the player inventory reliably by aligning result slots with AE2 pickup guards and player inventory insertion, resizes uncollapsed manual mode buttons to match the clear button while displaying the active mode, shifts uncollapsed stonecutter controls 1px left, adds self-contained two-column processing multiplier buttons in collapsed mode, moves the drive panel white outline to the cell grid, switches hover highlights to AE2 style, syncs full cell stacks for complete tooltips in both the drive list and cell workbench drawer, shows full usage bars and workbench battery for infinite cells, blocks non-editable cells from opening the workbench and toggles the drawer closed on repeated right-click, dims disabled workbench slots, adds header coordinate tooltips with clickable teleport chat links and custom-name compatibility, adds optional Neo ECO AE storage subsystem support, and adds a bookmark import button to the cell workbench drawer.
-10. Optimized: Compact collapsed processing multiplier buttons now match the 8x8 toolbar button style and flank both sides of the processing output slots; the drive panel groups each drive or Neo ECO AE storage subsystem as a single variable-height entry for its real slot count (including 20-slot extended drives) with immediate priority sync, draws high-contrast per-cell usage bars inside each slot, fits the white border and right-side usage bars tightly to the actual slot layout, and uses the Neo ECO AE cell slot silhouette for empty ECO drive slots.
-11. Fixed: Extracting cells from Neo ECO AE storage drives clears the drive with null and verifies removal before handing the cell to the player to prevent item duplication; adds the MEGA Cells bulk compression cutoff button to the drive workbench drawer, routes Shift-clicked storage cells from the player inventory into the first compatible currently displayed drive while the drive panel is open, centers the encode pattern button between the blank and encoded pattern slots in collapsed mode, defaults newly created terminals to the collapsed layout, and enables Just Enough Characters pinyin matching in the drive panel search box.
-12. Updated: Upgrades JEI to 19.76.1.484, LDLib2 to 2.2.48, and ExtendedAE Plus to 1.6.4.2 alongside Neo ECO AE 21.3.0, adds ExtendedAE Plus 1.6.4+ hover lookup compatibility, and replaces reflection in NeoEcoDriveCompat with direct Neo ECO AE public storage API calls.
-13. Added: Updates the drive button icon to row 4 column 10 on the sprite sheet, fixes Neo ECO AE working station interfaces being miscounted as ECO crafting systems during crafting pattern auto-upload (and notifies the player when multiple crafting systems make auto-upload ambiguous), auto-selects the matching stonecutter recipe when pulling stonecutting recipes from JEI or EMI into the manual workspace, and adds an interactive spotlight onboarding guide button with a custom icon to the left of Wireless Terminal Settings covering all terminal areas including detailed ExtendedAE Plus upload and recipe-type mapping instructions.
-14. Optimized: Redesigns the interactive onboarding guide into a compact AE2-style beveled popover with a directional pointer and 16 concise pinpoint steps (including a 4-step control-by-control ExtendedAE Plus mapping walkthrough), renders and intercepts input above JEI and EMI via NeoForge screen events so buttons overlapping recipe overlays always respond, and redraws the guide button icon in crisp white fitted cleanly inside the button frame.
-15. Added: Expands the interactive onboarding guide with a high-contrast amber outer border, live simulation demos (auto-toggling expanded vs. collapsed layouts, temporarily filling sample ExtendedAE Plus search and mapping fields with automatic restoration on exit, and showing demo strips even with empty inventories), first-time automatic triggers for both the main terminal and every extended panel (including the AdvancedAE direction editor, drive panel, toolkit, curios, cosmetic armor, toolbox, and resonating lightning coder), coverage of manual workbench substitutions and provider slot compacting, and a closing step showing where to reopen the guide.
-16. Improved: Show the supplier search term after recipe transfer and explain automatic upload failures and where the encoded pattern is stored.
-17. Added: A separate practice room that guides players through ME storage, manual pattern upload, automatic upload, and mapping repair, then restores their inventory and position.
-18. Fixed: Clear practice equipment and supplies when leaving or restarting a lesson so used items do not spill into the room.
-19. Improved: Use draggable, single-action practice hints with spotlights and arrows across the terminal and recipe viewers, and let players revisit individual chapters.
-20. Added: A client and wireless terminal setting for filling Provider Search on recipe transfer, disabled by default.
-21. Fixed: Unique provider auto-upload works when the client and dedicated server display provider names in different languages.
-22. Optimized: Batch pattern slot backgrounds and flat item icons while preserving clipped icons, tooltips, and highlights.
-23. Optimized: Reuse pattern management layout, sorting, and search text until their inputs change.
-24. Optimized: Skip unchanged provider snapshots during searches and subscription renewals, and apply provider updates received while a secondary screen is open.
-25. Fixed: Preserve Neo ECO AE's exact inventory amounts so infinite resource cells consistently display infinity.
-26. Optimized: Update quantities in place, reuse the visible inventory when ranks change, and reduce the cost of sorting Neo ECO AE amounts.
+1. Added: The Drive Card opens a drive panel where right-clicking a storage cell opens the cell workbench drawer.
+2. Added: The terminal starts in collapsed mode, which hides batch processing and the pattern cache and can be toggled from the extended UI toolbar.
+3. Added: A manual stonecutter workspace, bottom tabs for switching between four modes, and a filter for pattern providers that already contain patterns.
+4. Updated: Upgraded the Just Enough Characters runtime dependency and enabled it in the local client runs.
+5. Fixed: Neo ECO AE Large Integrated Working Station interfaces are excluded from crafting-pattern upload targets, and the terminal warns when multiple crafting systems make the target ambiguous.
+6. Added: An interactive spotlight tutorial to the left of Wireless Terminal Settings.
+7. Added: A separate practice room for storing and retrieving items, uploading patterns, and fixing mappings, with automatic restoration of the player's inventory and position on exit.
+8. Added: A setting to fill Provider Search on recipe transfer, disabled by default.
+9. Fixed: Automatic upload to a uniquely matched pattern provider works when the client and dedicated server use different languages.
+10. Optimized: Batch rendering for pattern slot backgrounds and icons while preserving clipping, tooltips, and highlights.
+11. Optimized: Cache the layout, sort order, and search text in the pattern management panel.
+12. Optimized: Reduce redundant pattern synchronization during searches and periodic refreshes, then apply updates received in a subscreen upon return to the terminal.
+13. Fixed: Inventory counts from Neo ECO AE infinite cells consistently display infinity.
+14. Optimized: Reduce inventory reordering costs when quantities change in large inventories.
 
 ### 中文
 
-1. 更新：开启新版本开发。
-2. 新增：驱动器侧栏、元件工作台抽屉和驱动器卡贴图。
-3. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
-4. 修复：驱动器元件可取出和编辑，逐个显示元件占用并区分状态提示，点击工作台外关闭抽屉。
-5. 新增：终端折叠模式与首颗固定折叠按钮，折叠后隐藏批处理区与样板缓存区并复用样板编辑槽，新增手动切石机工作区、底部四模式切换标签与已有样板供应器筛选模式。
-6. 修复：驱动器面板兼容模糊模式为空的元件避免崩溃，修复手动切石/锻造/铁砧批量合成音效重复与卡顿，修复折叠模式打开终端首帧闪现未折叠界面，优化折叠与驱动器按钮图标风格。
-7. 更新：升级拼音搜索模组运行时依赖版本并在本地客户端环境启用。
-8. 修复：对齐原版手工合成的快捷批量合成键位，调整折叠锻造台、未折叠切换按钮底图与切石机按钮布局及折叠编码区顶边裁切，修复驱动器优先级实时刷新、按优先级降序排序、标题三维图标、列表白框、标准悬停高亮、完整元件提示、拖拽绿色高亮与标记提示被遮挡问题。
-9. 新增与修复：修复手动切石机空格批量合成至装满背包的问题，调整未折叠模式按钮尺寸为与取走按钮一致并显示当前模式及切石机按钮左移一像素，新增折叠模式独立双列处理样板倍增按钮，将驱动器白框移至元件槽区域并对齐应用能源悬停高亮，同步完整元件数据以自动兼容各类元件在列表与工作台中的完整提示并修复无限元件容量条与电池显示，禁止不可编辑元件打开工作台且再次右键已选元件时关闭抽屉并灰显未启用配置槽，支持驱动器标题悬停显示坐标、点击发送可传送坐标与重命名兼容，新增生态存储子系统驱动器兼容及一键导入收藏栏至元件配置按钮。
-10. 优化与修复：将折叠模式处理样板双列倍增按钮改为同款八像素工具栏底图并分布于输出槽左右两侧，驱动器面板改为按实际槽位数合并为单组动态高度卡片以完整显示二十格扩展驱动器与多槽生态存储子系统并即时同步真实优先级，将元件容量条移入槽位内部并提升配色对比度，按实际槽位形状紧贴绘制白框并与右侧双竖条等高对齐，生态驱动器空槽改用原生元件槽位底图。
-11. 修复与新增：修复生态存储驱动器提取元件时未清空槽位导致可无限拿出的问题，驱动器元件工作台抽屉新增大宗存储元件压缩截断切换按钮，打开驱动器界面时按住快捷移动键优先将元件存入当前显示且可容纳的驱动器，调整折叠界面编写样板按钮居中位于空白与输出样板槽之间，默认界面改为折叠终端，并为驱动器搜索框接入通用拼音搜索支持。
-12. 更新与优化：升级物品管理器、界面依赖库与扩展应用能源增强附属至最新兼容版本，补齐扩展应用能源增强新版悬停查词兼容，并将驱动器面板的生态存储子系统兼容由反射重构为直接调用公开接口。
-13. 新增与修复：调整驱动器扩展按钮图标至精灵图第四排第十格，修复生态大型集成工作站通信接口被误判为合成系统导致合成样板无法自动上传并在多系统冲突时给出提示，新增从配方管理器拉取切石配方到手动合成区时自动点选对应切石配方，并在无线终端设置左侧新增自绘图标的交互式聚光灯新手指南覆盖层与详尽样板上传映射教程。
-14. 优化与修复：将新手指南重做为应用能源原生灰白浮雕风格的紧凑指向气泡并拆分为十六步逐控件简短引导，通过屏幕事件拦截输入并在配方管理器之上渲染以修复按钮重合区域无法点击的问题，同时将指南按钮图标改为白色并缩小至按钮内框以内。
-15. 新增与优化：为新手指南气泡叠加醒目暖金外框与实时模拟演示（自动切换折叠与完整界面对比、临时填入映射示例并在退出时自动还原、无物品无样板时显示演示条），新增首次打开终端及首次打开各扩展面板（含方向编辑器、驱动器、工具包、饰品、装饰盔甲、卡槽箱与谐振过载编码）时的自动单次触发引导，补全工作台物品流体替换与样板管理槽位合并等细节步骤并在末步提示重开入口。
-16. 优化：拉取配方后显示供应器搜索词，提示自动上传失败原因和样板去向。
-17. 新增：独立教学房间，实操存取物品、上传样板和修正映射，退出后恢复背包与位置。
-18. 修复：清理退出或重开教学时的设备和材料，防止练习物品掉落。
-19. 优化：实操提示可拖动并逐步聚焦终端与配方界面的目标，支持选择章节复习。
-20. 新增：拉取配方时填入供应器搜索词的设置，默认关闭。
-21. 修复：客户端与专用服务器语言不同时，唯一匹配的供应器无法自动上传。
-22. 优化：批量绘制样板槽底图和图标，保留裁切、提示和高亮。
-23. 优化：缓存样板管理区布局、排序和搜索文本。
-24. 优化：减少搜索和定期刷新时的重复样板同步，返回终端后应用子界面期间收到的更新。
-25. 修复：生态无限元件库存数量在无穷和普通数字之间跳变。
-26. 优化：减少大量库存数量变动时的列表重排开销。
+1. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
+2. 新增：新增终端折叠模式，可在扩展UI按钮出切换，默认折叠模式，折叠后隐藏批处理区与样板缓存区。
+3. 新增：新增手动切石机工作区、底部四模式切换标签与已有样板供应器筛选模式。
+4. 更新：升级拼音搜索模组运行时依赖版本并在本地客户端环境启用。
+5. 修复生态大型集成工作站通信接口被误判为合成系统导致合成样板无法自动上传并在多系统冲突时给出提示，
+6. 在无线终端设置左侧新增交互式聚光灯新手指南教程。
+7. 新增：独立教学房间，实操存取物品、上传样板和修正映射，退出后恢复背包与位置。
+8. 新增：拉取配方时填入供应器搜索词的设置，默认关闭。
+9. 修复：客户端与专用服务器语言不同时，唯一匹配的供应器无法自动上传。
+10. 优化：批量绘制样板槽底图和图标，保留裁切、提示和高亮。
+11. 优化：缓存样板管理区布局、排序和搜索文本。
+12. 优化：减少搜索和定期刷新时的重复样板同步，返回终端后应用子界面期间收到的更新。
+13. 修复：Neo ECO AE 模组无限元件库存数量在无穷和普通数字之间跳变。
+14. 优化：减少大量库存数量变动时的列表重排开销。
 
 ## v1.3.12
 
@@ -150,7 +126,6 @@
 40. 优化：开发运行依赖更新至 Neo ECO AE 21.3.0、AE2 闪电科技 2.1.4-beta3、Thunderbolt Core 2.0.3 与 Applied Create 1.1.8，Neo ECO AE 开发 jar 保留内置的 computatio 库。
 41. 修复：工具包拓展栏打开 Shrink 个人缩放装置等物品界面被踢出服务器，锁定手持槽位的界面改为提示。
 
-
 ## v1.3.11
 
 ### English
@@ -214,7 +189,6 @@
 26. 修复：打开界面时丢弃工具包选中物品导致网络工具升级卡丢失。
 27. 修复：延迟到达的终端操作包作用到已关闭或新打开的终端。
 28. 修复：工具包快捷键打开失败后下次打开终端误入工具包面板。
-
 
 ## v1.3.10
 
@@ -350,7 +324,6 @@
 
 1. 调整 ExtendedAE Plus 兼容要求为 1.6.0 及以上。
 
-
 ## v1.3.8
 
 ### English
@@ -398,7 +371,6 @@
 6. 补充样板管理 F 键搜索同步配置的简体中文翻译。
 7. 精简无线终端“其他设置”分组，移除四个较少使用的复选框。
 8. 重做 WCWT 合成配方，合成时继承四个输入无线终端中的数据；不兼容或超出容量的升级卡会退回玩家物品栏，物品栏已满时掉落在玩家位置。
-
 
 ## v1.3.6
 
@@ -496,7 +468,6 @@
 13. 将终端界面内的英文文字统一缩小。
 14. 禁止从 Curios 饰品槽中取下当前已打开的 WCWT 终端，同时不影响其它终端和饰品。
 
-
 ## v1.3.2-hotfix
 
 ### English
@@ -504,16 +475,15 @@
 1. Fixed manual crafting area item substitution and fluid substitution buttons being incorrectly tied to the pattern encoding mode; they are now independently controlled by the manual workspace mode.
 2. Fixed recipe pull to the manual crafting area and pattern encoding area ignoring NBT variants.
 
-
 ### 中文
 
 1. 修复手动合成区物品替换和流体替换按钮错误地与样板编码模式绑定；现在这两个按钮仅由手动工作区模式独立控制。
 2. 修复配方拉取至手动合成区和样板编码区忽略NBT变体的bug。
 
-
 ## v1.3.2
 
 ### English
+
 1. Changed the toolkit memory-slot button position and state styling;
 2. Fixed JEI/EMI recipe pull and preview matching not correctly distinguishing item data components/NBT, preventing same-item-ID variants such as Productive Bees bee spawn eggs from being treated as the same item;
 3. Limited Shift one-batch recipe pulls to non-crafting recipes only;
@@ -522,13 +492,16 @@
 6. Fixed pattern management mappings being saved to the server config path on dedicated servers, and changed them to save to the client config path;
 7. Added OP-only `/wcwt config` commands for reading and changing the WCWT server options `toolkitSlotCount` and `patternProviderActiveRefresh`;
 8. Added item substitution and fluid substitution features to the manual crafting area's crafting-table mode:
+
 - Repeated crafts can switch to another valid JEI/EMI recipe candidate when the current ingredient runs out;
 - Fluid substitution can refill returned containers from ME network fluids, such as refilling an empty bucket from stored water.
+
 9. Fixed Shift/sorting-mod quick-move unloading view cells from the view cell panel;
 10. Added MEGA Cells bulk compression cutoff support to the advanced coding extension UI: when conditions are met, the cutoff button appears to the right of the cell editor copy-mode button;
 11. Fixed wireless magnet, restock, pickup-to-ME, stow-held-item, and pick-block features not recognizing WCWT networks connected only through a quantum bridge.
 
 ### 中文
+
 1. 更改将工具包记忆槽位按钮的位置与状态样式；
 2. 修复 JEI/EMI 配方拉取与预览匹配未正确区分物品数据组件/NBT 的问题，避免 Productive Bees 蜜蜂刷怪蛋等同 ID 不同数据的物品变体被当成同一种物品；
 3. 将按住 Shift 拉取一组配方用量限制为仅非合成配方生效；
@@ -537,8 +510,10 @@
 6. 修复专用服务器下，样板管理区映射保存到服务端配置路径的bug，更正为保存至客户端配置路径；
 7. 新增仅 OP 可用的 `/wcwt config` 指令，用于读取和修改 WCWT 服务端选项 `toolkitSlotCount` 与 `patternProviderActiveRefresh`；
 8. 在手动合成区工作台模式下，新增物品替换与流体替换功能：
+
 - 连续合成时当前材料用完后可切换到 JEI/EMI 配方中的其它有效物品候选；
 - 流体替换可用 ME 网络流体重新填充返还容器，例如用网络里的水把空桶接回水桶。
+
 9. 修复 Shift/整理模组快速移动时从显示元件面板卸下显示元件的bug；
 10. 在高级编码扩展 UI 的元件编辑区加入 MEGA Cells 大宗压缩截断支持：满足条件时会在元件编辑区复制模式按钮右侧显示截断按钮；
 11. 修复磁力、补货、拾取到 ME、收纳手持物品与鼠标中键取物等无线功能无法识别仅通过量子桥连接的 WCWT 网络的问题。
@@ -603,7 +578,6 @@
 17. Fixed inaccurate focusing after uploading patterns.
 18. Fixed the quantum bridge card tooltip not showing compatibility with the comprehensive work terminal.
 
-
 #### Improvements
 
 1. Improved click interaction feel for slots in the pattern management provider list.
@@ -648,7 +622,6 @@
 16. 修复收藏物品图标偏移1px的问题；
 17. 修复上传样板时无法精准聚焦到上传样板位置的问题；
 18. 修复量子桥卡tooltip不显示可用于综合工作终端的问题；
-
 
 #### 优化
 
