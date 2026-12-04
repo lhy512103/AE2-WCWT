@@ -271,19 +271,16 @@ final class WcwtPatternUploadTargets {
                 : MatrixUploadResult.DUPLICATE_ABORTED;
     }
 
-    UploadAttemptResult uploadToMatchingProvider(ItemStack encodedPattern, String searchText) {
+    UploadAttemptResult uploadToMatchingProvider(ItemStack encodedPattern, @Nullable String searchText) {
         if (!PlusPresence.available() || !(player.get() instanceof ServerPlayer serverPlayer)) {
-            return UploadAttemptResult.NO_TARGET;
+            return null;
         }
         ItemStack uploadStack = PatternUploadMetadata.copyWithoutUploadData(encodedPattern);
         PlusEncodingUpload.UniqueUploadResult result = PlusEncodingUpload.uploadUniqueMatch(
                 serverPlayer, grid.get(), uploadStack, searchText);
         if (DEBUG_PATTERN_UPLOAD) {
-            WcwtMod.LOGGER.info("WCWT pattern upload debug: server unique upload query={}, uploaded={}, hadTarget={}, providerName={}",
-                    searchText, result.uploaded(), result.hadTarget(), result.providerName());
-        }
-        if (!result.hadTarget()) {
-            return UploadAttemptResult.NO_TARGET;
+            WcwtMod.LOGGER.info("WCWT pattern upload debug: server unique upload query={}, status={}, providerName={}",
+                    searchText, result.status(), result.providerName());
         }
         long providerId = -1L;
         int slot = -1;
@@ -292,7 +289,7 @@ final class WcwtPatternUploadTargets {
             providerId = located.providerId();
             slot = result.slot() >= 0 ? result.slot() : located.slot();
         }
-        return new UploadAttemptResult(result.uploaded(), true, result.providerName(), providerId, slot);
+        return new UploadAttemptResult(result.status(), result.providerName(), providerId, slot);
     }
 
     private List<PatternContainer> scanProviders() {
@@ -465,7 +462,9 @@ final class WcwtPatternUploadTargets {
         }
     }
 
-    record UploadAttemptResult(boolean uploaded, boolean hadTarget, String providerName, long providerId, int slot) {
-        private static final UploadAttemptResult NO_TARGET = new UploadAttemptResult(false, false, "", -1, -1);
+    record UploadAttemptResult(PlusEncodingUpload.Status status, String providerName, long providerId, int slot) {
+        boolean uploaded() {
+            return status == PlusEncodingUpload.Status.UPLOADED;
+        }
     }
 }

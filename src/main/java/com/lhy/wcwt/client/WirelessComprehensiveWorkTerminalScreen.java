@@ -2921,6 +2921,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         updatePatternEncodingModeButtons();
         updatePatternEncodingSlots();
         syncPatternManagementSearchFromEncodedPatternSlot();
+        String transferredSearch = menu.takeTransferredProviderSearchKey();
+        if (patternManageSearchField != null && transferredSearch != null
+                && (patternManagementUploadEnabled || WcwtClientConfig.autoFillPatternProviderSearchWhenUploadDisabled())) {
+            patternManageSearchField.setValue(transferredSearch);
+        }
         updatePatternCacheSlots();
         updatePatternManagement();
         updatePatternProviderSlots();
@@ -3440,7 +3445,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
 
         String currentSearch = patternManageSearchField.getValue();
-        if (!uploadSearchText.equals(currentSearch)) {
+        if (!uploadSearchText.equals(currentSearch)
+                && !uploadSearchText.equals(resolveClientProviderSearchText(currentSearch))) {
             patternManageSearchField.setValue(uploadSearchText);
             patternProviderSlotLayoutDirty = true;
         }

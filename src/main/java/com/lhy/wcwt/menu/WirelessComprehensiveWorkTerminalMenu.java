@@ -196,6 +196,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     public CopyMode cellCopyMode = CopyMode.CLEAR_ON_REMOVE;
     private int syncedExtendedUiOrdinal = IExtendedUIHost.ExtendedUIType.NONE.ordinal();
     private boolean syncedPatternManagementUploadEnabled = true;
+    private @Nullable String transferredProviderSearchKey;
     private int syncedPatternManagementDisplayMode = 1;
     private boolean syncedPatternManagementShowSlots = true;
     private int syncedPatternManagementSearchMode = 2;
@@ -687,6 +688,17 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     public boolean isPatternManagementUploadEnabled() {
         return menuHost != null ? menuHost.isPatternManagementUploadEnabled() : syncedPatternManagementUploadEnabled;
+    }
+
+    public void setTransferredProviderSearchKey(@Nullable String key) {
+        transferredProviderSearchKey = key;
+    }
+
+    @Nullable
+    public String takeTransferredProviderSearchKey() {
+        String key = transferredProviderSearchKey;
+        transferredProviderSearchKey = null;
+        return key;
     }
 
     public void setPatternManagementUploadEnabled(boolean enabled) {
@@ -2635,15 +2647,22 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
         }
 
+        boolean cached = false;
         boolean preferEditSlot = isTerminalCollapsed() || (uploadEnabled && fallbackToEditSlot);
         if (!preferEditSlot && !editingExisting) {
             Slot cacheSlot = findEmptyPatternCacheSlot();
             if (cacheSlot != null) {
                 cacheSlot.set(encodedPatternSlot.getItem());
                 encodedPatternSlot.set(ItemStack.EMPTY);
+                cached = true;
                 logEncode("success mode={}, targetSlot=pattern_cache_{}, encoded={}",
                         mode, cacheSlot.index, encodedPattern);
             }
+        }
+        if (uploadEnabled && mode == EncodingMode.PROCESSING && !omniversal
+                && com.lhy.wcwt.compat.plus.PlusPresence.available() && getPlayer() instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendSystemMessage(Component.translatable(cached
+                    ? "message.wcwt.upload.in_cache" : "message.wcwt.upload.in_editor"), true);
         }
         tryFillBlankPatternFromNetwork();
         logEncode("success mode={}, targetSlot=encoded_edit_slot, encoded={}", mode, encodedPattern);
@@ -2696,9 +2715,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         var uploadAttempt = uploadTargets.uploadToMatchingProvider(
                 encodedPattern, resolvedProviderSearchText);
+        if (uploadAttempt == null) {
+            return false;
+        }
         logPatternUploadDebug(
-                "server unique upload attempt player={}, uploaded={}, hadTarget={}, providerName={}, providerId={}, slot={}, resolvedSearchText={}",
-                getPlayer().getScoreboardName(), uploadAttempt.uploaded(), uploadAttempt.hadTarget(),
+                "server unique upload attempt player={}, status={}, providerName={}, providerId={}, slot={}, resolvedSearchText={}",
+                getPlayer().getScoreboardName(), uploadAttempt.status(),
                 uploadAttempt.providerName(), uploadAttempt.providerId(), uploadAttempt.slot(),
                 resolvedProviderSearchText);
         if (uploadAttempt.uploaded()) {
@@ -2708,9 +2730,18 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                     mode, resolvedProviderSearchText, uploadAttempt.providerName(), encodedPattern);
             return true;
         }
-        if (uploadAttempt.hadTarget() && getPlayer() instanceof ServerPlayer serverPlayer) {
-            serverPlayer.sendSystemMessage(Component.translatable(
-                    "extendedae_plus.screen.upload.auto_upload_failed", uploadAttempt.providerName()));
+        if (getPlayer() instanceof ServerPlayer serverPlayer) {
+            var reason = switch (uploadAttempt.status()) {
+                case NO_SEARCH_KEY -> Component.translatable("message.wcwt.upload.no_search_key");
+                case NO_MATCH -> Component.translatable("message.wcwt.upload.no_match",
+                        resolvedProviderSearchText == null ? "" : resolvedProviderSearchText);
+                case AMBIGUOUS -> Component.translatable("message.wcwt.upload.multiple_names", resolvedProviderSearchText);
+                case NO_SPACE -> Component.translatable("message.wcwt.upload.no_space", uploadAttempt.providerName());
+                case UPLOADED -> null;
+            };
+            if (reason != null) {
+                serverPlayer.sendSystemMessage(reason);
+            }
         }
         return false;
     }

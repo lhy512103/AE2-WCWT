@@ -32,6 +32,7 @@ public final class WcwtRecipeTransferCommon {
     public static void updateEaepProviderSearchKey(Object recipeBase, @Nullable Recipe<?> recipe, EncodingMode mode) {
         if (PlusPresence.available()) {
             PlusRecipeMappingClient.captureJei(recipeBase, recipe, mode);
+            showProviderSearchKey(mode);
         }
     }
 
@@ -41,6 +42,17 @@ public final class WcwtRecipeTransferCommon {
         if (PlusPresence.available()) {
             PlusRecipeMappingClient.captureCategory(
                     recipeBase, recipe, mode, categoryId, categoryTitle);
+            showProviderSearchKey(mode);
+        }
+    }
+
+    private static void showProviderSearchKey(EncodingMode mode) {
+        if (mode == EncodingMode.PROCESSING
+                && net.minecraft.client.Minecraft.getInstance().player != null
+                && net.minecraft.client.Minecraft.getInstance().player.containerMenu
+                        instanceof com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu menu) {
+            menu.setTransferredProviderSearchKey(
+                    com.lhy.wcwt.compat.plus.PlusPatternUploadApi.peekLastProviderSearchKey());
         }
     }
 
