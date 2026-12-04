@@ -15,5 +15,8 @@ public final class WcwtClientGuiLayers {
                 VanillaGuiLayers.HOTBAR,
                 ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "toolkit_bar"),
                 WcwtToolkitHud::renderGuiLayer);
+        event.registerAbove(VanillaGuiLayers.HOTBAR,
+                ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "practice"),
+                WcwtPracticeClient::renderHud);
     }
 }

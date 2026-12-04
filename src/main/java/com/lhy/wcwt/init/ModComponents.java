@@ -126,7 +126,23 @@ public class ModComponents {
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
     /**
-     * 左上手动工作区当前模式。0 = 工作台，1 = 锻造台，2 = 铁砧。
+     * 手动切石机工作区库存 (1个输入槽位)。
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> MANUAL_STONECUTTER_INV =
+            register("manual_stonecutter_inv", builder -> builder
+                    .persistent(ItemContainerContents.CODEC)
+                    .networkSynchronized(ItemContainerContents.STREAM_CODEC));
+
+    /**
+     * 终端界面是否处于折叠模式。
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> TERMINAL_COLLAPSED =
+            register("terminal_collapsed", builder -> builder
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL));
+
+    /**
+     * 左上手动工作区当前模式。0 = 工作台，1 = 锻造台，2 = 铁砧，3 = 切石机。
      */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> MANUAL_WORKSPACE_MODE =
             register("manual_workspace_mode", builder -> builder

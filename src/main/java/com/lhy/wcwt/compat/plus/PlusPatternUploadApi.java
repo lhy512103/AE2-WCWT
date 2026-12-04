@@ -54,6 +54,12 @@ public final class PlusPatternUploadApi {
                 .filter(String.class::isInstance).map(String.class::cast).orElse(null);
     }
 
+    @Nullable
+    public static String peekLastProviderSearchKey() {
+        return call(new String[]{LEGACY, MAPPING}, "peekLastProviderSearchKey", new Class<?>[0])
+                .filter(String.class::isInstance).map(String.class::cast).orElse(null);
+    }
+
     public static String resolveProviderSearchKey(@Nullable String rawKey) {
         if (rawKey == null) return "";
         return call(new String[]{LEGACY, MAPPING}, "resolveProviderSearchKey",

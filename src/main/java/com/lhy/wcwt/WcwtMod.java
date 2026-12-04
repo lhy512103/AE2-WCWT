@@ -148,6 +148,7 @@ public class WcwtMod {
             }
             Upgrades.add(ModItems.TOOL_SLOTS_BOX_CARD, wcwt, 1, groupKey);
             Upgrades.add(ModItems.TOOLKIT_CARD, wcwt, 1, groupKey);
+            Upgrades.add(ModItems.DRIVE_CARD, wcwt, 1, groupKey);
             if (WcwtOptionalFeatureGates.isResonatingLightningPatternCodingAvailable()) {
                 Upgrades.add(ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD, wcwt, 1, groupKey);
             }
@@ -162,6 +163,7 @@ public class WcwtMod {
             }
             Upgrades.add(ModItems.TOOL_SLOTS_BOX_CARD, wut, 1, groupKey);
             Upgrades.add(ModItems.TOOLKIT_CARD, wut, 1, groupKey);
+            Upgrades.add(ModItems.DRIVE_CARD, wut, 1, groupKey);
             if (WcwtOptionalFeatureGates.isResonatingLightningPatternCodingAvailable()) {
                 Upgrades.add(ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD, wut, 1, groupKey);
             }

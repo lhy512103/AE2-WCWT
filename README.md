@@ -3,7 +3,7 @@
 AE2 WCWT (Wireless Comprehensive Work Terminal) is an integrated wireless terminal for **Applied Energistics 2 / NeoForge 1.21.1**.
 It is not just a wireless crafting terminal: it folds commonly used AE2 addon workflows into a single terminal item and a single UI.
 
-Current version: `v1.3.12`
+Current version: `v1.4.0`
 
 ## IDE dependency refresh
 
@@ -104,6 +104,12 @@ Crafting:
 - WCWT is also registered with AE2WTLib's Wireless Universal Terminal. Use the official WUT selector / hotkey to switch into WCWT.
 
 ## Main Terminal UI
+
+On the first terminal open, choose **Start Practice** to enter a furnished practice room, or **View Interface Help** to look up the terminal controls and optional mod requirements. Drag the hint by its title bar, and follow the arrow to the current control. Use **? → Choose a Lesson** to start or revisit ME storage, manual upload, automatic upload, or mapping repair. The last two lessons require ExtendedAE Plus and either JEI or EMI. Each chapter starts with fresh practice supplies. Leaving the room from the guide or with `/wcwt practice exit` restores your original inventory and location.
+
+On Windows, run `./src/practiceTest/run-practice-tests.ps1` from the project root to exercise the lesson in fresh NeoForge single-player worlds with JEI, with EMI, and without either viewer or ExtendedAE Plus.
+
+Run `./src/practiceTest/run-upload-tests.ps1` to verify Provider Search timing and ExtendedAE Plus automatic uploads with a Chinese client in both single-player and a local dedicated server. Pass `-Viewer EMI` to use EMI instead of JEI.
 
 ### 1. Main repository view
 
@@ -266,7 +272,7 @@ Optional mods are resolved from Maven / CurseMaven / Modrinth. There are no loca
 AE2 WCWT（Wireless Comprehensive Work Terminal）是面向 **Applied Energistics 2 / NeoForge 1.21.1** 的综合型无线终端。
 目标不是只做“无线合成终端”，而是把 AE2 生态里常用、常切换、常要开很多界面的功能，集中到一把终端里。
 
-当前版本：`v1.3.12`
+当前版本：`v1.4.0`
 
 ## 特性概览
 

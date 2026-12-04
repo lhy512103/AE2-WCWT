@@ -23,6 +23,7 @@ public final class WcwtServerConfig {
 
     public static final ModConfigSpec.IntValue TOOLKIT_SLOT_COUNT;
     public static final ModConfigSpec.BooleanValue PATTERN_PROVIDER_ACTIVE_REFRESH;
+    public static final ModConfigSpec.BooleanValue PRACTICE_ENABLED;
     public static final ModConfigSpec.IntValue MAX_SYNCED_SLOTS_PER_PROVIDER;
     public static final ModConfigSpec.IntValue MAX_SYNCED_SLOTS_TOTAL_VALUE;
 
@@ -35,6 +36,9 @@ public final class WcwtServerConfig {
                 .comment("Whether the pattern management area actively refreshes provider lists while it is open.")
                 .translation("wcwt.config.patternProviderActiveRefresh")
                 .define("patternProviderActiveRefresh", true);
+        PRACTICE_ENABLED = BUILDER
+                .comment("Allow players to start the WCWT practice room from the beginner guide.")
+                .define("practiceEnabled", true);
         MAX_SYNCED_SLOTS_PER_PROVIDER = BUILDER
                 .comment("Max non-empty pattern slots synced to the client per provider in the pattern management area.",
                         "Slots beyond this limit are hidden in the terminal (a warning is logged).",

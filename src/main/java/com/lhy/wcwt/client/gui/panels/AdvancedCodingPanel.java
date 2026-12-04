@@ -602,7 +602,6 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
         if (menu == null) return;
 
         var host = menu.getMenuHost();
-        var cacheSlots = menu.getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE);
         if (host == null) {
             if (!lastDecodedPattern.isEmpty()) {
                 lastDecodedPattern = net.minecraft.world.item.ItemStack.EMPTY;
@@ -610,10 +609,19 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
             }
             return;
         }
-        int selectedIndex = host.getSelectedPatternIndex();
-        var stack = selectedIndex >= 0 && selectedIndex < cacheSlots.size()
-                ? cacheSlots.get(selectedIndex).getItem()
-                : net.minecraft.world.item.ItemStack.EMPTY;
+        net.minecraft.world.item.ItemStack stack;
+        if (menu.isTerminalCollapsed()) {
+            var encodedSlots = menu.getSlots(appeng.menu.SlotSemantics.ENCODED_PATTERN);
+            stack = encodedSlots.isEmpty()
+                    ? net.minecraft.world.item.ItemStack.EMPTY
+                    : encodedSlots.get(0).getItem();
+        } else {
+            var cacheSlots = menu.getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE);
+            int selectedIndex = host.getSelectedPatternIndex();
+            stack = selectedIndex >= 0 && selectedIndex < cacheSlots.size()
+                    ? cacheSlots.get(selectedIndex).getItem()
+                    : net.minecraft.world.item.ItemStack.EMPTY;
+        }
         // 仅当槽位物品发生实际变化时才重新解码（避免每帧重建按钮）
         if (net.minecraft.world.item.ItemStack.matches(stack, lastDecodedPattern)) return;
         lastDecodedPattern = stack.copy();

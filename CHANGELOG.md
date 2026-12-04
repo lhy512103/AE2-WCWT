@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.4.0
+
+### English
+
+1. Added: The Drive Card opens a drive panel where right-clicking a storage cell opens the cell workbench drawer.
+2. Added: The terminal starts in collapsed mode, which hides batch processing and the pattern cache and can be toggled from the extended UI toolbar.
+3. Added: A manual stonecutter workspace, bottom tabs for switching between four modes, and a filter for pattern providers that already contain patterns.
+4. Updated: Upgraded the Just Enough Characters runtime dependency and enabled it in the local client runs.
+5. Fixed: Neo ECO AE Large Integrated Working Station interfaces are excluded from crafting-pattern upload targets, and the terminal warns when multiple crafting systems make the target ambiguous.
+6. Added: An interactive spotlight tutorial to the left of Wireless Terminal Settings.
+7. Added: A separate practice room for storing and retrieving items, uploading patterns, and fixing mappings, with automatic restoration of the player's inventory and position on exit.
+8. Added: A setting to fill Provider Search on recipe transfer, disabled by default.
+9. Fixed: Automatic upload to a uniquely matched pattern provider works when the client and dedicated server use different languages.
+10. Optimized: Batch rendering for pattern slot backgrounds and icons while preserving clipping, tooltips, and highlights.
+11. Optimized: Cache the layout, sort order, and search text in the pattern management panel.
+12. Optimized: Reduce redundant pattern synchronization during searches and periodic refreshes, then apply updates received in a subscreen upon return to the terminal.
+13. Fixed: Inventory counts from Neo ECO AE infinite cells consistently display infinity.
+14. Optimized: Reduce inventory reordering costs when quantities change in large inventories.
+
+### 中文
+
+1. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
+2. 新增：新增终端折叠模式，可在扩展UI按钮出切换，默认折叠模式，折叠后隐藏批处理区与样板缓存区。
+3. 新增：新增手动切石机工作区、底部四模式切换标签与已有样板供应器筛选模式。
+4. 更新：升级拼音搜索模组运行时依赖版本并在本地客户端环境启用。
+5. 修复生态大型集成工作站通信接口被误判为合成系统导致合成样板无法自动上传并在多系统冲突时给出提示，
+6. 在无线终端设置左侧新增交互式聚光灯新手指南教程。
+7. 新增：独立教学房间，实操存取物品、上传样板和修正映射，退出后恢复背包与位置。
+8. 新增：拉取配方时填入供应器搜索词的设置，默认关闭。
+9. 修复：客户端与专用服务器语言不同时，唯一匹配的供应器无法自动上传。
+10. 优化：批量绘制样板槽底图和图标，保留裁切、提示和高亮。
+11. 优化：缓存样板管理区布局、排序和搜索文本。
+12. 优化：减少搜索和定期刷新时的重复样板同步，返回终端后应用子界面期间收到的更新。
+13. 修复：Neo ECO AE 模组无限元件库存数量在无穷和普通数字之间跳变。
+14. 优化：减少大量库存数量变动时的列表重排开销。
+
 ## v1.3.12
 
 ### English
@@ -90,7 +126,6 @@
 40. 优化：开发运行依赖更新至 Neo ECO AE 21.3.0、AE2 闪电科技 2.1.4-beta3、Thunderbolt Core 2.0.3 与 Applied Create 1.1.8，Neo ECO AE 开发 jar 保留内置的 computatio 库。
 41. 修复：工具包拓展栏打开 Shrink 个人缩放装置等物品界面被踢出服务器，锁定手持槽位的界面改为提示。
 
-
 ## v1.3.11
 
 ### English
@@ -154,7 +189,6 @@
 26. 修复：打开界面时丢弃工具包选中物品导致网络工具升级卡丢失。
 27. 修复：延迟到达的终端操作包作用到已关闭或新打开的终端。
 28. 修复：工具包快捷键打开失败后下次打开终端误入工具包面板。
-
 
 ## v1.3.10
 
@@ -290,7 +324,6 @@
 
 1. 调整 ExtendedAE Plus 兼容要求为 1.6.0 及以上。
 
-
 ## v1.3.8
 
 ### English
@@ -338,7 +371,6 @@
 6. 补充样板管理 F 键搜索同步配置的简体中文翻译。
 7. 精简无线终端“其他设置”分组，移除四个较少使用的复选框。
 8. 重做 WCWT 合成配方，合成时继承四个输入无线终端中的数据；不兼容或超出容量的升级卡会退回玩家物品栏，物品栏已满时掉落在玩家位置。
-
 
 ## v1.3.6
 
@@ -436,7 +468,6 @@
 13. 将终端界面内的英文文字统一缩小。
 14. 禁止从 Curios 饰品槽中取下当前已打开的 WCWT 终端，同时不影响其它终端和饰品。
 
-
 ## v1.3.2-hotfix
 
 ### English
@@ -444,16 +475,15 @@
 1. Fixed manual crafting area item substitution and fluid substitution buttons being incorrectly tied to the pattern encoding mode; they are now independently controlled by the manual workspace mode.
 2. Fixed recipe pull to the manual crafting area and pattern encoding area ignoring NBT variants.
 
-
 ### 中文
 
 1. 修复手动合成区物品替换和流体替换按钮错误地与样板编码模式绑定；现在这两个按钮仅由手动工作区模式独立控制。
 2. 修复配方拉取至手动合成区和样板编码区忽略NBT变体的bug。
 
-
 ## v1.3.2
 
 ### English
+
 1. Changed the toolkit memory-slot button position and state styling;
 2. Fixed JEI/EMI recipe pull and preview matching not correctly distinguishing item data components/NBT, preventing same-item-ID variants such as Productive Bees bee spawn eggs from being treated as the same item;
 3. Limited Shift one-batch recipe pulls to non-crafting recipes only;
@@ -462,13 +492,16 @@
 6. Fixed pattern management mappings being saved to the server config path on dedicated servers, and changed them to save to the client config path;
 7. Added OP-only `/wcwt config` commands for reading and changing the WCWT server options `toolkitSlotCount` and `patternProviderActiveRefresh`;
 8. Added item substitution and fluid substitution features to the manual crafting area's crafting-table mode:
+
 - Repeated crafts can switch to another valid JEI/EMI recipe candidate when the current ingredient runs out;
 - Fluid substitution can refill returned containers from ME network fluids, such as refilling an empty bucket from stored water.
+
 9. Fixed Shift/sorting-mod quick-move unloading view cells from the view cell panel;
 10. Added MEGA Cells bulk compression cutoff support to the advanced coding extension UI: when conditions are met, the cutoff button appears to the right of the cell editor copy-mode button;
 11. Fixed wireless magnet, restock, pickup-to-ME, stow-held-item, and pick-block features not recognizing WCWT networks connected only through a quantum bridge.
 
 ### 中文
+
 1. 更改将工具包记忆槽位按钮的位置与状态样式；
 2. 修复 JEI/EMI 配方拉取与预览匹配未正确区分物品数据组件/NBT 的问题，避免 Productive Bees 蜜蜂刷怪蛋等同 ID 不同数据的物品变体被当成同一种物品；
 3. 将按住 Shift 拉取一组配方用量限制为仅非合成配方生效；
@@ -477,8 +510,10 @@
 6. 修复专用服务器下，样板管理区映射保存到服务端配置路径的bug，更正为保存至客户端配置路径；
 7. 新增仅 OP 可用的 `/wcwt config` 指令，用于读取和修改 WCWT 服务端选项 `toolkitSlotCount` 与 `patternProviderActiveRefresh`；
 8. 在手动合成区工作台模式下，新增物品替换与流体替换功能：
+
 - 连续合成时当前材料用完后可切换到 JEI/EMI 配方中的其它有效物品候选；
 - 流体替换可用 ME 网络流体重新填充返还容器，例如用网络里的水把空桶接回水桶。
+
 9. 修复 Shift/整理模组快速移动时从显示元件面板卸下显示元件的bug；
 10. 在高级编码扩展 UI 的元件编辑区加入 MEGA Cells 大宗压缩截断支持：满足条件时会在元件编辑区复制模式按钮右侧显示截断按钮；
 11. 修复磁力、补货、拾取到 ME、收纳手持物品与鼠标中键取物等无线功能无法识别仅通过量子桥连接的 WCWT 网络的问题。
@@ -543,7 +578,6 @@
 17. Fixed inaccurate focusing after uploading patterns.
 18. Fixed the quantum bridge card tooltip not showing compatibility with the comprehensive work terminal.
 
-
 #### Improvements
 
 1. Improved click interaction feel for slots in the pattern management provider list.
@@ -588,7 +622,6 @@
 16. 修复收藏物品图标偏移1px的问题；
 17. 修复上传样板时无法精准聚焦到上传样板位置的问题；
 18. 修复量子桥卡tooltip不显示可用于综合工作终端的问题；
-
 
 #### 优化
 

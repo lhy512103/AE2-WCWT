@@ -313,6 +313,13 @@
     },
     "turn_off_sound_button": {
       "$comment": "顶部关闭声音按钮。",
+      "left": 154,
+      "top": 3,
+      "width": 14,
+      "height": 14
+    },
+    "onboardingGuideButton": {
+      "$comment": "顶部新手引导按钮（位于无线终端设置左侧）。",
       "left": 169,
       "top": 3,
       "width": 14,
@@ -375,6 +382,20 @@
       "left": 88,
       "bottom": 168
     },
+    "manual_clearCraftingGrid_stonecutter": {
+      "$comment": "手动切石机模式下的快捷放入终端按钮位置。",
+      "left": 99,
+      "bottom": 162,
+      "width": 8,
+      "height": 8
+    },
+    "manual_clearToPlayerInv_stonecutter": {
+      "$comment": "手动切石机模式下快捷放入玩家背包按钮位置。",
+      "left": 109,
+      "bottom": 162,
+      "width": 8,
+      "height": 8
+    },
     "manual_workspace_background": {
       "$comment": "左上手动工作区扩展背景（锻造台/铁砧）。",
       "left": 78,
@@ -382,26 +403,99 @@
       "width": 88,
       "height": 58
     },
+    "manual_stonecutter_background": {
+      "$comment": "左上手动切石机扩展背景（88×61）。",
+      "left": 78,
+      "bottom": 218,
+      "width": 88,
+      "height": 61
+    },
+    "manual_stonecutter_candidates": {
+      "$comment": "左上手动切石机 4×2 候选配方区域。",
+      "left": 79,
+      "bottom": 217,
+      "width": 72,
+      "height": 40
+    },
+    "manual_stonecutter_input_slot": {
+      "$comment": "左上手动切石机输入槽定位节点，仅供 Java 读取。",
+      "left": 81,
+      "bottom": 174,
+      "width": 16,
+      "height": 16
+    },
+    "manual_stonecutter_result_slot": {
+      "$comment": "左上手动切石机产出槽定位节点，仅供 Java 读取。",
+      "left": 129,
+      "bottom": 174,
+      "width": 16,
+      "height": 16
+    },
+    "manual_stonecutter_scrollbar": {
+      "$comment": "左上手动切石机候选列表滑块。",
+      "left": 155,
+      "bottom": 217,
+      "height": 40
+    },
     "manual_mode_button0": {
-      "$comment": "铁砧模式下显示的模式按钮 0：工作台。",
-      "left": 98,
-      "bottom": 168,
-      "width": 12,
-      "height": 12
+      "$comment": "未折叠工作台模式下显示的模式按钮 0：工作台（点击切换锻造台）。",
+      "left": 154,
+      "bottom": 214,
+      "width": 8,
+      "height": 8
     },
     "manual_mode_button1": {
-      "$comment": "左上手动工作区模式按钮 1：锻造台。",
+      "$comment": "未折叠锻造台模式下显示的模式按钮 1：锻造台（点击切换铁砧）。",
       "left": 154,
       "bottom": 214,
-      "width": 12,
-      "height": 12
+      "width": 8,
+      "height": 8
     },
     "manual_mode_button2": {
-      "$comment": "左上手动工作区模式按钮 2：铁砧。",
-      "left": 154,
-      "bottom": 214,
-      "width": 12,
-      "height": 12
+      "$comment": "未折叠铁砧模式下显示的模式按钮 2：铁砧（点击切换切石机）。",
+      "left": 98,
+      "bottom": 168,
+      "width": 8,
+      "height": 8
+    },
+    "manual_mode_button3": {
+      "$comment": "未折叠切石机模式下显示的模式按钮 3：切石机（点击切换工作台），紧邻取走物品按钮右侧。",
+      "left": 119,
+      "bottom": 162,
+      "width": 8,
+      "height": 8
+    },
+    "manual_tab_button0": {
+      "$comment": "折叠模式手动工作区标签 0：工作台（未折叠隐藏）。",
+      "left": -9999,
+      "top": -9999,
+      "width": 25,
+      "height": 12,
+      "hidden": true
+    },
+    "manual_tab_button1": {
+      "$comment": "折叠模式手动工作区标签 1：铁砧（未折叠隐藏）。",
+      "left": -9999,
+      "top": -9999,
+      "width": 25,
+      "height": 12,
+      "hidden": true
+    },
+    "manual_tab_button2": {
+      "$comment": "折叠模式手动工作区标签 2：锻造台（未折叠隐藏）。",
+      "left": -9999,
+      "top": -9999,
+      "width": 25,
+      "height": 12,
+      "hidden": true
+    },
+    "manual_tab_button3": {
+      "$comment": "折叠模式手动工作区标签 3：切石机（未折叠隐藏）。",
+      "left": -9999,
+      "top": -9999,
+      "width": 25,
+      "height": 12,
+      "hidden": true
     },
     "manual_anvil_name": {
       "$comment": "左上铁砧工作区命名输入框。",
@@ -853,6 +947,20 @@
       "$comment": "扩展功能槽位 5：谐振过载编码器按钮位置。默认继续排在工具包下方。",
       "left": 358,
       "top": 153,
+      "width": 20,
+      "height": 17
+    },
+    "extended_functions_6": {
+      "$comment": "扩展功能槽位 6。",
+      "left": 358,
+      "top": 174,
+      "width": 20,
+      "height": 17
+    },
+    "extended_functions_7": {
+      "$comment": "扩展功能槽位 7。",
+      "left": 358,
+      "top": 195,
       "width": 20,
       "height": 17
     }

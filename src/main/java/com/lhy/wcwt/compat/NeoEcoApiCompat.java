@@ -2,6 +2,7 @@ package com.lhy.wcwt.compat;
 
 import appeng.api.networking.IGrid;
 import appeng.helpers.patternprovider.PatternContainer;
+import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import cn.dancingsnow.neoecoae.api.IECOPatternStorage;
 import cn.dancingsnow.neoecoae.api.IECOPatternStorageService;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +38,17 @@ public final class NeoEcoApiCompat {
         return service == null ? null : service.getPatternStorage();
     }
 
+    /**
+     * Only genuine ECO crafting pattern buses (not processing multiblock interfaces such as
+     * ECOLargeIntegratedWorkingStationInterfaceBlockEntity, which also implement PatternProviderLogicHost)
+     * should count as an ECO crafting pattern storage system.
+     */
     public static boolean isEcoPatternProvider(PatternContainer provider) {
-        return isAvailable() && provider instanceof IECOPatternStorage;
+        return isAvailable() && isEcoCraftingPatternBus(provider);
+    }
+
+    static boolean isEcoCraftingPatternBus(PatternContainer provider) {
+        return provider instanceof IECOPatternStorage
+                && !(provider instanceof PatternProviderLogicHost);
     }
 }

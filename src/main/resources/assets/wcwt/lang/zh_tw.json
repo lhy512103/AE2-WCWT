@@ -1,18 +1,25 @@
 {
   "pack.wcwt.dark_ae_ui": "WCWT 暗色AE-UI擴展材質（作者：fish_dan_）",
   "gui.wcwt.wireless_settings.other_settings_title": "其他設置",
-
   "gui.wcwt.processing_merge.on": "合併材料：開",
   "gui.wcwt.processing_merge.off": "合併材料：關",
   "gui.wcwt.processing_merge.desc.on": "相同輸入合併為一格",
   "gui.wcwt.processing_merge.desc.off": "相同輸入不自動合併",
-
   "gui.wcwt.extended_ui.advanced_coding": "高級編碼",
   "gui.wcwt.extended_ui.cosmetic_armor": "裝飾盔甲",
   "gui.wcwt.extended_ui.curios": "飾品欄",
   "gui.wcwt.extended_ui.tool_slots_box": "卡槽箱",
   "gui.wcwt.extended_ui.toolbox": "卡槽箱",
   "gui.wcwt.extended_ui.toolkit": "工具包",
+  "gui.wcwt.extended_ui.drive": "驅動器",
+  "gui.wcwt.drive.workbench": "元件工作台",
+  "gui.wcwt.drive.search": "搜尋驅動器",
+  "gui.wcwt.drive.cell_hint": "右鍵在元件工作台中編輯",
+  "gui.wcwt.drive.click_coords_hint": "點擊傳送座標到聊天欄",
+  "gui.wcwt.drive.tp_hover": "點擊傳送至此驅動器（%s）",
+  "gui.wcwt.drive.copy_coords_hover": "點擊複製驅動器座標",
+  "gui.wcwt.drive.import_bookmarks": "匯入 JEI/EMI 收藏",
+  "gui.wcwt.drive.import_bookmarks_hint": "將收藏欄中的全部項目匯入元件設定",
   "gui.wcwt.extended_ui.resonating_lightning_pattern_coding": "諧振過載編碼器",
   "gui.wcwt.extended_ui.none": "關閉擴展 UI",
   "key.wcwt.category": "WCWT",
@@ -50,9 +57,7 @@
   "gui.wcwt.toolkit.memory_mode.disabled": "工具包記憶槽位：關",
   "gui.wcwt.toolkit.memory_slot.set": "左鍵記住目前物品，右鍵清除記憶。",
   "gui.wcwt.toolkit.memory_slot.empty": "右鍵清除這個槽位的記憶。",
-
   "gui.wcwt.return": "返回",
-
   "gui.wcwt.advanced_coding.input_direction_title": "樣板輸入方向編輯區",
   "gui.wcwt.advanced_coding.cell_edit_title": "元件編輯區",
   "gui.wcwt.advanced_coding.copy_pattern": "複製樣板",
@@ -115,7 +120,6 @@
   "gui.wcwt.batch.fluid_substitution": "流體替換",
   "gui.wcwt.manual_workspace.smithing": "鍛造台",
   "gui.wcwt.manual_workspace.anvil": "鐵砧",
-
   "gui.ae2.CraftingArea": "手動合成區",
   "gui.ae2.PatternEncodingArea": "樣板編碼區",
   "gui.ae2.BatchProcessingArea": "批處理區",
@@ -124,7 +128,6 @@
   "gui.ae2.FluidReplacementMode": "流體替換模式",
   "gui.ae2.PatternCachingArea": "樣板緩存區",
   "gui.ae2.PatternManagementArea": "樣板管理區",
-
   "gui.wcwt.multiplier.swap": "交換",
   "gui.wcwt.multiplier.times2": "×2",
   "gui.wcwt.multiplier.times3": "×3",
@@ -140,7 +143,6 @@
   "gui.wcwt.multiplier.divide_2": "÷2",
   "gui.wcwt.multiplier.divide_3": "÷3",
   "gui.wcwt.multiplier.divide_5": "÷5",
-
   "itemGroup.wcwt.main": "AE2 WCWT",
   "item.wcwt.wireless_comprehensive_work_terminal": "ME 綜合工作終端",
   "item.wcwt.wireless_universal_comprehensive_work_terminal": "無線綜合非通用終端",
@@ -149,23 +151,20 @@
   "item.wcwt.curios_card": "飾品欄卡",
   "item.wcwt.tool_slots_box_card": "網路工具卡槽包卡",
   "item.wcwt.toolkit_card": "工具包卡",
+  "item.wcwt.drive_card": "驅動器卡",
   "item.wcwt.resonating_lightning_pattern_coding_card": "諧振過載編碼器卡",
-
   "gui.wcwt.filter.item.enabled": "物品過濾：開",
   "gui.wcwt.filter.item.enabled.desc": "只顯示物品",
   "gui.wcwt.filter.item.disabled": "物品過濾：關",
   "gui.wcwt.filter.item.disabled.desc": "顯示所有類型",
-
   "gui.wcwt.filter.fluid.enabled": "流體過濾：開",
   "gui.wcwt.filter.fluid.enabled.desc": "只顯示流體",
   "gui.wcwt.filter.fluid.disabled": "流體過濾：關",
   "gui.wcwt.filter.fluid.disabled.desc": "顯示所有類型",
-
   "gui.wcwt.filter.other.enabled": "其他類型過濾：開",
   "gui.wcwt.filter.other.enabled.desc": "顯示特殊類型（魔源、靈魂等）",
   "gui.wcwt.filter.other.disabled": "其他類型過濾：關",
   "gui.wcwt.filter.other.disabled.desc": "不顯示特殊類型",
-
   "gui.wcwt.direction.any": "任意方向",
   "gui.wcwt.direction.north": "北",
   "gui.wcwt.direction.east": "東",
@@ -175,7 +174,6 @@
   "gui.wcwt.direction.down": "下",
   "gui.wcwt.top_action.unavailable": "該按鈕當前不可用",
   "gui.wcwt.top_action.mute": "靜音",
-
   "wcwt.config.toolkitSlotCount": "工具包槽位數量",
   "wcwt.config.toolkitSlotCount.tooltip": "固定為 18 格，用於左右兩個工具包快捷欄。保存配置後一般即生效。",
   "wcwt.config.patternProviderActiveRefresh": "樣板供應器主動刷新",
@@ -188,6 +186,8 @@
   "wcwt.config.patternUploadFailFallbackToEditor.tooltip": "關：優先回退到樣板緩存區，緩存區放不下再回退到樣板編輯槽。開：優先回退到樣板編輯槽。",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled": "未開啟上傳時自動填充供應器搜索框",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled.tooltip": "開：未開啟上傳功能時，編碼樣板也會將映射後的搜索文本填入供應器搜索框。關：僅在開啟上傳功能時填入。",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer": "拉取配方時填入供應器搜尋詞",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer.tooltip": "開啟後，拉取處理配方時就會填入供應器搜尋詞。關閉後，點擊「編寫樣板」時填入。",
   "wcwt.config.fillSearchHotkeySyncPatternManagement": "F鍵填充樣板管理搜尋框",
   "wcwt.config.fillSearchHotkeySyncPatternManagement.tooltip": "開：F鍵填充搜尋時同時更新樣板管理搜尋框。關：只更新終端頂部搜尋框，與EAEP一致。",
   "wcwt.config.patternManagementShiftQuick": "樣板管理 Shift 快速移動",
@@ -216,7 +216,6 @@
   "wcwt.config.lastManagementToolkitOpen.tooltip": "記錄上次關閉終端時，樣板管理區內嵌工具包是否處於打開狀態。",
   "wcwt.config.lastViewCellsPanelVisible": "記住顯示元件面板狀態",
   "wcwt.config.lastViewCellsPanelVisible.tooltip": "記錄上次切換 WCWT 顯示元件面板後的顯示/隱藏狀態。",
-
   "message.wcwt.pull_no_link": "WCWT：終端未連接到可用的 ME 網路。",
   "message.wcwt.pull_no_inputs": "WCWT：該 JEI 配方沒有可拉取的物品輸入。",
   "message.wcwt.pull_filtered": "WCWT：以下物品被視圖單元過濾，未嘗試拉取：%1$s",
@@ -239,5 +238,9 @@
   "advancements.wcwt.obtain_terminal.title": "我嘞個雷霆大終端！",
   "advancements.wcwt.obtain_terminal.description": "獲得 ME 綜合工作終端",
   "advancements.wcwt.obtain_non_universal_terminal.title": "什麼？雷霆大終端都沒法滿足你了嘛！",
-  "advancements.wcwt.obtain_non_universal_terminal.description": "獲得無線綜合非通用終端"
+  "advancements.wcwt.obtain_non_universal_terminal.description": "獲得無線綜合非通用終端",
+  "gui.wcwt.extended_ui.collapse_terminal": "折疊終端介面",
+  "gui.wcwt.extended_ui.expand_terminal": "展開終端介面",
+  "gui.wcwt.manual_workspace.stonecutter": "切石機",
+  "gui.wcwt.pattern_management.display_mode.with_patterns": "顯示已有樣板供應器"
 }

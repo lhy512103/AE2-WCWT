@@ -46,6 +46,7 @@ public final class ModCreativeTabs {
         acceptIfVisible(output, ModItems.CURIOS_CARD.get());
         output.accept(ModItems.TOOL_SLOTS_BOX_CARD);
         output.accept(ModItems.TOOLKIT_CARD);
+        output.accept(ModItems.DRIVE_CARD);
         acceptIfVisible(output, ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD.get());
     }
 

@@ -81,9 +81,16 @@ public class IconButton extends Button implements ITooltip {
      * 忽略 normalU/V、hoverU/V、texture 字段。
      */
     private boolean useAE2ToolbarBg = false;
+    private boolean drawIconOverToolbarBg = false;
 
     public IconButton useAE2ToolbarBackground() {
         this.useAE2ToolbarBg = true;
+        return this;
+    }
+
+    public IconButton drawIconOverToolbarBackground() {
+        this.useAE2ToolbarBg = true;
+        this.drawIconOverToolbarBg = true;
         return this;
     }
 
@@ -114,6 +121,28 @@ public class IconButton extends Button implements ITooltip {
             pose.scale(scaleX, scaleY, 1.0f);
             bgIcon.getBlitter().dest(0, 0).blit(guiGraphics);
             pose.popPose();
+            if (drawIconOverToolbarBg) {
+                int u = isHovered() ? hoverU : normalU;
+                int v = isHovered() ? hoverV : normalV;
+                int maxW = Math.max(1, width - 2);
+                int maxH = Math.max(1, height - 2);
+                if (texW <= maxW && texH <= maxH) {
+                    int ix = getX() + (width - texW) / 2;
+                    int iy = getY() + (height - texH) / 2 + pressOffsetY;
+                    guiGraphics.blit(texture, ix, iy, u, v, texW, texH, 256, 256);
+                } else {
+                    float iconScale = Math.min((float) maxW / texW, (float) maxH / texH);
+                    int rw = Math.max(1, Math.round(texW * iconScale));
+                    int rh = Math.max(1, Math.round(texH * iconScale));
+                    int ix = getX() + (width - rw) / 2;
+                    int iy = getY() + (height - rh) / 2 + pressOffsetY;
+                    pose.pushPose();
+                    pose.translate(ix, iy, 0);
+                    pose.scale(iconScale, iconScale, 1.0f);
+                    guiGraphics.blit(texture, 0, 0, u, v, texW, texH, 256, 256);
+                    pose.popPose();
+                }
+            }
         } else {
             int u = isHovered() ? hoverU : normalU;
             int v = isHovered() ? hoverV : normalV;
