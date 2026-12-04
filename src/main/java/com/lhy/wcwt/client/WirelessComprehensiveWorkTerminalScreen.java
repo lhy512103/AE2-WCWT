@@ -16,7 +16,12 @@ import appeng.core.network.serverbound.InventoryActionPacket;
 import appeng.helpers.InventoryAction;
 import appeng.menu.slot.AppEngSlot;
 import appeng.client.gui.widgets.ActionButton;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import appeng.client.gui.widgets.AETextField;
 import appeng.client.gui.widgets.AECheckbox;
@@ -54,6 +59,7 @@ import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.config.WcwtClientConfig;
 import com.lhy.wcwt.helpers.WcwtWirelessFeatures;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.client.gui.WcwtGuiItemBatch;
 import com.lhy.wcwt.client.gui.panels.*;
 import com.lhy.wcwt.client.gui.widgets.*;
 import com.lhy.wcwt.client.gui.widgets.IconButton;
@@ -92,6 +98,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.locale.Language;
@@ -441,6 +448,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private static final int PATTERN_MANAGEMENT_HEADER_ROW_H = 18;
     /** 样板管理列表中，单个供应器每行最多显示的样板槽列数。 */
     private static final int PATTERN_MANAGEMENT_COLS = 9;
+    private final WcwtGuiItemBatch patternManagementItemBatch = new WcwtGuiItemBatch();
+    private final ItemStack[] patternManagementRowIcons = new ItemStack[PATTERN_MANAGEMENT_COLS];
+    private final boolean[] patternManagementBatchedIcons = new boolean[PATTERN_MANAGEMENT_COLS];
     /** 样板槽底图为 {@code wcwt_management.png} 单格 18×18（{@link #PATTERN_MANAGEMENT_SLOT_BG_SIZE}）。 */
     private static final int PATTERN_MANAGEMENT_SLOT_BG_SIZE = 18;
     /** 悬停 / 点击 / 高亮判定区域：16×16，居中落在底图内。 */
@@ -5137,50 +5147,59 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private void renderPatternManagementSlots(GuiGraphics guiGraphics, PatternManagementSlotsRow row, int rowY,
                                               int mouseX, int mouseY) {
-        for (int col = 0; col < row.slots().size(); col++) {
+        int startX = patternManagementPage.left();
+        int panelRight = startX + patternManagementPage.width();
+        int columns = Math.min(row.slots().size(),
+                Math.ceilDiv(Math.max(0, patternManagementPage.width()), PATTERN_MANAGEMENT_SLOT_STEP));
+        int y = rowY + PATTERN_MANAGEMENT_SLOT_Y_OFFSET;
+        int cropTop = y <= patternManagementListTop() ? 1 : 0;
+        int cropBottom = y + PATTERN_MANAGEMENT_SLOT_BG_SIZE >= patternManagementListTop()
+                + patternManagementListHeight() ? 1 : 0;
+        int clipTop = y + cropTop;
+        int clipBottom = y + PATTERN_MANAGEMENT_SLOT_BG_SIZE - cropBottom;
+        int iconY = patternManagementSlotHitMinY(y);
+        if (columns > 0) {
+            renderPatternManagementSlotBackgrounds(guiGraphics, startX, panelRight, y, clipTop, clipBottom, columns);
+        }
+
+        try {
+            for (int col = 0; col < columns; col++) {
+                int slot = row.slots().get(col);
+                var stack = slot < 0 ? ItemStack.EMPTY : getPatternProviderSlotDisplayStack(row.entry(), slot);
+                var icon = stack.isEmpty() ? ItemStack.EMPTY : getPatternDisplayStack(stack);
+                int x = startX + col * PATTERN_MANAGEMENT_SLOT_STEP;
+                int iconX = patternManagementSlotHitMinX(x);
+                patternManagementRowIcons[col] = icon;
+                patternManagementBatchedIcons[col] = !icon.isEmpty()
+                        && iconY >= clipTop && iconY + PATTERN_MANAGEMENT_SLOT_HIT_SIZE <= clipBottom
+                        && iconX >= x && iconX + PATTERN_MANAGEMENT_SLOT_HIT_SIZE <= panelRight
+                        && patternManagementItemBatch.add(guiGraphics, icon, iconX, iconY);
+            }
+        } finally {
+            patternManagementItemBatch.flush(guiGraphics);
+        }
+
+        for (int col = 0; col < columns; col++) {
             int slot = row.slots().get(col);
-            int x = patternManagementPage.left() + col * PATTERN_MANAGEMENT_SLOT_STEP;
-            int y = rowY + PATTERN_MANAGEMENT_SLOT_Y_OFFSET;
-            int panelRight = patternManagementPage.left() + patternManagementPage.width();
-            int drawW = Math.min(PATTERN_MANAGEMENT_SLOT_BG_SIZE, panelRight - x);
-            if (drawW <= 0) {
-                continue;
+            int x = startX + col * PATTERN_MANAGEMENT_SLOT_STEP;
+            var icon = patternManagementRowIcons[col];
+            if (slot < 0 || !icon.isEmpty()) {
+                int clipRight = Math.min(x + PATTERN_MANAGEMENT_SLOT_BG_SIZE, panelRight);
+                guiGraphics.enableScissor(leftPos + x, topPos + clipTop, leftPos + clipRight, topPos + clipBottom);
+                try {
+                    int iconX = patternManagementSlotHitMinX(x);
+                    if (slot < 0) {
+                        renderPatternManagementHiddenSlotCount(guiGraphics, row, iconX, iconY);
+                    } else {
+                        if (!patternManagementBatchedIcons[col]) {
+                            guiGraphics.renderItem(icon, iconX, iconY);
+                        }
+                        guiGraphics.renderItemDecorations(font, icon, iconX, iconY);
+                    }
+                } finally {
+                    guiGraphics.disableScissor();
+                }
             }
-            int cropTop = y <= patternManagementListTop() ? 1 : 0;
-            int cropBottom = y + PATTERN_MANAGEMENT_SLOT_BG_SIZE >= patternManagementListTop()
-                    + patternManagementListHeight() ? 1 : 0;
-            int drawH = PATTERN_MANAGEMENT_SLOT_BG_SIZE - cropTop - cropBottom;
-            if (drawH <= 0) {
-                continue;
-            }
-            guiGraphics.blit(WCWT_MANAGEMENT_TEXTURE, x, y + cropTop, 0, cropTop,
-                    drawW, drawH,
-                    256, 256);
-            int scissorX = leftPos + x;
-            int scissorY = topPos + y + cropTop;
-            guiGraphics.enableScissor(scissorX, scissorY, scissorX + drawW, scissorY + drawH);
-            ItemStack stack = slot < 0 ? ItemStack.EMPTY : getPatternProviderSlotDisplayStack(row.entry(), slot);
-            if (!stack.isEmpty()) {
-                ItemStack displayStack = getPatternDisplayStack(stack);
-                int ix = patternManagementSlotHitMinX(x);
-                int iy = patternManagementSlotHitMinY(y);
-                guiGraphics.renderItem(displayStack, ix, iy);
-                guiGraphics.renderItemDecorations(font, displayStack, ix, iy);
-            }
-            if (slot < 0) {
-                int hiddenSlots = Math.max(0, row.entry().inventorySize() - row.entry().slots().size());
-                String count = Integer.toString(hiddenSlots);
-                var pose = guiGraphics.pose();
-                pose.pushPose();
-                pose.translate(
-                        patternManagementSlotHitMinX(x) + PATTERN_MANAGEMENT_SLOT_HIT_SIZE,
-                        patternManagementSlotHitMinY(y) - 1,
-                        0);
-                pose.scale(PATTERN_MANAGEMENT_BADGE_SCALE, PATTERN_MANAGEMENT_BADGE_SCALE, 1.0F);
-                guiGraphics.drawString(font, count, -font.width(count), 0, 0xFFFFFF, true);
-                pose.popPose();
-            }
-            guiGraphics.disableScissor();
             if (isMouseOverPatternManagementSlot(mouseX, mouseY, x, y)) {
                 renderPatternManagementSlotHighlight(guiGraphics, x, y);
             }
@@ -5195,6 +5214,38 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 && (row.slots().contains(0) || row.slots().contains(-1))) {
             renderPatternManagementHighlightButton(guiGraphics, slotRowButton(patternManagementHighlightButton, rowY));
         }
+    }
+
+    private static void renderPatternManagementSlotBackgrounds(GuiGraphics graphics, int startX, int panelRight,
+                                                                int rowY, int top, int bottom, int columns) {
+        RenderSystem.setShaderTexture(0, WCWT_MANAGEMENT_TEXTURE);
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        var matrix = graphics.pose().last().pose();
+        var vertices = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        float v0 = (top - rowY) / 256.0F;
+        float v1 = (bottom - rowY) / 256.0F;
+        for (int col = 0; col < columns; col++) {
+            int left = startX + col * PATTERN_MANAGEMENT_SLOT_STEP;
+            int right = Math.min(left + PATTERN_MANAGEMENT_SLOT_BG_SIZE, panelRight);
+            float u1 = (right - left) / 256.0F;
+            vertices.addVertex(matrix, left, top, 0).setUv(0, v0);
+            vertices.addVertex(matrix, left, bottom, 0).setUv(0, v1);
+            vertices.addVertex(matrix, right, bottom, 0).setUv(u1, v1);
+            vertices.addVertex(matrix, right, top, 0).setUv(u1, v0);
+        }
+        BufferUploader.drawWithShader(vertices.buildOrThrow());
+    }
+
+    private void renderPatternManagementHiddenSlotCount(GuiGraphics graphics, PatternManagementSlotsRow row,
+                                                        int iconX, int iconY) {
+        int hiddenSlots = Math.max(0, row.entry().inventorySize() - row.entry().slots().size());
+        String count = Integer.toString(hiddenSlots);
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(iconX + PATTERN_MANAGEMENT_SLOT_HIT_SIZE, iconY - 1, 0);
+        pose.scale(PATTERN_MANAGEMENT_BADGE_SCALE, PATTERN_MANAGEMENT_BADGE_SCALE, 1.0F);
+        graphics.drawString(font, count, -font.width(count), 0, 0xFFFFFF, true);
+        pose.popPose();
     }
 
     private ItemStack getPatternDisplayStack(ItemStack patternStack) {
