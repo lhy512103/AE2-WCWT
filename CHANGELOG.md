@@ -28,6 +28,7 @@
 22. Optimized: Batch pattern slot backgrounds and flat item icons while preserving clipped icons, tooltips, and highlights.
 23. Optimized: Reuse pattern management layout, sorting, and search text until their inputs change.
 24. Optimized: Skip unchanged provider snapshots during searches and subscription renewals, and apply provider updates received while a secondary screen is open.
+25. Fixed: Preserve Neo ECO AE's exact inventory amounts so infinite resource cells consistently display infinity.
 
 ### 中文
 
@@ -55,6 +56,7 @@
 22. 优化：批量绘制样板槽底图和图标，保留裁切、提示和高亮。
 23. 优化：缓存样板管理区布局、排序和搜索文本。
 24. 优化：减少搜索和定期刷新时的重复样板同步，返回终端后应用子界面期间收到的更新。
+25. 修复：生态无限元件库存数量在无穷和普通数字之间跳变。
 
 ## v1.3.12
 

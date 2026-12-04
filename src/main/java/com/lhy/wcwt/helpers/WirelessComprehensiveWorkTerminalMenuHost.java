@@ -33,6 +33,7 @@ import appeng.util.inv.InternalInventoryHost;
 import appeng.util.inv.SupplierInternalInventory;
 import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.api.IPatternCachingHost;
+import com.lhy.wcwt.compat.NeoEcoApiCompat;
 import de.mari_023.ae2wtlib.api.AE2wtlibComponents;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
 import de.mari_023.ae2wtlib.api.terminal.WTMenuHost;
@@ -193,7 +194,9 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         // 样板管理区之外，主物品展示区依赖 AE2 的增量仓库同步。
         // 这里若按 ItemStack 引用缓存底层库存，在量子桥/WAP/链接状态切换时可能继续指向旧网格，
         // 导致仓库视图刷新滞后，直到重开菜单才恢复。
-        this.quantumAwareStorage = new TimedStorage(new SupplierStorage(this::getDynamicQuantumAwareStorage));
+        var dynamicStorage = new SupplierStorage(this::getDynamicQuantumAwareStorage);
+        // ECO unwraps AE2's SupplierStorage to read exact amounts and share the grid's inventory snapshots.
+        this.quantumAwareStorage = NeoEcoApiCompat.isAvailable() ? dynamicStorage : new TimedStorage(dynamicStorage);
 
         // 初始化缠绕态奇点槽（单槽，叠加上限 1）
         this.singularityInv = new SupplierInternalInventory<>(
