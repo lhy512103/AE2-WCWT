@@ -492,21 +492,28 @@ public final class WcwtPracticeClientTest {
         return true;
     }
 
-    private static void openExactRecipe(WcwtPracticeStep step) throws Exception {
-        var id = WcwtPracticeRecipeView.recipeId(WcwtPracticeRecipeView.ingredient(step));
+    static void openExactRecipe(WcwtPracticeStep step) throws Exception {
+        openSmeltingRecipe(WcwtPracticeRecipeView.recipeId(WcwtPracticeRecipeView.ingredient(step)));
+    }
+
+    static void openSmeltingRecipe(net.minecraft.resources.ResourceLocation id) throws ReflectiveOperationException {
         if (ModList.get().isLoaded("emi")) {
             var recipe = EmiApi.getRecipeManager().getRecipe(id);
             check(recipe != null, "Test smelting recipe is unavailable in EMI");
-            EmiApi.focusRecipe(recipe);
+            EmiApi.displayRecipe(recipe);
         } else {
-            var internal = Class.forName("mezz.jei.common.Internal");
-            var runtime = (mezz.jei.api.runtime.IJeiRuntime) internal.getMethod("getJeiRuntime").invoke(null);
-            var manager = runtime.getRecipeManager();
-            var recipe = manager.createRecipeLookup(RecipeTypes.SMELTING).get()
-                    .filter(r -> r.id().equals(id)).findFirst().orElseThrow();
-            var gui = (RecipesGui) runtime.getGuiRuntime().getRecipesGui();
-            gui.showRecipes(manager.getRecipeCategory(RecipeTypes.SMELTING), List.of(recipe), List.of());
+            openJeiSmeltingRecipe(id);
         }
+    }
+
+    private static void openJeiSmeltingRecipe(net.minecraft.resources.ResourceLocation id) throws ReflectiveOperationException {
+        var internal = Class.forName("mezz.jei.common.Internal");
+        var runtime = (mezz.jei.api.runtime.IJeiRuntime) internal.getMethod("getJeiRuntime").invoke(null);
+        var manager = runtime.getRecipeManager();
+        var recipe = manager.createRecipeLookup(RecipeTypes.SMELTING).get()
+                .filter(r -> r.id().equals(id)).findFirst().orElseThrow();
+        var gui = (RecipesGui) runtime.getGuiRuntime().getRecipesGui();
+        gui.showRecipes(manager.getRecipeCategory(RecipeTypes.SMELTING), List.of(recipe), List.of());
     }
 
     private static Rect2i assertFocus(net.minecraft.client.gui.screens.Screen screen) {
@@ -569,7 +576,7 @@ public final class WcwtPracticeClientTest {
                 && s.getContainerSlot() == i && s.isActive()).findFirst().orElseThrow();
     }
 
-    private static void clickSlot(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, Slot slot) throws Exception {
+    static void clickSlot(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, Slot slot) throws Exception {
         click(mc, terminal.getGuiLeft() + slot.x + 8, terminal.getGuiTop() + slot.y + 8);
     }
 
@@ -588,7 +595,7 @@ public final class WcwtPracticeClientTest {
         click(mc, button.getX() + button.getWidth() / 2, button.getY() + button.getHeight() / 2);
     }
 
-    private static void clickWidget(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
+    static void clickWidget(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
         var widget = (AbstractWidget) field(terminal, key);
         click(mc, widget.getX() + widget.getWidth() / 2, widget.getY() + widget.getHeight() / 2);
     }
@@ -607,11 +614,11 @@ public final class WcwtPracticeClientTest {
         return rect.getY() + rect.getHeight() / 2;
     }
 
-    private static void clickRect(Minecraft mc, Rect2i rect) throws Exception {
+    static void clickRect(Minecraft mc, Rect2i rect) throws Exception {
         click(mc, centerX(rect), centerY(rect));
     }
 
-    private static void click(Minecraft mc, int x, int y) throws Exception {
+    static void click(Minecraft mc, int x, int y) throws Exception {
         move(mc, x, y);
         pressMouse(mc, GLFW.GLFW_PRESS);
         pressMouse(mc, GLFW.GLFW_RELEASE);
@@ -645,7 +652,7 @@ public final class WcwtPracticeClientTest {
         }
     }
 
-    private static Object field(Object owner, String key) throws Exception {
+    static Object field(Object owner, String key) throws Exception {
         var field = owner.getClass().getDeclaredField(key);
         field.setAccessible(true);
         return field.get(owner);

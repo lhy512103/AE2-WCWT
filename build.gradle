@@ -341,8 +341,10 @@ sourceSets.test {
     runtimeClasspath += sourceSets.main.compileClasspath
 }
 
-if (providers.gradleProperty('wcwtPracticeTest').isPresent()) {
-    def testRoot = providers.gradleProperty('wcwtPracticeTest').get()
+def practiceRun = providers.gradleProperty('wcwtPracticeTest')
+def uploadRun = providers.gradleProperty('wcwtUploadTest')
+if (practiceRun.isPresent() || uploadRun.isPresent()) {
+    def testRoot = practiceRun.orElse(uploadRun).get()
     def basic = providers.gradleProperty('wcwtPracticeBasic').isPresent()
     // Exercise the release mod with real AE2 and recipe-viewer implementations in a fresh world.
     def practiceMods = ['appliedenergistics2', 'guideme', 'ae2wtlib']
@@ -358,18 +360,36 @@ if (providers.gradleProperty('wcwtPracticeTest').isPresent()) {
         }
     }
     neoForge.mods.named(mod_id).configure { sourceSet sourceSets.practiceTest }
-    neoForge.runs.named('client').configure {
-        gameDirectory = file("build/practice-test/" + testRoot + (basic ? "/basic" : "/jei"))
-        jvmArguments.add('-Dwcwt.practiceTest=true')
-        jvmArguments.add("-Dwcwt.practiceBasic=" + basic)
-        if (!basic) {
+    if (uploadRun.isPresent()) {
+        def uploadRoot = file("build/upload-test/" + testRoot)
+        def port = providers.gradleProperty('wcwtUploadTestPort').getOrElse('0')
+        ['client', 'clientEMI'].each { name ->
+            neoForge.runs.named(name).configure {
+                gameDirectory = new File(uploadRoot, 'client')
+                jvmArguments.addAll('-Dwcwt.uploadTest=true', "-Dwcwt.uploadTestPort=" + port,
+                        '-Dwcwt.debug.patternUpload=true')
+                programArguments.addAll('--width', '1280', '--height', '720')
+            }
+        }
+        neoForge.runs.named('server').configure {
+            gameDirectory = new File(uploadRoot, 'server')
+            jvmArguments.addAll('-Dwcwt.uploadTest=true', '-Dwcwt.debug.patternUpload=true')
+            programArguments.add('--nogui')
+        }
+    } else {
+        neoForge.runs.named('client').configure {
+            gameDirectory = file("build/practice-test/" + testRoot + (basic ? "/basic" : "/jei"))
+            jvmArguments.add('-Dwcwt.practiceTest=true')
+            jvmArguments.add("-Dwcwt.practiceBasic=" + basic)
+            if (!basic) {
+                programArguments.addAll('--width', '1280', '--height', '720')
+            }
+        }
+        neoForge.runs.named('clientEMI').configure {
+            gameDirectory = file("build/practice-test/" + testRoot + "/emi")
+            jvmArguments.add('-Dwcwt.practiceTest=true')
             programArguments.addAll('--width', '1280', '--height', '720')
         }
-    }
-    neoForge.runs.named('clientEMI').configure {
-        gameDirectory = file("build/practice-test/" + testRoot + "/emi")
-        jvmArguments.add('-Dwcwt.practiceTest=true')
-        programArguments.addAll('--width', '1280', '--height', '720')
     }
 }
 

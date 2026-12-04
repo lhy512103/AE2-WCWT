@@ -109,6 +109,8 @@ On the first terminal open, choose **Start Practice** to enter a furnished pract
 
 On Windows, run `./src/practiceTest/run-practice-tests.ps1` from the project root to exercise the lesson in fresh NeoForge single-player worlds with JEI, with EMI, and without either viewer or ExtendedAE Plus.
 
+Run `./src/practiceTest/run-upload-tests.ps1` to verify Provider Search timing and ExtendedAE Plus automatic uploads with a Chinese client in both single-player and a local dedicated server. Pass `-Viewer EMI` to use EMI instead of JEI.
+
 ### 1. Main repository view
 
 - Displays items, fluids, and other ME key types

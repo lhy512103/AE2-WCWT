@@ -7,6 +7,7 @@ import appeng.helpers.patternprovider.PatternContainer;
 import appeng.util.inv.filter.IAEItemFilter;
 import com.extendedae_plus.network.ReturnLastPatternC2SPacket;
 import com.lhy.wcwt.compat.JecSearchCompat;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -20,12 +21,20 @@ public final class PlusEncodingUpload {
     }
 
     public static UniqueUploadResult uploadUniqueMatch(ServerPlayer player, @Nullable IGrid grid,
-                                                       ItemStack encodedPattern, @Nullable String searchText) {
-        return uploadToNameGroup(player, grid, encodedPattern, PlusMapping.resolveProviderSearchKey(searchText), true);
+                                                       ItemStack encodedPattern, @Nullable String searchText,
+                                                       List<Component> localizedProviderMatches) {
+        return uploadToNameGroup(player, grid, encodedPattern, PlusMapping.resolveProviderSearchKey(searchText), true,
+                localizedProviderMatches);
     }
 
     public static UniqueUploadResult uploadToNameGroup(ServerPlayer player, @Nullable IGrid grid,
                                                        ItemStack encodedPattern, String query, boolean rememberUpload) {
+        return uploadToNameGroup(player, grid, encodedPattern, query, rememberUpload, List.of());
+    }
+
+    private static UniqueUploadResult uploadToNameGroup(ServerPlayer player, @Nullable IGrid grid,
+                                                        ItemStack encodedPattern, String query, boolean rememberUpload,
+                                                        List<Component> localizedProviderMatches) {
         if (player == null || grid == null || encodedPattern == null || encodedPattern.isEmpty()
                 || !PatternDetailsHelper.isEncodedPattern(encodedPattern)) {
             return UniqueUploadResult.of(Status.NO_MATCH);
@@ -36,9 +45,19 @@ public final class PlusEncodingUpload {
         List<PatternContainer> providers = PlusPatternUploadApi.listAvailableProvidersFromGrid(grid);
         List<PatternContainer> matches = new ArrayList<>();
         String targetName = null;
+        Component localizedName = null;
         for (PatternContainer provider : providers) {
             String name = PlusMapping.getProviderDisplayName(provider);
-            if (!JecSearchCompat.contains(name, query)) {
+            var group = localizedProviderMatches.isEmpty() ? null : provider.getTerminalGroup();
+            // The client searches translated labels. Recheck each name against live, accessible providers.
+            boolean localizedMatch = group != null && localizedProviderMatches.contains(group.name());
+            if (localizedMatch) {
+                if (localizedName != null && !localizedName.equals(group.name())) {
+                    return UniqueUploadResult.of(Status.AMBIGUOUS);
+                }
+                localizedName = group.name();
+            }
+            if (!localizedMatch && !JecSearchCompat.contains(name, query)) {
                 continue;
             }
             if (targetName == null) {
@@ -48,7 +67,7 @@ public final class PlusEncodingUpload {
             }
             matches.add(provider);
         }
-        if (matches.isEmpty() || targetName == null) {
+        if (targetName == null || (localizedName == null && !localizedProviderMatches.isEmpty())) {
             return UniqueUploadResult.of(Status.NO_MATCH);
         }
         ItemStack remaining = encodedPattern.copy();

@@ -24,6 +24,7 @@
 18. Fixed: Clear practice equipment and supplies when leaving or restarting a lesson so used items do not spill into the room.
 19. Improved: Use draggable, single-action practice hints with spotlights and arrows across the terminal and recipe viewers, and let players revisit individual chapters.
 20. Added: A client and wireless terminal setting for filling Provider Search on recipe transfer, disabled by default.
+21. Fixed: Unique provider auto-upload works when the client and dedicated server display provider names in different languages.
 
 ### 中文
 
@@ -47,6 +48,7 @@
 18. 修复：清理退出或重开教学时的设备和材料，防止练习物品掉落。
 19. 优化：实操提示可拖动并逐步聚焦终端与配方界面的目标，支持选择章节复习。
 20. 新增：拉取配方时填入供应器搜索词的设置，默认关闭。
+21. 修复：客户端与专用服务器语言不同时，唯一匹配的供应器无法自动上传。
 
 ## v1.3.12
 
