@@ -77,6 +77,9 @@ import com.lhy.wcwt.network.ToolkitNetworkToolDepositPacket;
 import com.lhy.wcwt.network.ToolkitMemorySlotPacket;
 import com.lhy.wcwt.network.CycleProcessingOutputPacket;
 import com.lhy.wcwt.network.WirelessSettingsPacket;
+import com.lhy.wcwt.network.WcwtPracticePacket;
+import com.lhy.wcwt.practice.WcwtPracticeStep;
+import com.lhy.wcwt.client.gui.WcwtPracticeGuideScreen;
 import com.lhy.wcwt.util.PatternUploadMetadata;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu.WcwtActivatableSlot;
@@ -260,6 +263,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private OtherTypesDisplayButton otherTypesDisplayButton;
     private TopActionButton muteButton;
     private TopActionButton onboardingGuideButton;
+    private WcwtPracticePacket.State appliedPracticeState;
     private TopActionButton wirelessTerminalSettingsButton;
     private TopActionButton magnetCardMenuButton;
     private TopActionButton trashButton;
@@ -850,7 +854,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         onboardingGuideButton = new TopActionButton(TUTORIAL_GUIDE_ICON, 0, 0, 10, 10, 10, 10,
                 Component.translatable("gui.wcwt.top_action.guide"),
-                btn -> startOnboardingTopic(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN, true));
+                btn -> openPracticeGuide());
         widgets.add("onboardingGuideButton", onboardingGuideButton);
 
         wirelessTerminalSettingsButton = new TopActionButton(AE2_STATES_TEXTURE, 32, 65, 16, 15, 256, 256,
@@ -1267,10 +1271,14 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         installToolkitMemoryOverlayRenderable();
         initCollapsedProcessingMultiplierButtons();
         updateManualWorkspaceUi();
-        if (!onboardingOverlay.isActive()
-                && !WcwtClientConfig.hasSeenGuideTopic(
-                        com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN.id())) {
-            startOnboardingTopic(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN, false);
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        if (!WcwtPracticeClient.inRoom() && !onboardingOverlay.isActive()
+                && !WcwtClientConfig.hasSeenGuideTopic("practice_intro")) {
+            openPracticeGuide();
         }
     }
 
@@ -2241,6 +2249,13 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void handleEncodePatternButton() {
+        if (WcwtPracticeClient.inRoom()) {
+            setFocused(null);
+            var practice = WcwtPracticeClient.state();
+            PacketDistributor.sendToServer(new EncodePatternPacket(patternEncodingMode,
+                    patternManagementUploadEnabled, practice.target(), true));
+            return;
+        }
         if (PlusPresence.available() && Screen.hasShiftDown()) {
             PlusMappingClient.requestReturnLastPattern();
             if (encodePatternButton != null) {
@@ -2288,6 +2303,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         String normalized = rawKey.trim();
         if (normalized.isEmpty()) {
             return "";
+        }
+        if (WcwtPracticeClient.inRoom()) {
+            return WcwtPracticeClient.resolveSearch(normalized);
         }
         String resolved = ExtendedAePlusUploadCompat.resolveProviderSearchKey(normalized);
         return resolved == null || resolved.isBlank() ? normalized : resolved.trim();
@@ -2922,7 +2940,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         updatePatternEncodingSlots();
         syncPatternManagementSearchFromEncodedPatternSlot();
         String transferredSearch = menu.takeTransferredProviderSearchKey();
-        if (patternManageSearchField != null && transferredSearch != null
+        if (WcwtPracticeClient.inRoom()) {
+            syncPracticeSearch();
+        } else if (patternManageSearchField != null && transferredSearch != null
                 && (patternManagementUploadEnabled || WcwtClientConfig.autoFillPatternProviderSearchWhenUploadDisabled())) {
             patternManageSearchField.setValue(transferredSearch);
         }
@@ -3192,7 +3212,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         patternProviders.clear();
         patternProviders.addAll(entries);
         String incomingResolvedSearchText = resolvedSearchText == null ? "" : resolvedSearchText.trim();
-        if (!incomingResolvedSearchText.isEmpty() || currentPatternManagementSearchText().trim().isEmpty()) {
+        if (WcwtPracticeClient.inRoom()) {
+            resolvedPatternManagementSearchText = resolveClientProviderSearchText(currentPatternManagementSearchText());
+        } else if (!incomingResolvedSearchText.isEmpty() || currentPatternManagementSearchText().trim().isEmpty()) {
             resolvedPatternManagementSearchText = incomingResolvedSearchText;
         }
         logPatternUploadDebug("client provider list received entries={}, searchField={}, resolvedSearchText={}, storedResolved={}",
@@ -6075,6 +6097,17 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         int relX = (int) Math.round(mouseX - leftPos);
         int relY = (int) Math.round(mouseY - topPos);
 
+        if (WcwtPracticeClient.inRoom()) {
+            if (inRect(relX, relY, patternManagementAddButton)) {
+                PacketDistributor.sendToServer(new WcwtPracticePacket.Request(WcwtPracticePacket.Action.MAP, false,
+                        currentPatternManagementSearchText(), patternManageMappingField.getValue()));
+                return true;
+            }
+            if (inRect(relX, relY, patternManagementDeleteButton) || inRect(relX, relY, patternManagementReloadButton)
+                    || inRect(relX, relY, patternManagementCancelButton)) {
+                return true;
+            }
+        }
         if (inRect(relX, relY, patternManagementAddButton)) {
             playPatternManagementClickSound();
             String searchText = patternManageSearchField != null ? patternManageSearchField.getValue() : "";
@@ -6748,8 +6781,30 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         onboardingOverlay.openTopic(topic, playSound);
     }
 
+    private void openPracticeGuide() {
+        WcwtClientConfig.markGuideTopicSeen("practice_intro");
+        minecraft.setScreen(new WcwtPracticeGuideScreen(this,
+                () -> startOnboardingTopic(com.lhy.wcwt.client.gui.WcwtOnboardingOverlay.GuideTopic.MAIN, true)));
+    }
+
+    private void syncPracticeSearch() {
+        var current = WcwtPracticeClient.state();
+        if (patternManageSearchField == null || current.equals(appliedPracticeState)) {
+            return;
+        }
+        appliedPracticeState = current;
+        if (current.search().equals(patternManageSearchField.getValue())) {
+            onPatternManagementSearchChanged();
+        } else {
+            patternManageSearchField.setValue(current.search());
+        }
+        if (current.step() == WcwtPracticeStep.TRANSFER_AGAIN) {
+            clearPatternManagementMappingField();
+        }
+    }
+
     private void maybeTriggerExtendedUiGuide(IExtendedUIHost.ExtendedUIType newType) {
-        if (onboardingOverlay.isActive() || newType == IExtendedUIHost.ExtendedUIType.NONE) {
+        if (WcwtPracticeClient.inRoom() || onboardingOverlay.isActive() || newType == IExtendedUIHost.ExtendedUIType.NONE) {
             return;
         }
         var topic = switch (newType) {
@@ -6857,9 +6912,104 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     void renderOnboardingOverlayPost(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if (onboardingOverlay.isActive()) {
+        if (WcwtPracticeClient.inRoom()) {
+            renderPracticeGuide(guiGraphics);
+        } else if (onboardingOverlay.isActive()) {
             onboardingOverlay.render(guiGraphics, this.font, this.width, this.height, mouseX, mouseY);
         }
+    }
+
+    private void renderPracticeGuide(GuiGraphics graphics) {
+        var practice = WcwtPracticeClient.state();
+        if (practice.step() == WcwtPracticeStep.INACTIVE) {
+            return;
+        }
+        Rect2i target = practiceTarget(practice.step());
+        var message = Component.translatable(practice.step().textKey());
+        int cardWidth = Math.min(width - 12, 236);
+        int x = target == null || target.getX() + target.getWidth() / 2 >= width / 2
+                ? 6 : width - cardWidth - 6;
+        var lines = font.split(message, cardWidth - 14);
+        int cardHeight = 34 + lines.size() * 10;
+        int y = target != null && target.getY() + target.getHeight() / 2 < height / 2
+                ? height - cardHeight - 5 : 5;
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 550);
+        graphics.fill(x, y, x + cardWidth, y + cardHeight, 0xF018202B);
+        graphics.renderOutline(x, y, cardWidth, cardHeight, 0xFFFFB950);
+        graphics.drawString(font, Component.translatable("gui.wcwt.practice.header"), x + 7, y + 6, 0xFFFFD483);
+        int lineY = y + 18;
+        for (var line : lines) {
+            graphics.drawString(font, line, x + 7, lineY, 0xFFF4F4F4, false);
+            lineY += 10;
+        }
+        if (!practice.target().isBlank()) {
+            graphics.drawString(font, Component.translatable("gui.wcwt.practice.target", practice.target()),
+                    x + 7, lineY + 3, 0xFF91F0AE, false);
+        } else {
+            graphics.drawString(font, Component.translatable("gui.wcwt.practice.hint"), x + 7, lineY + 3,
+                    0xFFB9C5D7, false);
+        }
+        if (target != null) {
+            graphics.renderOutline(target.getX(), target.getY(), target.getWidth(), target.getHeight(), 0xFFFFC45B);
+        }
+        pose.popPose();
+    }
+
+    @Nullable
+    private Rect2i practiceTarget(WcwtPracticeStep step) {
+        var log = appeng.api.stacks.AEItemKey.of(net.minecraft.world.item.Items.OAK_LOG);
+        return switch (step) {
+            case TAKE_LOG -> menu.slots.stream().filter(RepoSlot.class::isInstance).map(RepoSlot.class::cast)
+                    .filter(slot -> slot.getEntry() != null && log.equals(slot.getEntry().getWhat()))
+                    .findFirst().map(this::practiceSlot).orElse(null);
+            case RETURN_LOG -> inventoryPracticeSlot(net.minecraft.world.item.Items.OAK_LOG);
+            case FILL_INPUT, FILL_OUTPUT -> {
+                if (patternEncodingMode != EncodingMode.PROCESSING) {
+                    yield widgetRect(tabProcessing, 2);
+                }
+                boolean input = step == WcwtPracticeStep.FILL_INPUT;
+                yield menu.getCarried().isEmpty()
+                        ? inventoryPracticeSlot(input ? net.minecraft.world.item.Items.RAW_COPPER
+                                : net.minecraft.world.item.Items.COPPER_INGOT)
+                        : practiceSlot(menu.getSlots(input ? WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_INPUTS
+                                : WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_OUTPUTS).getFirst());
+            }
+            case ENCODE_MANUAL -> menu.getSlots(appeng.menu.SlotSemantics.BLANK_PATTERN).getFirst().hasItem()
+                    ? widgetRect(encodePatternButton, 2) : practiceSlot(menu.getSlots(appeng.menu.SlotSemantics.BLANK_PATTERN).getFirst());
+            case ENCODE_IRON, ENCODE_GOLD -> widgetRect(encodePatternButton, 2);
+            case UPLOAD_MANUAL -> practiceUploadTarget();
+            case ENABLE_UPLOAD -> practiceRect(patternManagementAutoUploadButton);
+            case SAVE_MAPPING -> patternManageMappingField.getValue().isBlank()
+                    ? practiceRect(patternManagementMappingFieldRect) : practiceRect(patternManagementAddButton);
+            case FINISHED, FINISHED_BASIC -> widgetRect(onboardingGuideButton, 2);
+            default -> null;
+        };
+    }
+
+    private Rect2i practiceUploadTarget() {
+        int scroll = patternManagementScrollbar == null ? 0 : patternManagementScrollbar.getCurrentScroll();
+        for (int row = 0; row < patternManagementVisibleRowCount(scroll); row++) {
+            if (patternManagementRows.get(scroll + row) instanceof PatternManagementHeaderRow) {
+                return practiceRect(rowButton(patternManagementUploadButton, patternManagementRowY(scroll, row)));
+            }
+        }
+        return practiceRect(patternManagementPage);
+    }
+
+    @Nullable
+    private Rect2i inventoryPracticeSlot(net.minecraft.world.item.Item item) {
+        return menu.slots.stream().filter(this::isPlayerInventorySlot).filter(slot -> slot.getItem().is(item))
+                .findFirst().map(this::practiceSlot).orElse(null);
+    }
+
+    private Rect2i practiceSlot(Slot slot) {
+        return new Rect2i(leftPos + slot.x - 2, topPos + slot.y - 2, 20, 20);
+    }
+
+    private Rect2i practiceRect(ExtendedPanelLayout.Rect rect) {
+        return new Rect2i(leftPos + rect.left() - 2, topPos + rect.top() - 2, rect.width() + 4, rect.height() + 4);
     }
 
     @Override

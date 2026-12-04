@@ -341,6 +341,34 @@ sourceSets.test {
     runtimeClasspath += sourceSets.main.compileClasspath
 }
 
+if (providers.gradleProperty('wcwtPracticeTest').isPresent()) {
+    def testRoot = providers.gradleProperty('wcwtPracticeTest').get()
+    def basic = providers.gradleProperty('wcwtPracticeBasic').isPresent()
+    // Exercise the release mod with real AE2 and recipe-viewer implementations in a fresh world.
+    def practiceMods = ['appliedenergistics2', 'guideme', 'ae2wtlib']
+    if (!basic) {
+        practiceMods += ['extendedae-plus', 'ex-pattern-provider-892005', 'glodium-957920']
+    }
+    configurations.localRuntime.dependencies.removeIf { !practiceMods.contains(it.name) }
+    configurations.clientLocalRuntime.dependencies.clear()
+    configurations.jeiRuntime.dependencies.removeIf { basic || it.group != 'mezz.jei' }
+    sourceSets {
+        practiceTest {
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        }
+    }
+    neoForge.mods.named(mod_id).configure { sourceSet sourceSets.practiceTest }
+    neoForge.runs.named('client').configure {
+        gameDirectory = file("build/practice-test/" + testRoot + (basic ? "/basic" : "/jei"))
+        jvmArguments.add('-Dwcwt.practiceTest=true')
+        jvmArguments.add("-Dwcwt.practiceBasic=" + basic)
+    }
+    neoForge.runs.named('clientEMI').configure {
+        gameDirectory = file("build/practice-test/" + testRoot + "/emi")
+        jvmArguments.add('-Dwcwt.practiceTest=true')
+    }
+}
+
 tasks.named('test', Test).configure {
     useJUnitPlatform()
 }

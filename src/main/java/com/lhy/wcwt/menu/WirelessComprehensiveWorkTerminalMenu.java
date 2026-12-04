@@ -115,6 +115,7 @@ import com.google.common.math.LongMath;
 
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
@@ -2470,6 +2471,26 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return null;
     }
 
+    public long practiceStoredLogs() {
+        var grid = getMenuGrid();
+        return grid == null ? 0 : grid.getStorageService().getCachedInventory().get(AEItemKey.of(Items.OAK_LOG));
+    }
+
+    public List<GenericStack> practiceEncodingInputs() {
+        return patternEncodingLogic == null || getPatternEncodingMode() != EncodingMode.PROCESSING
+                ? List.of() : Arrays.asList(copyConfigStacks(patternEncodingLogic.getEncodedInputInv()));
+    }
+
+    public List<GenericStack> practiceEncodingOutputs() {
+        return patternEncodingLogic == null || getPatternEncodingMode() != EncodingMode.PROCESSING
+                ? List.of() : Arrays.asList(copyConfigStacks(patternEncodingLogic.getEncodedOutputInv()));
+    }
+
+    public boolean practiceHasEncodedPattern() {
+        return PatternDetailsHelper.isEncodedPattern(getEncodedPatternSlot().getItem())
+                || getPatternCacheSlots().stream().anyMatch(slot -> PatternDetailsHelper.isEncodedPattern(slot.getItem()));
+    }
+
     private void addPatternEncodingSlots() {
         if (patternEncodingLogic == null) {
             return;
@@ -2692,6 +2713,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     private boolean tryUploadEncodedPattern(EncodingMode mode, ItemStack encodedPattern,
                                             @Nullable String resolvedProviderSearchText) {
+        if (getPlayer() instanceof ServerPlayer serverPlayer
+                && serverPlayer.level().dimension().equals(com.lhy.wcwt.practice.WcwtPractice.DIMENSION)) {
+            return com.lhy.wcwt.practice.WcwtPractice.upload(serverPlayer, encodedPattern, mode,
+                    resolvedProviderSearchText, practiceEncodingInputs(), practiceEncodingOutputs());
+        }
         if (mode != EncodingMode.PROCESSING) {
             var matrixUploadResult = uploadTargets.uploadToMatrix(encodedPattern);
             if (matrixUploadResult.state() == WcwtPatternUploadTargets.MatrixUploadState.UPLOADED
@@ -3642,6 +3668,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         var outputInv = patternEncodingLogic.getEncodedOutputInv();
         for (int i = 0; i < outputInv.size(); i++) {
             outputInv.setStack(i, i < outputs.size() ? outputs.get(i) : null);
+        }
+        if (getPlayer() instanceof ServerPlayer serverPlayer) {
+            com.lhy.wcwt.practice.WcwtPractice.onRecipeTransfer(serverPlayer, inputs, outputs, toCraftingGrid, mode);
         }
         broadcastChanges();
     }

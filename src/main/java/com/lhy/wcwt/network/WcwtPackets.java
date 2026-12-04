@@ -15,6 +15,10 @@ public class WcwtPackets {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(WcwtMod.MOD_ID);
+        registrar.playToServer(WcwtPracticePacket.Request.TYPE, WcwtPracticePacket.Request.CODEC,
+                WcwtPracticePacket.Request::handle);
+        registrar.playToClient(WcwtPracticePacket.State.TYPE, WcwtPracticePacket.State.CODEC,
+                com.lhy.wcwt.client.WcwtPracticeClient::receive);
         registrar.playToServer(OmniversalPatternTransferPacket.TYPE,
                 OmniversalPatternTransferPacket.STREAM_CODEC, OmniversalPatternTransferPacket::handle);
         

@@ -105,6 +105,10 @@ Crafting:
 
 ## Main Terminal UI
 
+On the first terminal open, choose **Start Practice** to enter a furnished practice room, or **View Interface Help** to look up the terminal controls and optional mod requirements. Practice uses a temporary terminal and supplies. The original inventory and location are restored on exit. The basic lesson covers ME storage and manual pattern upload. The recipe transfer and automatic upload lessons require ExtendedAE Plus and either JEI or EMI. Use the **?** button to reopen the guide, or use `/wcwt practice exit` from chat to return to your world.
+
+On Windows, run `./src/practiceTest/run-practice-tests.ps1` from the project root to exercise the lesson in fresh NeoForge single-player worlds with JEI, with EMI, and without either viewer or ExtendedAE Plus.
+
 ### 1. Main repository view
 
 - Displays items, fluids, and other ME key types

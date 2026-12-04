@@ -20,6 +20,7 @@
 14. Optimized: Redesigns the interactive onboarding guide into a compact AE2-style beveled popover with a directional pointer and 16 concise pinpoint steps (including a 4-step control-by-control ExtendedAE Plus mapping walkthrough), renders and intercepts input above JEI and EMI via NeoForge screen events so buttons overlapping recipe overlays always respond, and redraws the guide button icon in crisp white fitted cleanly inside the button frame.
 15. Added: Expands the interactive onboarding guide with a high-contrast amber outer border, live simulation demos (auto-toggling expanded vs. collapsed layouts, temporarily filling sample ExtendedAE Plus search and mapping fields with automatic restoration on exit, and showing demo strips even with empty inventories), first-time automatic triggers for both the main terminal and every extended panel (including the AdvancedAE direction editor, drive panel, toolkit, curios, cosmetic armor, toolbox, and resonating lightning coder), coverage of manual workbench substitutions and provider slot compacting, and a closing step showing where to reopen the guide.
 16. Improved: Show the supplier search term after recipe transfer and explain automatic upload failures and where the encoded pattern is stored.
+17. Added: A separate practice room that guides players through ME storage, manual pattern upload, automatic upload, and mapping repair, then restores their inventory and position.
 
 ### 中文
 
@@ -39,6 +40,7 @@
 14. 优化与修复：将新手指南重做为应用能源原生灰白浮雕风格的紧凑指向气泡并拆分为十六步逐控件简短引导，通过屏幕事件拦截输入并在配方管理器之上渲染以修复按钮重合区域无法点击的问题，同时将指南按钮图标改为白色并缩小至按钮内框以内。
 15. 新增与优化：为新手指南气泡叠加醒目暖金外框与实时模拟演示（自动切换折叠与完整界面对比、临时填入映射示例并在退出时自动还原、无物品无样板时显示演示条），新增首次打开终端及首次打开各扩展面板（含方向编辑器、驱动器、工具包、饰品、装饰盔甲、卡槽箱与谐振过载编码）时的自动单次触发引导，补全工作台物品流体替换与样板管理槽位合并等细节步骤并在末步提示重开入口。
 16. 优化：拉取配方后显示供应器搜索词，提示自动上传失败原因和样板去向。
+17. 新增：独立教学房间，实操存取物品、上传样板和修正映射，退出后恢复背包与位置。
 
 ## v1.3.12
 

@@ -30,7 +30,7 @@ public final class WcwtRecipeTransferCommon {
     }
 
     public static void updateEaepProviderSearchKey(Object recipeBase, @Nullable Recipe<?> recipe, EncodingMode mode) {
-        if (PlusPresence.available()) {
+        if (PlusPresence.available() && !com.lhy.wcwt.client.WcwtPracticeClient.inRoom()) {
             PlusRecipeMappingClient.captureJei(recipeBase, recipe, mode);
             showProviderSearchKey(mode);
         }
@@ -39,7 +39,7 @@ public final class WcwtRecipeTransferCommon {
     public static void updateEaepProviderSearchKey(Object recipeBase, @Nullable Recipe<?> recipe, EncodingMode mode,
                                                     ResourceLocation categoryId,
                                                     String categoryTitle) {
-        if (PlusPresence.available()) {
+        if (PlusPresence.available() && !com.lhy.wcwt.client.WcwtPracticeClient.inRoom()) {
             PlusRecipeMappingClient.captureCategory(
                     recipeBase, recipe, mode, categoryId, categoryTitle);
             showProviderSearchKey(mode);

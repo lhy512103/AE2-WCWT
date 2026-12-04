@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -70,6 +71,11 @@ public class ModClientSetup {
         if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen) {
             screen.renderOnboardingOverlayPost(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
         }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        WcwtPracticeClient.clear();
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
