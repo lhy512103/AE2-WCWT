@@ -29,6 +29,7 @@
 23. Optimized: Reuse pattern management layout, sorting, and search text until their inputs change.
 24. Optimized: Skip unchanged provider snapshots during searches and subscription renewals, and apply provider updates received while a secondary screen is open.
 25. Fixed: Preserve Neo ECO AE's exact inventory amounts so infinite resource cells consistently display infinity.
+26. Optimized: Update quantities in place, reuse the visible inventory when ranks change, and reduce the cost of sorting Neo ECO AE amounts.
 
 ### 中文
 
@@ -57,6 +58,7 @@
 23. 优化：缓存样板管理区布局、排序和搜索文本。
 24. 优化：减少搜索和定期刷新时的重复样板同步，返回终端后应用子界面期间收到的更新。
 25. 修复：生态无限元件库存数量在无穷和普通数字之间跳变。
+26. 优化：减少大量库存数量变动时的列表重排开销。
 
 ## v1.3.12
 
