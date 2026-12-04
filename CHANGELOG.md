@@ -26,6 +26,7 @@
 20. Added: A client and wireless terminal setting for filling Provider Search on recipe transfer, disabled by default.
 21. Fixed: Unique provider auto-upload works when the client and dedicated server display provider names in different languages.
 22. Optimized: Batch pattern slot backgrounds and flat item icons while preserving clipped icons, tooltips, and highlights.
+23. Optimized: Reuse pattern management layout, sorting, and search text until their inputs change.
 
 ### 中文
 
@@ -51,6 +52,7 @@
 20. 新增：拉取配方时填入供应器搜索词的设置，默认关闭。
 21. 修复：客户端与专用服务器语言不同时，唯一匹配的供应器无法自动上传。
 22. 优化：批量绘制样板槽底图和图标，保留裁切、提示和高亮。
+23. 优化：缓存样板管理区布局、排序和搜索文本。
 
 ## v1.3.12
 
