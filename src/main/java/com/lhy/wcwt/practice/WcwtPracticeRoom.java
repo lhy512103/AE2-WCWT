@@ -18,6 +18,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -54,6 +55,7 @@ record WcwtPracticeRoom(ServerLevel level, BlockPos origin) {
     }
 
     void build() {
+        clear();
         for (var pos : BlockPos.betweenClosed(origin.offset(2, 0, 2), origin.offset(13, 3, 13))) {
             int x = pos.getX() - origin.getX();
             int y = pos.getY() - origin.getY();
@@ -83,6 +85,18 @@ record WcwtPracticeRoom(ServerLevel level, BlockPos origin) {
         cell.insert(AEItemKey.of(Items.OAK_LOG), LOG_COUNT, Actionable.MODULATE, IActionSource.empty());
         cell.persist();
         drive.getInternalInventory().setItemDirect(0, cellStack);
+    }
+
+    void clear() {
+        level.getChunkAt(origin);
+        // Empty block entities before replacing them. AE2 and vanilla containers drop their contents on removal.
+        for (var pos : BlockPos.betweenClosed(origin.offset(2, 1, 2), origin.offset(13, 3, 13))) {
+            var entity = level.getBlockEntity(pos);
+            Clearable.tryClear(entity);
+            if (!level.isEmptyBlock(pos)) {
+                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            }
+        }
         clearDrops();
     }
 
@@ -115,7 +129,7 @@ record WcwtPracticeRoom(ServerLevel level, BlockPos origin) {
         player.teleportTo(level, origin.getX() + 6.5, origin.getY() + 1, origin.getZ() + 9.5, 180, 0);
     }
 
-    void clearDrops() {
+    private void clearDrops() {
         for (var item : level.getEntitiesOfClass(ItemEntity.class, bounds().inflate(1))) {
             item.discard();
         }

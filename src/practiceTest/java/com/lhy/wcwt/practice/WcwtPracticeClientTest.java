@@ -65,6 +65,7 @@ public final class WcwtPracticeClientTest {
     private static boolean done;
     private static Vec3 returnPosition;
     private static CompletableFuture<Set<AEItemKey>> patternOutputs;
+    private static CompletableFuture<Boolean> roomCleared;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -280,6 +281,8 @@ public final class WcwtPracticeClientTest {
                                 outputs.add(item);
                             }
                         }
+                        var furnace = (net.minecraft.world.Container) practice.getBlockEntity(room.providerPos().south());
+                        furnace.setItem(0, new ItemStack(Items.RAW_COPPER, 4));
                         return outputs;
                     });
                     clickWidget(mc, terminal, "onboardingGuideButton");
@@ -298,12 +301,22 @@ public final class WcwtPracticeClientTest {
             }
             case 22 -> {
                 if (restored(mc)) {
+                    var server = mc.getSingleplayerServer();
+                    roomCleared = server.submit(() -> {
+                        var level = server.getLevel(WcwtPractice.DIMENSION);
+                        var room = new WcwtPracticeRoom(level, new BlockPos(0, 80, 0));
+                        return level.isEmptyBlock(room.drive()) && level.isEmptyBlock(room.providerPos())
+                                && level.isEmptyBlock(room.providerPos().south())
+                                && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                                        room.bounds().inflate(1)).isEmpty();
+                    });
                     mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                     advance();
                 }
             }
             case 23 -> {
-                if (terminal != null) {
+                if (terminal != null && roomCleared.isDone()) {
+                    check(roomCleared.join(), "Used devices or loose supplies survived leaving practice");
                     clickWidget(mc, terminal, "onboardingGuideButton");
                     advance();
                 }
@@ -317,6 +330,9 @@ public final class WcwtPracticeClientTest {
             case 25 -> {
                 if (WcwtPracticeClient.inRoom() && state.step() == WcwtPracticeStep.TAKE_LOG) {
                     if (terminal != null) {
+                        check(providerNames(terminal).stream().noneMatch(WcwtPracticeRoom.SECOND_PROVIDER::equals),
+                                "Renamed provider survived re-entry");
+                        check(mc.player.getInventory().getItem(3).getCount() == 16, "Re-entry did not restock blank patterns");
                         clickWidget(mc, terminal, "onboardingGuideButton");
                         advance();
                     } else if (mc.screen == null) {

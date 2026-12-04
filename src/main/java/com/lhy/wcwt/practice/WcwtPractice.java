@@ -21,6 +21,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,6 +30,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -99,7 +101,6 @@ public final class WcwtPractice {
     }
 
     private static void prepare(ServerPlayer player, WcwtPracticeRoom room, CompoundTag session) {
-        room.level().getChunkAt(room.origin());
         room.build();
         player.setGameMode(GameType.ADVENTURE);
         room.provision(player);
@@ -115,8 +116,13 @@ public final class WcwtPractice {
             return false;
         }
         player.closeContainer();
-        if (player.level().dimension().equals(DIMENSION)) {
-            room(player, player.serverLevel()).clearDrops();
+        var practiceLevel = player.server.getLevel(DIMENSION);
+        if (practiceLevel != null) {
+            try {
+                room(player, practiceLevel).clear();
+            } catch (RuntimeException failure) {
+                WcwtMod.LOGGER.error("Could not clean up the WCWT practice room", failure);
+            }
         }
         player.getInventory().load(session.getList("Inventory", Tag.TAG_COMPOUND));
         player.getInventory().selected = session.getInt("Hotbar");
@@ -299,6 +305,15 @@ public final class WcwtPractice {
     @SubscribeEvent
     public static void onDamage(LivingIncomingDamageEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && session(player) != null) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPracticeDrop(EntityJoinLevelEvent event) {
+        if (event.getLevel().dimension().equals(DIMENSION)
+                && !event.loadedFromDisk() && event.getEntity() instanceof ItemEntity
+                && !event.getLevel().isClientSide()) {
             event.setCanceled(true);
         }
     }
