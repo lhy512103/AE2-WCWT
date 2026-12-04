@@ -2886,6 +2886,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return;
         }
         super.updateBeforeRender();
+        var deferredProviderList = menu.takeDeferredClientPatternProviderList();
+        if (deferredProviderList != null) {
+            updatePatternProviders(deferredProviderList.entries(), deferredProviderList.resolvedSearchText());
+        }
         if (multiplierButtons != null) {
             for (var btn : multiplierButtons) {
                 if (btn != null) {
@@ -3165,10 +3169,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (now - lastPatternProviderRefreshRequestMs < PATTERN_PROVIDER_REFRESH_DEBOUNCE_MS) {
             return;
         }
+        boolean forceSnapshot = !requestedPatternProviders;
         requestedPatternProviders = true;
         lastPatternProviderRefreshRequestMs = now;
         lastPatternProviderSubscriptionRequestMs = now;
-        requestPatternProviderList(true);
+        requestPatternProviderList(forceSnapshot);
     }
 
     private void keepPatternProviderSubscriptionAlive() {
@@ -3182,22 +3187,32 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
 
         lastPatternProviderSubscriptionRequestMs = now;
-        requestPatternProviderList(true);
+        requestPatternProviderList(false);
     }
 
     private void onPatternManagementSearchChanged() {
-        resolvedPatternManagementSearchText = resolveClientProviderSearchText(currentPatternManagementSearchText());
+        resolvedPatternManagementSearchTextForRequest();
         rebuildPatternManagementRows();
         patternProviderSlotLayoutDirty = true;
         refreshPatternProviders();
     }
 
-    private void requestPatternProviderList(boolean subscribe) {
+    private void requestPatternProviderList(boolean forceSnapshot) {
         if (DEBUG_FRAME_SYNC) {
             frameSyncProviderListRequests++;
         }
-        PacketDistributor.sendToServer(new PatternProviderListPacket.Request(
-                subscribe, resolvedPatternManagementSearchTextForRequest()));
+        String previousSearch = resolvedPatternManagementSearchText;
+        String resolvedSearch = resolvedPatternManagementSearchTextForRequest();
+        var connection = Minecraft.getInstance().getConnection();
+        if (!resolvedSearch.equals(previousSearch)) {
+            rebuildPatternManagementRows();
+            patternProviderSlotLayoutDirty = true;
+        }
+        if (!forceSnapshot && connection != null && connection.hasChannel(PatternProviderListPacket.Refresh.TYPE)) {
+            PacketDistributor.sendToServer(new PatternProviderListPacket.Refresh(menu.containerId));
+        } else {
+            PacketDistributor.sendToServer(new PatternProviderListPacket.Request(true, resolvedSearch));
+        }
     }
 
     private String currentPatternManagementSearchText() {
@@ -6233,19 +6248,17 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (!collapsedLayout && inRect(relX, relY, patternManagementReloadButton)) {
             playPatternManagementClickSound();
             ExtendedAePlusUploadCompat.loadRecipeTypeNames();
-            resolvedPatternManagementSearchText = resolveClientProviderSearchText(currentPatternManagementSearchText());
+            onPatternManagementSearchChanged();
             displayPatternManagementMessage(Component.translatable("gui.wcwt.pattern_management.mapping_reloaded"));
-            refreshPatternProviders();
             return true;
         }
         if (inRect(relX, relY, patternManagementDeleteButton)) {
             playPatternManagementClickSound();
             String mappingText = patternManageMappingField != null ? patternManageMappingField.getValue() : "";
             int removed = ExtendedAePlusUploadCompat.removeMappingsByCnValue(mappingText);
-            resolvedPatternManagementSearchText = resolveClientProviderSearchText(currentPatternManagementSearchText());
+            onPatternManagementSearchChanged();
             displayPatternManagementMessage(Component.translatable(
                     "gui.wcwt.pattern_management.mapping_deleted", removed));
-            refreshPatternProviders();
             clearPatternManagementMappingField();
             return true;
         }

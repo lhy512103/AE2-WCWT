@@ -10,6 +10,8 @@ import com.lhy.wcwt.compat.LightningTechCraftingUploadCompat;
 import com.lhy.wcwt.compat.NeoEcoApiCompat;
 import com.lhy.wcwt.compat.plus.PlusEncodingUpload;
 import com.lhy.wcwt.compat.plus.PlusPresence;
+import com.lhy.wcwt.config.WcwtServerConfig;
+import com.lhy.wcwt.network.PatternProviderListPacket;
 import com.lhy.wcwt.util.PatternProviderIds;
 import com.lhy.wcwt.util.PatternProviderSorts;
 import com.lhy.wcwt.util.PatternUploadMetadata;
@@ -120,14 +122,17 @@ final class WcwtPatternUploadTargets {
     }
 
     /**
-     * A cheap content hash used to skip pushing an unchanged provider list: provider count and sizes,
-     * plus slot, count and item-with-components of every non-empty slot. Nothing is copied or serialized.
+     * Hash the provider identity, display metadata and pattern contents without copying or serializing stacks.
      */
     long signature() {
         var providers = providers();
         long hash = 1469598103934665603L;
         hash = hash * 1099511628211L + providers.size();
+        hash = hash * 1099511628211L + WcwtServerConfig.maxSyncedSlotsPerProvider();
+        hash = hash * 1099511628211L + WcwtServerConfig.maxSyncedSlotsTotal();
         for (var provider : providers) {
+            hash = hash * 1099511628211L + PatternProviderIds.idOf(provider);
+            hash = hash * 1099511628211L + PatternProviderListPacket.providerMetadataHash(provider);
             InternalInventory inv = provider.getTerminalPatternInventory();
             if (inv == null) {
                 hash = hash * 1099511628211L + 17L;

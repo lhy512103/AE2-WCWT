@@ -305,6 +305,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     /** Set by management actions; the next {@code broadcastChanges} pushes one list for all of them. */
     private boolean pendingProviderListRefresh;
     @Nullable
+    private PatternProviderListPacket deferredClientProviderList;
+    @Nullable
     private String pendingProviderListSearchText;
     private boolean initializingMenu = true;
     private final ManualSmithingMenuBridge manualSmithingBridge;
@@ -2238,23 +2240,14 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
         if (isServerSide() && pendingProviderListRefresh && getPlayer() instanceof ServerPlayer serverPlayer) {
             pendingProviderListRefresh = false;
-            PacketDistributor.sendToPlayer(serverPlayer, PatternProviderListPacket.buildForPlayer(serverPlayer,
-                    pendingProviderListSearchText, uploadTargets.providers()));
-            lastSyncedProviderSignature = uploadTargets.signature();
+            sendPatternProviderList(serverPlayer, pendingProviderListSearchText, true);
             patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         }
         if (isServerSide() && getPlayer() instanceof ServerPlayer serverPlayer) {
             boolean shouldSyncProviders = shouldSyncPatternProviders(serverPlayer);
             if (shouldSyncProviders && patternProviderSyncCooldown <= 0) {
                 long stageStartNs = DEBUG_PERF ? System.nanoTime() : 0L;
-                // 内容签名去重：内容未变则跳过整包构建 + 序列化 + 发送，消除每秒重复推送上千样板的浪费。
-                long signature = uploadTargets.signature();
-                if (signature != lastSyncedProviderSignature) {
-                    PacketDistributor.sendToPlayer(serverPlayer,
-                            PatternProviderListPacket.buildForPlayer(serverPlayer, "", uploadTargets.providers()));
-                    lastSyncedProviderSignature = signature;
-                    didProviderSync = true;
-                }
+                didProviderSync = sendPatternProviderList(serverPlayer, "", false);
                 patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
                 if (DEBUG_PERF) {
                     providerSyncNs = System.nanoTime() - stageStartNs;
@@ -2346,36 +2339,53 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     public void requestPatternProviderSyncSubscription() {
-        requestPatternProviderSyncSubscription(true);
+        if (isServerSide() && getPlayer() instanceof ServerPlayer serverPlayer) {
+            renewPatternProviderSubscription(serverPlayer.serverLevel().getGameTime());
+        }
     }
 
-    public void requestPatternProviderSyncSubscription(boolean subscribe) {
-        if (!isServerSide() || !(getPlayer() instanceof ServerPlayer serverPlayer)) {
-            return;
-        }
-        long gameTime = serverPlayer.serverLevel().getGameTime();
-        if (!subscribe) {
-            lastPatternProviderRequestTick = gameTime;
-            return;
-        }
-        if (gameTime - lastPatternProviderRequestTick < 5L) {
-            patternProviderSyncSubscriptionUntilTick = Math.max(
-                    patternProviderSyncSubscriptionUntilTick,
-                    gameTime + PATTERN_PROVIDER_SYNC_SUBSCRIPTION_TICKS);
-            return;
-        }
-        lastPatternProviderRequestTick = gameTime;
+    private void renewPatternProviderSubscription(long gameTime) {
         patternProviderSyncSubscriptionUntilTick = Math.max(
                 patternProviderSyncSubscriptionUntilTick,
                 gameTime + PATTERN_PROVIDER_SYNC_SUBSCRIPTION_TICKS);
     }
 
-    public boolean shouldServeImmediatePatternProviderRequest() {
-        if (!isServerSide() || !(getPlayer() instanceof ServerPlayer serverPlayer)) {
-            return true;
+    private boolean canServePatternProviderRequest(long gameTime) {
+        return lastPatternProviderRequestTick == Long.MIN_VALUE || gameTime - lastPatternProviderRequestTick >= 5L;
+    }
+
+    public void requestPatternProviderList(ServerPlayer player, boolean subscribe, String searchText, boolean onlyWhenChanged) {
+        long gameTime = player.serverLevel().getGameTime();
+        if (subscribe) {
+            renewPatternProviderSubscription(gameTime);
         }
-        long gameTime = serverPlayer.serverLevel().getGameTime();
-        return gameTime - lastPatternProviderRequestTick >= 5L;
+        // The regular sync already checks for changes while the subscription is active.
+        if ((!onlyWhenChanged || !shouldSyncPatternProviders(player)) && canServePatternProviderRequest(gameTime)) {
+            lastPatternProviderRequestTick = gameTime;
+            sendPatternProviderList(player, searchText, !onlyWhenChanged);
+            patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
+        }
+    }
+
+    private boolean sendPatternProviderList(ServerPlayer player, @Nullable String searchText, boolean force) {
+        long signature = uploadTargets.signature();
+        if (!force && signature == lastSyncedProviderSignature) {
+            return false;
+        }
+        PacketDistributor.sendToPlayer(player,
+                PatternProviderListPacket.buildForPlayer(player, searchText, uploadTargets.providers()));
+        lastSyncedProviderSignature = signature;
+        return true;
+    }
+
+    public void deferClientPatternProviderList(PatternProviderListPacket packet) {
+        deferredClientProviderList = packet;
+    }
+
+    public @Nullable PatternProviderListPacket takeDeferredClientPatternProviderList() {
+        var packet = deferredClientProviderList;
+        deferredClientProviderList = null;
+        return packet;
     }
 
     /** Visible pattern providers in terminal order, scanned at most once per server tick. */
@@ -2787,8 +2797,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             serverPlayer.sendSystemMessage(Component.translatable(
                     "extendedae_plus.screen.upload.auto_upload_success", providerName));
         }
-        PacketDistributor.sendToPlayer(serverPlayer, PatternProviderListPacket.buildForPlayer(serverPlayer,
-                resolvedProviderSearchText, uploadTargets.providers()));
+        sendPatternProviderList(serverPlayer, resolvedProviderSearchText, true);
+        patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         if (providerId > 0 && slot >= 0) {
             PacketDistributor.sendToPlayer(serverPlayer, new PatternProviderFocusPacket(providerId, slot));
         }

@@ -168,6 +168,8 @@ public class WcwtPackets {
             PatternProviderListPacket.Request.STREAM_CODEC,
             PatternProviderListPacket.Request::handle
         );
+        registrar.optional().playToServer(PatternProviderListPacket.Refresh.TYPE,
+                PatternProviderListPacket.Refresh.STREAM_CODEC, PatternProviderListPacket.Refresh::handle);
 
         registrar.playToClient(
             PatternProviderListPacket.TYPE,
