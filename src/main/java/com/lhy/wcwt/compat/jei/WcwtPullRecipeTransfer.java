@@ -32,6 +32,7 @@ import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket;
 import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket.RequestedIngredient;
 import com.lhy.wcwt.compat.Ae2HelpersCompat;
+import com.lhy.wcwt.compat.WcwtManualWorkspaceRecipeSwitch;
 import com.lhy.wcwt.compat.WcwtRecipeTransferCommon;
 import com.lhy.wcwt.client.WcwtFavorites;
 import com.lhy.wcwt.config.WcwtClientConfig;
@@ -77,6 +78,15 @@ public final class WcwtPullRecipeTransfer {
 
         com.lhy.wcwt.network.WcwtPackets.sendToServer(new WcwtPullRecipeInputsPacket(effectiveMaxTransfer, craftMissing, requestedIngredients,
                 menu.getManualWorkspaceMode().ordinal()));
+        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+            ItemStack firstInput = requestedIngredients.isEmpty() || requestedIngredients.getFirst().alternatives().isEmpty()
+                    ? ItemStack.EMPTY
+                    : requestedIngredients.getFirst().alternatives().getFirst();
+            ItemStack firstOutput = firstDisplayedStack(recipeSlots.getSlotViews(RecipeIngredientRole.OUTPUT));
+            var stonecutterRecipeId = WcwtManualWorkspaceRecipeSwitch.resolveStonecutterRecipeId(
+                    player.level(), recipeIgnored, null, firstInput, firstOutput);
+            WcwtManualWorkspaceRecipeSwitch.selectManualStonecutterRecipe(menu, stonecutterRecipeId);
+        }
         if (craftMissing && WcwtRecipeTransferHandler.getTransferMode(recipeIgnored, recipeSlots) == EncodingMode.CRAFTING) {
             Recipe<?> recipe = recipeIgnored instanceof RecipeHolder<?> holder ? holder.value()
                     : recipeIgnored instanceof Recipe<?> direct ? direct
@@ -387,6 +397,16 @@ public final class WcwtPullRecipeTransfer {
             index++;
         }
         return priorities;
+    }
+
+    private static ItemStack firstDisplayedStack(List<IRecipeSlotView> slotViews) {
+        for (IRecipeSlotView slotView : slotViews) {
+            ItemStack stack = getDisplayedStack(slotView);
+            if (!stack.isEmpty()) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     private static ItemStack getDisplayedStack(IRecipeSlotView slotView) {

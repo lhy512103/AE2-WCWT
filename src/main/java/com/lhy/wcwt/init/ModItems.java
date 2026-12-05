@@ -45,6 +45,7 @@ public class ModItems {
     public static final DeferredItem<Item> CURIOS_CARD = registerUpgradeCard("curios_card");
     public static final DeferredItem<Item> TOOL_SLOTS_BOX_CARD = registerUpgradeCard("tool_slots_box_card");
     public static final DeferredItem<Item> TOOLKIT_CARD = registerUpgradeCard("toolkit_card");
+    public static final DeferredItem<Item> DRIVE_CARD = registerUpgradeCard("drive_card");
     public static final DeferredItem<Item> RESONATING_LIGHTNING_PATTERN_CODING_CARD =
             registerUpgradeCard("resonating_lightning_pattern_coding_card");
 

@@ -1,20 +1,27 @@
 {
   "pack.wcwt.dark_ae_ui": "WCWT ダーク AE-UI テクスチャ（作者：fish_dan_）",
   "gui.wcwt.wireless_settings.other_settings_title": "その他の設定",
-
   "gui.wcwt.processing_merge": "入力を統合",
   "gui.wcwt.processing_merge.desc": "同一入力を 1 スロットにまとめる",
   "gui.wcwt.processing_merge.on": "統合: ON",
   "gui.wcwt.processing_merge.off": "統合: OFF",
   "gui.wcwt.processing_merge.desc.on": "同一入力を 1 スロットにまとめる",
   "gui.wcwt.processing_merge.desc.off": "同一入力を分けたままにする",
-
   "gui.wcwt.extended_ui.advanced_coding": "高度なエンコード",
   "gui.wcwt.extended_ui.cosmetic_armor": "装飾防具",
   "gui.wcwt.extended_ui.curios": "Curios",
   "gui.wcwt.extended_ui.tool_slots_box": "カードボックス",
   "gui.wcwt.extended_ui.toolbox": "カードボックス",
   "gui.wcwt.extended_ui.toolkit": "ツールキット",
+  "gui.wcwt.extended_ui.drive": "ドライブ",
+  "gui.wcwt.drive.workbench": "セルワークベンチ",
+  "gui.wcwt.drive.search": "ドライブを検索",
+  "gui.wcwt.drive.cell_hint": "右クリックでセルワークベンチで編集",
+  "gui.wcwt.drive.click_coords_hint": "クリックして座標をチャットに送信",
+  "gui.wcwt.drive.tp_hover": "クリックしてこのドライブへテレポート（%s）",
+  "gui.wcwt.drive.copy_coords_hover": "クリックしてドライブの座標をコピー",
+  "gui.wcwt.drive.import_bookmarks": "JEI/EMI ブックマークを一括インポート",
+  "gui.wcwt.drive.import_bookmarks_hint": "ブックマークの項目をすべてセル設定にインポート",
   "gui.wcwt.extended_ui.resonating_lightning_pattern_coding": "共鳴過負荷エンコーダ",
   "gui.wcwt.extended_ui.none": "拡張 UI を閉じる",
   "key.category.wcwt.category": "AE2 WCWT",
@@ -44,9 +51,7 @@
   "gui.wcwt.toolkit.memory_mode.disabled": "ツールキット記憶スロット: OFF",
   "gui.wcwt.toolkit.memory_slot.set": "左クリックでこのアイテムを記憶。右クリックで解除。",
   "gui.wcwt.toolkit.memory_slot.empty": "右クリックでこのスロットの記憶を解除。",
-
   "gui.wcwt.return": "戻る",
-
   "gui.wcwt.advanced_coding.input_direction_title": "パターン入力方向エディタ",
   "gui.wcwt.advanced_coding.cell_edit_title": "セルエディタ",
   "gui.wcwt.advanced_coding.copy_pattern": "パターンをコピー",
@@ -108,7 +113,6 @@
   "gui.wcwt.batch.fluid_substitution": "流体置換",
   "gui.wcwt.manual_workspace.smithing": "鍛冶台",
   "gui.wcwt.manual_workspace.anvil": "金床",
-
   "gui.ae2.CraftingArea": "クラフト",
   "gui.ae2.PatternEncodingArea": "手動クラフトエリア",
   "gui.ae2.BatchProcessingArea": "パターンエンコードエリア",
@@ -117,7 +121,6 @@
   "gui.ae2.FluidReplacementMode": "流体置換モード",
   "gui.ae2.PatternCachingArea": "パターンキャッシュ",
   "gui.ae2.PatternManagementArea": "パターン管理",
-
   "gui.wcwt.multiplier.swap": "入替",
   "gui.wcwt.multiplier.times2": "×2",
   "gui.wcwt.multiplier.times3": "×3",
@@ -133,7 +136,6 @@
   "gui.wcwt.multiplier.divide_2": "÷2",
   "gui.wcwt.multiplier.divide_3": "÷3",
   "gui.wcwt.multiplier.divide_5": "÷5",
-
   "itemGroup.wcwt.main": "AE2 WCWT",
   "item.wcwt.wireless_comprehensive_work_terminal": "ME 総合作業端末",
   "item.wcwt.wireless_universal_comprehensive_work_terminal": "ME ワイヤレス総合非汎用端末",
@@ -142,23 +144,20 @@
   "item.wcwt.curios_card": "Curios カード",
   "item.wcwt.tool_slots_box_card": "ネットワークツールカードボックスカード",
   "item.wcwt.toolkit_card": "ツールキットカード",
+  "item.wcwt.drive_card": "ドライブカード",
   "item.wcwt.resonating_lightning_pattern_coding_card": "共鳴過負荷エンコーダカード",
-
   "gui.wcwt.filter.item.enabled": "物品フィルタ: ON",
   "gui.wcwt.filter.item.enabled.desc": "アイテムのみ表示",
   "gui.wcwt.filter.item.disabled": "物品フィルタ: OFF",
   "gui.wcwt.filter.item.disabled.desc": "全種類を表示",
-
   "gui.wcwt.filter.fluid.enabled": "流体フィルタ: ON",
   "gui.wcwt.filter.fluid.enabled.desc": "流体のみ表示",
   "gui.wcwt.filter.fluid.disabled": "流体フィルタ: OFF",
   "gui.wcwt.filter.fluid.disabled.desc": "全種類を表示",
-
   "gui.wcwt.filter.other.enabled": "その他フィルタ: ON",
   "gui.wcwt.filter.other.enabled.desc": "特殊種別を表示 (マナ、魂など)",
   "gui.wcwt.filter.other.disabled": "その他フィルタ: OFF",
   "gui.wcwt.filter.other.disabled.desc": "特殊種別を非表示",
-
   "gui.wcwt.direction.any": "任意",
   "gui.wcwt.direction.north": "北",
   "gui.wcwt.direction.east": "東",
@@ -168,7 +167,6 @@
   "gui.wcwt.direction.down": "下",
   "gui.wcwt.top_action.unavailable": "この操作は現在利用できません",
   "gui.wcwt.top_action.mute": "消音",
-
   "wcwt.config.toolkitSlotCount": "ツールキットのスロット数",
   "wcwt.config.toolkitSlotCount.tooltip": "2 つのツールキットホットバー用に 18 スロット固定です。通常は保存後すぐ反映されます。",
   "wcwt.config.patternProviderActiveRefresh": "パターンプロバイダーのアクティブ更新",
@@ -181,6 +179,8 @@
   "wcwt.config.patternUploadFailFallbackToEditor.tooltip": "OFF: まずパターンキャッシュへ、満杯なら編集スロットへ戻します。ON: まず編集スロットへ戻します。",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled": "アップロード無効時も供給器検索を自動入力",
   "wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled.tooltip": "ON: アップロードが無効でも、エンコード時にマッピング済み検索語を供給器検索欄へ入力します。OFF: アップロードが有効な場合のみ入力します。",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer": "レシピ転送時に供給器検索を入力",
+  "wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer.tooltip": "加工レシピの転送時に検索語を入力します。オフの場合はパターンのエンコード時に入力します。",
   "wcwt.config.fillSearchHotkeySyncPatternManagement": "Fキーでパターン管理検索欄も入力",
   "wcwt.config.fillSearchHotkeySyncPatternManagement.tooltip": "ON: 検索入力キーでパターン管理検索欄も更新します。OFF: EAEPと同じく端末上部の検索欄だけを更新します。",
   "wcwt.config.patternManagementShiftQuick": "パターン管理 Shift クイック移動",
@@ -209,7 +209,6 @@
   "wcwt.config.lastManagementToolkitOpen.tooltip": "最後に端末を閉じた時、管理エリア内のツールキットが開いていたかを記憶します。",
   "wcwt.config.lastViewCellsPanelVisible": "表示セルパネル状態を記憶",
   "wcwt.config.lastViewCellsPanelVisible.tooltip": "WCWT 表示セルパネルを最後に切り替えた後の表示/非表示状態を記憶します。",
-
   "message.wcwt.pull_no_link": "WCWT: 端末は利用可能な ME ネットワークに接続されていません。",
   "message.wcwt.pull_no_inputs": "WCWT: この JEI レシピには取得できるアイテム入力がありません。",
   "message.wcwt.pull_filtered": "WCWT: 次のアイテムはビューセルにより除外され、要求されませんでした: %1$s",
@@ -239,5 +238,8 @@
   "gui.wcwt.pattern_management.highlight.tooltip": "ワールド内でパターン供給器をハイライトします。",
   "gui.wcwt.pattern_management.show_slots": "パターンスロットを表示",
   "gui.wcwt.pattern_management.hide_slots": "パターンスロットを非表示",
-  "gui.wcwt.curios.toggle": "装飾品スロットの表示を切替"
+  "gui.wcwt.curios.toggle": "装飾品スロットの表示を切替",
+  "gui.wcwt.extended_ui.collapse_terminal": "ターミナル UI を折りたたむ",
+  "gui.wcwt.extended_ui.expand_terminal": "ターミナル UI を展開",
+  "gui.wcwt.manual_workspace.stonecutter": "石切台"
 }

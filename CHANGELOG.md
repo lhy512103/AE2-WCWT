@@ -1,5 +1,37 @@
 # Changelog
 
+## v26.1.2-0.0.2
+
+### English
+
+1. Fixed: Neo ECO AE infinite stock quantities display consistently.
+2. Optimized: Reduced inventory list reordering.
+3. Fixed: Neo ECO AE processing interfaces are excluded from crafting pattern upload targets.
+4. Added: An opt-in setting fills Provider Search when a processing recipe is transferred.
+5. Added: The Drive Card opens the network drive sidebar, where storage cells can be opened in the cell workbench drawer.
+6. Added: The terminal starts collapsed and can be expanded to show batch processing and the pattern cache.
+7. Added: The manual workspace supports stonecutting and has tabs for switching between its four modes.
+8. Added: The terminal includes an interactive guide and a separate practice room that restores the player's inventory and position on exit.
+9. Optimized: The pattern management panel caches layouts and search data, reduces redundant provider list updates, and applies updates received while a subscreen was open when returning to the terminal.
+10. Improved: The terminal reports automatic upload results and warns when multiple crafting systems make the target ambiguous.
+11. Fixed: Automatic upload can match a pattern provider when the client and dedicated server use different languages.
+12. Fixed: Players can take and place patterns in the pattern management panel again.
+
+### 中文
+
+1. 修复：稳定显示 NEO ECO AE 无限库存数量。
+2. 优化：减少库存列表重排。
+3. 修复：排除NEO ECO AE模组处理接口的合成样板上传误判。
+4. 新增：拉取处理配方时可选自动填入供应器搜索词。
+5. 新增：驱动器卡可打开网络驱动器侧栏和存储元件工作台抽屉。
+6. 新增：终端默认折叠，可展开批处理区和样板缓存区。
+7. 新增：手动工作区支持切石，并通过标签切换四种模式。
+8. 新增：交互式指南和独立教学房间，退出练习时恢复背包和位置。
+9. 优化：缓存样板管理布局和搜索数据，减少供应器列表重复同步，返回终端后应用子界面期间收到的更新。
+10. 优化：提示自动上传结果，并在多个合成系统导致目标不明确时给出提示。
+11. 修复：客户端与专用服务器语言不同时也能匹配供应器并自动上传。
+12. 修复：恢复样板管理区的样板取放。
+
 ## v26.1.2-0.0.1
 
 ### English

@@ -21,6 +21,10 @@ public class WcwtPackets {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(WcwtMod.MOD_ID);
+        registrar.playToServer(WcwtPracticePacket.Request.TYPE, WcwtPracticePacket.Request.CODEC,
+                WcwtPracticePacket.Request::handle);
+        registrar.playToClient(WcwtPracticePacket.State.TYPE, WcwtPracticePacket.State.CODEC,
+                WcwtPracticePacket.State::handle);
         registrar.playToServer(OmniversalPatternTransferPacket.TYPE,
                 OmniversalPatternTransferPacket.STREAM_CODEC, OmniversalPatternTransferPacket::handle);
         
@@ -66,6 +70,8 @@ public class WcwtPackets {
             EncodePatternPacket.STREAM_CODEC,
             EncodePatternPacket::handle
         );
+        registrar.optional().playToServer(EncodePatternPacket.Localized.TYPE, EncodePatternPacket.Localized.STREAM_CODEC,
+                EncodePatternPacket.Localized::handle);
 
         registrar.playToServer(
             PatternEncodingModePacket.TYPE,
@@ -162,6 +168,8 @@ public class WcwtPackets {
             PatternProviderListPacket.Request.STREAM_CODEC,
             PatternProviderListPacket.Request::handle
         );
+        registrar.optional().playToServer(PatternProviderListPacket.Refresh.TYPE,
+                PatternProviderListPacket.Refresh.STREAM_CODEC, PatternProviderListPacket.Refresh::handle);
 
         registrar.playToClient(
             PatternProviderListPacket.TYPE,
@@ -246,5 +254,18 @@ public class WcwtPackets {
             ResonatingLightningPatternActionPacket.STREAM_CODEC,
             ResonatingLightningPatternActionPacket::handle
         );
+
+        registrar.playToClient(DriveListPacket.TYPE, DriveListPacket.STREAM_CODEC, DriveListPacket::handle);
+        registrar.playToClient(DriveCellDetailPacket.TYPE, DriveCellDetailPacket.STREAM_CODEC,
+                DriveCellDetailPacket::handle);
+        registrar.playToServer(DriveActionPacket.TYPE, DriveActionPacket.STREAM_CODEC, DriveActionPacket::handle);
+        registrar.playToServer(DriveImportBookmarksPacket.TYPE, DriveImportBookmarksPacket.STREAM_CODEC,
+                DriveImportBookmarksPacket::handle);
+        registrar.playToServer(DriveVisibleOrderPacket.TYPE, DriveVisibleOrderPacket.STREAM_CODEC,
+                DriveVisibleOrderPacket::handle);
+        registrar.playToServer(ManualStonecutterRecipePacket.TYPE, ManualStonecutterRecipePacket.STREAM_CODEC,
+                ManualStonecutterRecipePacket::handle);
+        registrar.playToServer(TerminalCollapsePacket.TYPE, TerminalCollapsePacket.STREAM_CODEC,
+                TerminalCollapsePacket::handle);
     }
 }

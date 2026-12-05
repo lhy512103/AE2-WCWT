@@ -61,6 +61,11 @@
       "top": 25,
       "width": 180
     },
+    "autoFillPatternProviderSearchOnRecipeTransfer": {
+      "left": 10,
+      "top": 25,
+      "width": 180
+    },
     "autoSwitchManualWorkspaceOnRecipeTransfer": {
       "left": 10,
       "top": 25,

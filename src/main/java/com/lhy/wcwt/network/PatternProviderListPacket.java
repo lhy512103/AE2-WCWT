@@ -6,6 +6,7 @@ import appeng.helpers.patternprovider.PatternContainer;
 import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.client.WcwtClientPacketHandlers;
 import com.lhy.wcwt.config.WcwtServerConfig;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.util.PatternProviderIds;
 import com.lhy.wcwt.util.PatternProviderSorts;
 import io.netty.buffer.ByteBuf;
@@ -24,12 +25,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public record PatternProviderListPacket(List<Entry> entries, String resolvedSearchText) implements CustomPacketPayload {
     private static final boolean DEBUG_PERF = Boolean.getBoolean("wcwt.debug.perf");
@@ -128,16 +129,33 @@ public record PatternProviderListPacket(List<Entry> entries, String resolvedSear
 
         public static void handle(Request packet, IPayloadContext context) {
             context.enqueueWork(() -> {
-                // Only the terminal that shows the list may ask for it; any other menu would get a full
-                // network scan and a list-sized reply for a ten-byte request, with no throttle.
+                // Scope requests to the active terminal menu, where they share a server-side throttle.
                 if (context.player() instanceof ServerPlayer player
-                        && player.containerMenu instanceof com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu menu) {
-                    boolean serveNow = menu.shouldServeImmediatePatternProviderRequest();
-                    menu.requestPatternProviderSyncSubscription(packet.subscribe());
-                    if (serveNow) {
-                        PacketDistributor.sendToPlayer(player,
-                                buildForPlayer(player, packet.searchText, menu.getPatternProviders()));
-                    }
+                        && player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu) {
+                    menu.requestPatternProviderList(player, packet.subscribe(), packet.searchText(), false);
+                }
+            });
+        }
+    }
+
+    /** Renew automatic refresh and send a snapshot only if the client is behind. */
+    public record Refresh(int containerId) implements CustomPacketPayload {
+        public static final Type<Refresh> TYPE =
+                new Type<>(Identifier.fromNamespaceAndPath(WcwtMod.MOD_ID, "pattern_provider_list_refresh"));
+        public static final StreamCodec<ByteBuf, Refresh> STREAM_CODEC =
+                ByteBufCodecs.VAR_INT.map(Refresh::new, Refresh::containerId);
+
+        @Override
+        public Type<Refresh> type() {
+            return TYPE;
+        }
+
+        public static void handle(Refresh packet, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                if (context.player() instanceof ServerPlayer player
+                        && player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu
+                        && menu.containerId == packet.containerId()) {
+                    menu.requestPatternProviderList(player, true, "", true);
                 }
             });
         }
@@ -272,6 +290,10 @@ public record PatternProviderListPacket(List<Entry> entries, String resolvedSear
             return new Location(part.getBlockEntity().getBlockPos(), part.getLevel().dimension(), part.getSide());
         }
         return new Location(null, null, null);
+    }
+
+    public static int providerMetadataHash(PatternContainer provider) {
+        return 31 * Objects.hashCode(provider.getTerminalGroup()) + getLocation(provider).hashCode();
     }
 
     @Nullable

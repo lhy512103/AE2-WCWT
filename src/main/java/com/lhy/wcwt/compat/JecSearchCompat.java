@@ -5,6 +5,7 @@ import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
+import java.util.Locale;
 
 public final class JecSearchCompat {
     private static final String MOD_ID = "jecharacters";
@@ -22,14 +23,22 @@ public final class JecSearchCompat {
         if (query == null || query.isEmpty()) {
             return true;
         }
-        if (!broken && ModList.get().isLoaded(MOD_ID) && invokeContains(text, query)) {
+        if (!broken && ModList.get().isLoaded(MOD_ID) && invokeContains(text, query, text.toLowerCase(Locale.ROOT), query.toLowerCase(Locale.ROOT))) {
             return true;
         }
-        return text.toLowerCase(java.util.Locale.ROOT)
-                .contains(query.toLowerCase(java.util.Locale.ROOT));
+        return text.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
     }
 
-    private static boolean invokeContains(String text, String query) {
+    public static boolean containsNormalized(String text, String lowerText, String lowerQuery) {
+        return (hasPinyinSearch() && invokeContains(text, lowerQuery, lowerText, lowerQuery))
+                || lowerText.contains(lowerQuery);
+    }
+
+    private static boolean hasPinyinSearch() {
+        return !broken && ModList.get().isLoaded(MOD_ID);
+    }
+
+    private static boolean invokeContains(String text, String query, String lowerText, String lowerQuery) {
         if (!initialized) {
             initialized = true;
             try {
@@ -46,9 +55,8 @@ public final class JecSearchCompat {
         }
         try {
             return Boolean.TRUE.equals(matchContains.invoke(null, text, query))
-                    || Boolean.TRUE.equals(matchContains.invoke(null,
-                            text.toLowerCase(java.util.Locale.ROOT),
-                            query.toLowerCase(java.util.Locale.ROOT)));
+                    || (!text.equals(lowerText) || !query.equals(lowerQuery))
+                            && Boolean.TRUE.equals(matchContains.invoke(null, lowerText, lowerQuery));
         } catch (Throwable ignored) {
             return false;
         }

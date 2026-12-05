@@ -3,7 +3,7 @@
 AE2 WCWT (Wireless Comprehensive Work Terminal) is an integrated wireless terminal for **Applied Energistics 2 / NeoForge 26.1.2**.
 It is not just a wireless crafting terminal: it folds commonly used AE2 addon workflows into a single terminal item and a single UI.
 
-Current version: `v26.1.2-0.0.1`
+Current version: `v26.1.2-0.0.2`
 
 ## IDE dependency refresh
 
@@ -20,8 +20,8 @@ missing-class errors from a stale IDE classpath.
 
 Publishing a GitHub Release from a tag on `neoforge-26.1.2` triggers the
 `Build and Publish` workflow. Create the tag at the commit you want to release.
-For example, tag `v26.1.2-0.0.1` must point to a commit with
-`mod_version=26.1.2-0.0.1` in `gradle.properties`. The workflow uses the tag's
+For example, tag `v26.1.2-0.0.2` must point to a commit with
+`mod_version=26.1.2-0.0.2` in `gradle.properties`. The workflow uses the tag's
 configured JDK and attaches the NeoForge jar to the GitHub Release before publishing
 it to CurseForge and Modrinth. To run it manually for an existing release, select
 `neoforge-26.1.2` in Actions and enter its tag.
@@ -69,7 +69,6 @@ These mods are compile-time `compileOnly` / runtime optional. Missing them does 
 - ExtendedAE Plus (1.6.0+)
 - Curios
 - Cosmetic Armor Reworked
-- EMI
 - JEI
 - AE2 JEI Integration
 - MEGA Cells
@@ -92,12 +91,13 @@ Notes:
 ## Items
 
 - **ME Comprehensive Work Terminal** — the main wireless terminal.
-- **Six extension UI cards**, inserted into the terminal upgrade slots:
+- **Extension UI cards**, inserted into the terminal upgrade slots:
   - Advanced Coding Card
   - Cosmetic Armor Card (only visible with Cosmetic Armor Reworked)
   - Curios Card (only visible with Curios)
   - Network Tool Slot Pack Card
   - Toolkit Card
+  - Drive Card
   - Resonating Overload Encoder Card (only visible with AE2 Crystal Science and/or AE2 Lightning Tech)
 - Compatible AE / WTLib upgrade cards: Energy Card (×10), Quantum Bridge Card, Magnet Card, Import/Export Cards when that mod is loaded.
 
@@ -108,6 +108,10 @@ Crafting:
 - WCWT is also registered with AE2WTLib's Wireless Universal Terminal. Use the official WUT selector / hotkey to switch into WCWT.
 
 ## Main Terminal UI
+
+The terminal starts collapsed and can be expanded from the right toolbar to show batch processing and the pattern cache. Install a **Drive Card** to browse network drives and right-click a storage cell to open its workbench. The manual workspace has crafting, anvil, smithing, and stonecutting modes.
+
+Use the **?** button next to Wireless Terminal Settings to view the guided tour or start a practice lesson. The storage and manual upload chapters work with the required mods. The automatic upload and mapping repair chapters also require JEI and ExtendedAE Plus. Leave with the guide or `/wcwt practice exit` to restore your inventory and position.
 
 ### 1. Main repository view
 
@@ -131,11 +135,12 @@ Modes:
 - Crafting table (3×3)
 - Smithing table
 - Anvil (with name field and XP cost)
+- Stonecutter
 
-JEI/EMI:
+JEI:
 
 - `+` encodes the recipe into the pattern encoding area
-- A separate hammer button pulls items into the manual 3×3 and then returns to the terminal
+- A separate hammer button pulls items into the matching manual workspace and then returns to the terminal
 
 Crafting-table extras:
 
@@ -158,10 +163,11 @@ Aligned with ExtendedAE / ExtendedAE Plus:
 
 - Provider search (pinyin-capable via Just Enough Characters)
 - Search-mapping add / reload / delete
-- Display modes: All / Visible / Not Full
+- Display modes: All / Visible / Not Full / Contains Patterns
 - Search modes: input / output / input+output
 - Show or compact empty provider slots
 - Automatic upload toggle (stored on the terminal item)
+- Automatic upload can match a translated provider name when the client and server use different languages.
 - Upload cached patterns, open the provider's target UI, highlight the provider in-world
 - Lightning Tech Tianshu Supercomputing Array crafting-pattern auto-upload
 - Assembler-matrix upload uses ExtendedAE Plus public APIs (no reflection)
@@ -172,7 +178,7 @@ Server config `maxSyncedSlotsPerProvider` (default 1024) caps non-empty pattern 
 
 ## Extension UI
 
-Right-side buttons. Each panel has its own hotkey.
+Use the right-side buttons to open the panels.
 
 | Panel | Requires | Purpose |
 |---|---|---|
@@ -181,6 +187,7 @@ Right-side buttons. Each panel has its own hotkey.
 | Curios | Curios Card + Curios | Real Curios slots, scroll, render toggle. The currently open WCWT cannot be unequipped from Curios. |
 | Card Box | Network Tool Slot Pack Card | AE / addon upgrade cards; persistent 3×3 upgrade inventory without a physical Network Tool |
 | Toolkit | Toolkit Card | Tools, not upgrade cards. The toolkit has 18 general slots at minimum, configurable up to 640. When enabled separately, slots 0-8 and 9-17 are shown as left and right HUD hotbars, and the selected toolkit item behaves as the main-hand item. Toolkit hotkey can open the panel even when the main screen is closed. |
+| Drive | Drive Card | Browse network drives and configure storage cells in place. |
 | Resonating Overload Encoder | Resonating Overload Encoder Card | Overload conversion (AE2 Lightning Tech) and resonating conversion (AE2 Crystal Science) |
 
 ## Hotkeys
@@ -204,10 +211,11 @@ OP-only (`permission level 2`):
 
 ## Configuration
 
-Client (`config/wcwt-client.toml`) covers recipe-transfer behaviour, pattern-upload fallback, JEI/EMI bookmark/favorite priority, toolkit embedding, empty-slot compacting, and similar UI options. Most of these also appear in the in-game Wireless Terminal Settings screen.
+Client (`config/wcwt-client.toml`) covers recipe-transfer behaviour, pattern-upload fallback, JEI bookmark and favorite priority, toolkit embedding, empty-slot compacting, and similar UI options. Most of these also appear in the in-game Wireless Terminal Settings screen. Turn on **Fill Provider Search on Recipe Transfer** to fill the field when transferring a processing recipe.
 
 Server (`config/wcwt-server.toml`):
 
+- `practiceEnabled`: allows starting practice lessons from the guide (default true).
 - `toolkitSlotCount` — 18–640, default 64
 - `patternProviderActiveRefresh` — refresh provider lists while the area is open
 - `maxSyncedSlotsPerProvider` — 64–8192, default 1024
@@ -270,7 +278,7 @@ Optional mods are resolved from Maven / CurseMaven / Modrinth. There are no loca
 AE2 WCWT（Wireless Comprehensive Work Terminal）是面向 **Applied Energistics 2 / NeoForge 26.1.2** 的综合型无线终端。
 目标不是只做“无线合成终端”，而是把 AE2 生态里常用、常切换、常要开很多界面的功能，集中到一把终端里。
 
-当前版本：`v26.1.2-0.0.1`
+当前版本：`v26.1.2-0.0.2`
 
 ## 特性概览
 
@@ -300,7 +308,7 @@ AE2WTLib **是硬依赖**，不是可选模组。WCWT 作为 WTLib 终端注册�
 
 编译期全部 `compileOnly`，运行时按 `ModList` 判断。缺模组不会阻断启动；对应功能隐藏或跳过。
 
-AdvancedAE、ExtendedAE、ExtendedAE Plus、Curios、Cosmetic Armor Reworked、EMI、JEI、AE2 JEI Integration、MEGA Cells、Polymorph、AE2 Crystal Science、AE2 Lightning Tech、Extreme Sound Muffler、Inventory Profiles Next / Inventory Tweaks ReFoxed、AE2 Import/Export Card、Applied Mekanistics、Just Enough Characters、NeoECOAEExtension、无用之物（2.4.6+，JEI 万象合金炉配方编码时保留所选配方身份与模具，并使用该模组自己的编码器和自动上传开关）。
+AdvancedAE、ExtendedAE、ExtendedAE Plus、Curios、Cosmetic Armor Reworked、JEI、AE2 JEI Integration、MEGA Cells、Polymorph、AE2 Crystal Science、AE2 Lightning Tech、Extreme Sound Muffler、Inventory Profiles Next / Inventory Tweaks ReFoxed、AE2 Import/Export Card、Applied Mekanistics、Just Enough Characters、NeoECOAEExtension、无用之物（2.4.6+，JEI 万象合金炉配方编码时保留所选配方身份与模具，并使用该模组自己的编码器和自动上传开关）。
 
 说明：
 
@@ -310,7 +318,7 @@ AdvancedAE、ExtendedAE、ExtendedAE Plus、Curios、Cosmetic Armor Reworked、E
 ## 物品
 
 - **ME 综合工作终端**
-- **六种扩展 UI 卡**：高级编码卡、装饰盔甲卡、饰品栏卡、网络工具卡槽包卡、工具包卡、谐振过载编码器卡
+- **扩展 UI 卡**：高级编码卡、装饰盔甲卡、饰品栏卡、网络工具卡槽包卡、工具包卡、谐振过载编码器卡、驱动器卡
 - 兼容能源卡 ×10、量子桥卡、磁力卡；安装 ae2importexportcard 后还可装输入/输出卡
 
 合成：
@@ -320,6 +328,10 @@ AdvancedAE、ExtendedAE、ExtendedAE Plus、Curios、Cosmetic Armor Reworked、E
 - 已接入 AE2WTLib 无线通用终端，使用其官方选择器与快捷键切换到 WCWT
 
 ## 主界面
+
+终端默认折叠，可从右侧工具栏展开批处理和样板缓存区。安装**驱动器卡**后可查看网络驱动器，右键存储元件可打开元件工作台。手动工作区支持工作台、铁砧、锻造台和切石机。
+
+通过无线终端设置旁的 **?** 按钮查看界面引导或进入教学房间。自动上传和映射修复课程需要 JEI 与 ExtendedAE Plus。通过指南或 `/wcwt practice exit` 退出后会恢复背包和位置。
 
 ### 1. 主仓库
 
@@ -331,7 +343,7 @@ AdvancedAE、ExtendedAE、ExtendedAE Plus、Curios、Cosmetic Armor Reworked、E
 
 ### 3. 手动合成区
 
-工作台 / 锻造台 / 铁砧。JEI/EMI 的 `+` 编码到样板编码区；锤子按钮把物品拉入手动 3×3 后返回终端。工作台模式有独立的物品替换与流体替换（例如用 ME 网络里的水把空桶接回水桶）。兼容 Polymorph。
+工作台 / 锻造台 / 铁砧 / 切石机。JEI 的 `+` 编码到样板编码区；锤子按钮把物品拉入对应的手动工作区后返回终端。工作台模式有独立的物品替换与流体替换（例如用 ME 网络里的水把空桶接回水桶）。兼容 Polymorph。
 
 ### 4. 样板编码区
 
@@ -343,9 +355,11 @@ AdvancedAE、ExtendedAE、ExtendedAE Plus、Curios、Cosmetic Armor Reworked、E
 
 ## 样板管理
 
-对齐 ExtendedAE / ExtendedAE Plus：供应器搜索（可拼音）、映射增删重载、显示模式（全部 / 可见 / 未满）、搜索模式（输入 / 输出 / 输入+输出）、空槽压缩、自动上传开关（存在终端物品上）、上传、打开目标 UI、世界高亮。闪电科技天枢超算阵列的合成样板自动上传已接入。装配矩阵上传改走 ExtendedAE Plus 公开 API，不再反射。
+对齐 ExtendedAE / ExtendedAE Plus：供应器搜索（可拼音）、映射增删重载、显示模式（全部 / 可见 / 未满 / 含有样板）、搜索模式（输入 / 输出 / 输入+输出）、空槽压缩、自动上传开关（存在终端物品上）、上传、打开目标 UI、世界高亮。闪电科技天枢超算阵列的合成样板自动上传已接入。装配矩阵上传改走 ExtendedAE Plus 公开 API，不再反射。
 
 Shift 快取/快放是客户端选项。服务端 `maxSyncedSlotsPerProvider`（默认 1024）限制单个供应器同步的非空槽位数，避免大网络把客户端打断。
+
+客户端与专用服务器语言不同时，自动上传也可匹配翻译后的供应器名称。
 
 ## 扩展 UI
 
@@ -356,6 +370,7 @@ Shift 快取/快放是客户端选项。服务端 `maxSyncedSlotsPerProvider`（
 | 饰品栏 | 饰品栏卡 + Curios | 真实 Curios 槽、滚动、渲染开关。当前打开的 WCWT 不能从饰品槽取下 |
 | 卡槽箱 | 网络工具卡槽包卡 | 升级卡集中存放；无需实体网络工具即可提供可持久化的 3×3 升级槽 |
 | 工具包 | 工具包卡 | 放工具不是放卡。工具包至少 18 个通用槽位，服务端可配 `18 ~ 640`，默认 64。独立开关开启后，第 0-8 格和第 9-17 格会作为左右扩展 HUD 快捷栏显示；快捷键可在未打开终端时唤起 |
+| 驱动器 | 驱动器卡 | 查看网络驱动器并配置其中的存储元件 |
 | 谐振过载编码器 | 谐振过载编码器卡 | 过载转换（闪电科技）与谐振转换（晶体科学） |
 
 ## 快捷键
@@ -373,10 +388,11 @@ Shift 快取/快放是客户端选项。服务端 `maxSyncedSlotsPerProvider`（
 
 ## 配置
 
-客户端 `config/wcwt-client.toml`：配方拉取、上传失败回退、书签/收藏优先、工具包嵌入样板管理区、空槽压缩等。大部分也可在游戏内“无线终端设置”里改。
+客户端 `config/wcwt-client.toml`：配方拉取、上传失败回退、书签/收藏优先、工具包嵌入样板管理区、空槽压缩等。大部分也可在游戏内“无线终端设置”里改。开启“拉取配方时填入供应器搜索词”后，拉取处理配方就会填入搜索框。
 
 服务端 `config/wcwt-server.toml`：
 
+- `practiceEnabled`：是否允许从指南进入教学房间，默认开启
 - `toolkitSlotCount`：18–640，默认 64
 - `patternProviderActiveRefresh`：打开样板管理时是否主动刷新供应器列表
 - `maxSyncedSlotsPerProvider`：64–8192，默认 1024
