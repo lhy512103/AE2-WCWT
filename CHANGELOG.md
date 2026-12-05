@@ -39,6 +39,7 @@
 33. Updated: The release workflow builds the selected tag with its configured JDK and publishes the NeoForge jar to GitHub, CurseForge, and Modrinth.
 34. Fixed: The required JEI transfer bridge compiles cleanly in both Eclipse and Gradle.
 35. Fixed: Neo ECO AE infinite cell quantities display consistently, and quantity-only updates reduce inventory reordering.
+36. Fixed: Exclude Neo ECO AE processing interfaces from crafting pattern upload targets.
 
 ### 中文
 
@@ -77,3 +78,4 @@
 33. 优化：发布流程按标签读取构建版本，并分发至三平台。
 34. 修复：消除配方转移兼容入口的编辑器警告。
 35. 修复：稳定显示生态无限库存数量，优化：减少库存列表重排。
+36. 修复：排除生态处理接口的合成样板上传误判。
