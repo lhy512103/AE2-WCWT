@@ -18,6 +18,7 @@ public final class WcwtClientConfig {
 
     public static final ModConfigSpec.BooleanValue PATTERN_UPLOAD_FAIL_FALLBACK_TO_EDITOR;
     public static final ModConfigSpec.BooleanValue AUTO_FILL_PATTERN_PROVIDER_SEARCH_WHEN_UPLOAD_DISABLED;
+    public static final ModConfigSpec.BooleanValue AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER;
     public static final ModConfigSpec.BooleanValue FILL_SEARCH_HOTKEY_SYNC_PATTERN_MANAGEMENT;
     public static final ModConfigSpec.BooleanValue ENABLE_RECIPE_PULL_TRANSFER;
     public static final ModConfigSpec.BooleanValue AUTO_SWITCH_MANUAL_WORKSPACE_ON_RECIPE_TRANSFER;
@@ -44,6 +45,10 @@ public final class WcwtClientConfig {
                 .comment("If true: encoding a pattern also fills the pattern-provider search field when pattern upload is disabled. If false: the field is filled only when pattern upload is enabled.")
                 .translation("wcwt.config.autoFillPatternProviderSearchWhenUploadDisabled")
                 .define("autoFillPatternProviderSearchWhenUploadDisabled", true);
+        AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER = BUILDER
+                .comment("If true: transferring a processing recipe fills Provider Search immediately. If false: it fills when you click Encode Pattern.")
+                .translation("wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer")
+                .define("autoFillPatternProviderSearchOnRecipeTransfer", false);
         FILL_SEARCH_HOTKEY_SYNC_PATTERN_MANAGEMENT = BUILDER
                 .comment("If true: the EAEP fill-search hotkey also fills the WCWT pattern-management search field. The terminal search field is always filled.")
                 .translation("wcwt.config.fillSearchHotkeySyncPatternManagement")
@@ -120,6 +125,10 @@ public final class WcwtClientConfig {
 
     public static boolean autoFillPatternProviderSearchWhenUploadDisabled() {
         return AUTO_FILL_PATTERN_PROVIDER_SEARCH_WHEN_UPLOAD_DISABLED.get();
+    }
+
+    public static boolean autoFillPatternProviderSearchOnRecipeTransfer() {
+        return AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER.get();
     }
 
     public static boolean fillSearchHotkeySyncPatternManagement() {

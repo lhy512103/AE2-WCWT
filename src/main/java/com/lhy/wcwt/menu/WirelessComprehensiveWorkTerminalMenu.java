@@ -208,6 +208,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     public CopyMode cellCopyMode = CopyMode.CLEAR_ON_REMOVE;
     private int syncedExtendedUiOrdinal = IExtendedUIHost.ExtendedUIType.NONE.ordinal();
     private boolean syncedPatternManagementUploadEnabled = true;
+    private @Nullable String transferredProviderSearchKey;
     private int syncedPatternManagementDisplayMode = 1;
     private boolean syncedPatternManagementShowSlots = true;
     private int syncedPatternManagementSearchMode = 2;
@@ -663,6 +664,17 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return isValidExtendedUiOrdinal(syncedExtendedUiOrdinal)
                 ? IExtendedUIHost.ExtendedUIType.values()[syncedExtendedUiOrdinal]
                 : IExtendedUIHost.ExtendedUIType.NONE;
+    }
+
+    public void setTransferredProviderSearchKey(@Nullable String key) {
+        transferredProviderSearchKey = key;
+    }
+
+    @Nullable
+    public String takeTransferredProviderSearchKey() {
+        String key = transferredProviderSearchKey;
+        transferredProviderSearchKey = null;
+        return key;
     }
 
     public boolean isPatternManagementUploadEnabled() {

@@ -40,6 +40,7 @@
 34. Fixed: The required JEI transfer bridge compiles cleanly in both Eclipse and Gradle.
 35. Fixed: Neo ECO AE infinite cell quantities display consistently, and quantity-only updates reduce inventory reordering.
 36. Fixed: Exclude Neo ECO AE processing interfaces from crafting pattern upload targets.
+37. Added: An opt-in setting fills Provider Search when a processing recipe is transferred.
 
 ### 中文
 
@@ -79,3 +80,4 @@
 34. 修复：消除配方转移兼容入口的编辑器警告。
 35. 修复：稳定显示生态无限库存数量，优化：减少库存列表重排。
 36. 修复：排除生态处理接口的合成样板上传误判。
+37. 新增：拉取处理配方时可选自动填入供应器搜索词。
