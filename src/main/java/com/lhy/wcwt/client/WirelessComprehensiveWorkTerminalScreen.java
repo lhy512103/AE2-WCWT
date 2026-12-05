@@ -4766,8 +4766,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                     : hover ? STONECUTTING_RESULT_SLOT_H * 2 : 0);
             guiGraphics.blit(RenderPipelines.GUI_TEXTURED, AE2_PATTERN_MODES_TEXTURE,
                     offsetX + bounds.left(), offsetY + bounds.top(),
-                    bounds.width(), bounds.height(),
-                    STONECUTTING_RESULT_SRC_X, srcY,
+                    STONECUTTING_RESULT_SRC_X, srcY, bounds.width(), bounds.height(),
                     STONECUTTING_RESULT_SLOT_W, STONECUTTING_RESULT_SLOT_H,
                     256, 256);
 
