@@ -50,6 +50,7 @@
 44. Fixed: Automatic upload can match a pattern provider when the client and dedicated server use different languages.
 45. Fixed: The Wireless Universal Terminal can open the work terminal in the collapsed layout and still switch between terminals.
 46. Fixed: Manual stonecutting recipe backgrounds stay within their slots.
+47. Fixed: Players can take and place patterns in the pattern management panel again.
 
 ### 中文
 
@@ -99,3 +100,4 @@
 44. 修复：客户端与专用服务器语言不同时也能匹配供应器并自动上传。
 45. 修复：无线通用终端打开折叠的综合工作终端时断开连接。
 46. 修复：手动切石时配方槽贴图错位。
+47. 修复：恢复样板管理区的样板取放。
