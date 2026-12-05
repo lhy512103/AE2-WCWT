@@ -48,6 +48,7 @@
 42. Optimized: The pattern management panel caches layouts and search data, skips redundant provider snapshots, and applies updates after returning from a subscreen.
 43. Changed: The terminal reports automatic upload results and warns when multiple crafting systems make the target ambiguous.
 44. Fixed: Automatic upload can match a pattern provider when the client and dedicated server use different languages.
+45. Fixed: The Wireless Universal Terminal can open the work terminal in the collapsed layout and still switch between terminals.
 
 ### 中文
 
@@ -95,3 +96,4 @@
 42. 优化：缓存样板管理布局和搜索数据，减少供应器列表重复同步，返回终端后应用子界面期间收到的更新。
 43. 优化：提示自动上传结果，并在多个合成系统导致目标不明确时给出提示。
 44. 修复：客户端与专用服务器语言不同时也能匹配供应器并自动上传。
+45. 修复：无线通用终端打开折叠的综合工作终端时断开连接。
