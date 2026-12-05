@@ -380,11 +380,20 @@ public class ResonatingLightningPatternCodingPanel extends ExtendedUIPanel imple
             cachedEntries = List.of();
             return;
         }
-        int selectedIndex = menu.getMenuHost() != null ? menu.getMenuHost().getSelectedPatternIndex() : -1;
+        int selectedIndex;
         ItemStack selectedStack = ItemStack.EMPTY;
-        List<Slot> cacheSlots = menu.getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE);
-        if (selectedIndex >= 0 && selectedIndex < cacheSlots.size()) {
-            selectedStack = cacheSlots.get(selectedIndex).getItem();
+        if (menu.isTerminalCollapsed()) {
+            selectedIndex = -2;
+            List<Slot> encodedSlots = menu.getSlots(appeng.menu.SlotSemantics.ENCODED_PATTERN);
+            if (!encodedSlots.isEmpty()) {
+                selectedStack = encodedSlots.get(0).getItem();
+            }
+        } else {
+            selectedIndex = menu.getMenuHost() != null ? menu.getMenuHost().getSelectedPatternIndex() : -1;
+            List<Slot> cacheSlots = menu.getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE);
+            if (selectedIndex >= 0 && selectedIndex < cacheSlots.size()) {
+                selectedStack = cacheSlots.get(selectedIndex).getItem();
+            }
         }
 
         if (selectedIndex != cachedSelectedIndex || !ItemStack.isSameItemSameComponents(selectedStack, cachedSelectedStack)) {

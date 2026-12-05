@@ -14,14 +14,14 @@ Pattern management lists pattern providers accessible on the current ME network.
 Mappings and automatic upload target the **provider group name** shown in the list. Give different jobs clear, distinct names such as “Enriching”, “Compressing”, and “Smelting”.
 
 - Physical providers with exactly the same display name are treated as one group. WCWT tries each member until it finds a writable empty slot.
-- Providers for different jobs should not share a name. Rename them, or explicitly select the intended provider before encoding.
+- Give providers for different jobs different names so the recipe goes to the intended machine.
 - A provider must be online, loaded, and have a writable empty pattern slot.
 
 ## Find and Operate a Provider
 
 1. Enter a provider name, mapping alias, or text accepted by the current search mode in **Provider Search**.
 2. Choose the name/content search mode as needed, and switch display mode among all, visible, and non-full providers.
-3. Select a provider row to inspect its slots. A valid selected provider also becomes the preferred target for the next automatic upload.
+3. Select a provider row to inspect its slots or use the row's upload button to send an encoded pattern manually.
 4. Use Highlight to mark its world position. This calls ExtendedAE's client highlight renderer and therefore requires ExtendedAE.
 5. Use Open UI to open the machine or container on the provider's output side. WCWT implements this remote-opening path itself; ExtendedAE Plus is not required.
 
@@ -44,21 +44,17 @@ A mapping converts a recipe-type key recorded by JEI or EMI into the provider gr
 - Upper **Provider Search**: source recipe-type key or alias.
 - Lower **Mapping Edit**: exact destination provider group name, such as “Enriching”.
 
-Mappings are stored in the current client's **config/extendedae_plus/recipe_type_names.json**. A dedicated server does not store this file for clients. Copy it when moving to another computer, game directory, or client instance. With ExtendedAE Plus installed, WCWT prefers its mapping API; without it, WCWT still reads and writes the same path through its fallback.
+The mapping editor requires ExtendedAE Plus. It saves mappings in the current client's **config/extendedae_plus/recipe_type_names.json**. Copy the file when moving to another computer, game directory, or client instance.
 
 ## Create a Mapping for the First Time
 
-Disable automatic upload while discovering a key so a test pattern cannot reach the wrong provider.
-
 1. Read the exact destination group name from the provider list, including spaces and symbols.
-2. Open a processing recipe for the target machine in JEI or EMI and transfer it into WCWT's pattern encoder. WCWT records that recipe type's search key.
-3. With the default “populate Provider Search while encoding” client option enabled, encode one test pattern and note the key placed in **Provider Search**. Upload is off, so the pattern remains local.
-4. Re-enter that source key in **Provider Search**.
-5. Enter the exact destination group name in **Mapping Edit**.
-6. Press **Add Mapping**. On success, Provider Search changes to the resolved provider name and the list should narrow to the intended group.
-7. Remove or recycle the test pattern, then enable automatic upload.
+2. Enable **Automatic Upload**. Open the processing recipe in JEI or EMI and press its **+** button to fill the pattern encoder.
+3. Read the source key in the upper **Provider Search** field. Leave it there. If you already know the source key, you can enter it directly.
+4. In the lower **Mapping Edit** field, type the exact destination group name and press **Add Mapping**. Check that the list shows the intended group.
+5. Transfer the same recipe again, check the inputs and outputs, then press **Encode**.
 
-When the recipe-type key is already known, start at step 4. Crafting patterns use the built-in **crafting** key; processing patterns normally use the machine recipe-type key supplied by JEI or EMI.
+Ordinary crafting patterns use the built-in **crafting** key. Processing patterns use the key supplied by JEI or EMI for that recipe type.
 
 ## Edit, Delete, and Reload Mappings
 
@@ -85,16 +81,16 @@ When the recipe-type key is already known, start at step 4. Crafting patterns us
 
 ## Automatically Upload a Specific Pattern
 
-1. Confirm that the destination is online, correctly named, and has an empty slot. Select it when it should be the explicit preference.
+1. Confirm that the destination is online, correctly named, and has an empty slot. Enable ExtendedAE Plus's unique-match automatic upload option.
 2. Put a blank pattern in the encoder and choose the correct crafting or processing mode.
 3. Enable **Automatic Upload**. This state is stored on the current terminal item.
 4. For processing, transfer the **exact recipe about to be encoded** from JEI or EMI again. This refreshes the pending recipe-type key; do not rely on a different recipe transferred much earlier.
-5. Verify inputs, outputs, substitutions, and quantities. To preflight, enter the source key in Provider Search and confirm that its mapping narrows the list correctly.
-6. Press Encode. WCWT first uses a currently valid selected provider. Without one, it resolves the current recipe-type key through the mapping. Provider Search only filters the list; manually typed provider names are not used as an upload query.
+5. Verify inputs, outputs, substitutions, and quantities. Check that the transferred search term in **Provider Search** matches the intended group.
+6. Press **Encode**. WCWT resolves the transferred recipe key through the mapping. The selected row is used for manual operations.
 7. Upload proceeds only when one distinct provider group is identified. Physical providers sharing that name are tried in order for an empty slot.
 8. Success displays a message, refreshes the slots, and focuses the inserted slot. The blank pattern is consumed and another can be refilled from ME storage.
 
-Without a JEI or EMI transfer, a processing pattern has no recipe-type key and will not use Provider Search text to upload. A crafting pattern uses **crafting**. The last recipe-viewer key is kept until another recipe is transferred, so changing a mapping does not require typing the provider name by hand. Transfer each new machine recipe again before encoding it.
+Transfer the recipe again after changing a mapping or before encoding another processing pattern. Encoding consumes the transferred key. For a processing pattern you fill out yourself, use the upload button on the intended provider row.
 
 The client option controlling whether encoding populates Provider Search is enabled by default. When disabled, ordinary encoding while upload is off does not rewrite the field. With upload enabled, WCWT still fills and resolves the data required by the upload workflow.
 
@@ -106,6 +102,5 @@ Failure does not silently delete the pattern. It falls back to the editor or loc
 2. The provider is online, loaded, and has an empty slot.
 3. Mapping Edit used the exact group name shown in the list.
 4. The source key belongs to the recipe just transferred from JEI or EMI.
-5. Search does not match several differently named provider groups; rename, narrow the mapping, or explicitly select one.
-6. The selected provider has not gone offline or disappeared from the list.
-7. **Reload Mapping** was pressed after editing the JSON externally.
+5. If several differently named groups match, narrow the mapping to the exact target name or rename the groups.
+6. Press **Reload Mapping** after editing the JSON externally.

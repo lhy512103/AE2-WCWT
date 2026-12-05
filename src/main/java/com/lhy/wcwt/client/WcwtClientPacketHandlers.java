@@ -19,8 +19,15 @@ public final class WcwtClientPacketHandlers {
     }
 
     public static void handlePatternProviderList(PatternProviderListPacket packet) {
-        if (Minecraft.getInstance().screen instanceof WirelessComprehensiveWorkTerminalScreen screen) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.player == null
+                || !(minecraft.player.containerMenu instanceof com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu menu)) {
+            return;
+        }
+        if (minecraft.screen instanceof WirelessComprehensiveWorkTerminalScreen screen && screen.getMenu() == menu) {
             screen.updatePatternProviders(packet.entries(), packet.resolvedSearchText());
+        } else {
+            menu.deferClientPatternProviderList(packet);
         }
     }
 }

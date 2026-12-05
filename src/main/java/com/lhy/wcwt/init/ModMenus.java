@@ -18,7 +18,11 @@ public class ModMenus {
     public static final MenuType<WirelessComprehensiveWorkTerminalMenu> WCWT_MENU_TYPE =
             MenuTypeBuilder.create((int id, net.minecraft.world.entity.player.Inventory ip,
                     WirelessComprehensiveWorkTerminalMenuHost host) -> new WirelessComprehensiveWorkTerminalMenu(id, ip, host),
-                    WirelessComprehensiveWorkTerminalMenuHost.class).build("wcwt");
+                    WirelessComprehensiveWorkTerminalMenuHost.class)
+                    .withInitialData(
+                            (host, buf) -> buf.writeBoolean(host.isTerminalCollapsed()),
+                            (host, menu, buf) -> menu.setTerminalCollapsed(buf.readBoolean()))
+                    .build("wcwt");
     public static final MenuType<WcwtMagnetMenu> WCWT_MAGNET_MENU_TYPE =
             MenuTypeBuilder.create((int id, net.minecraft.world.entity.player.Inventory ip,
                     WirelessComprehensiveWorkTerminalMenuHost host) -> new WcwtMagnetMenu(id, ip, host),

@@ -35,6 +35,7 @@ public final class WcwtClientConfig {
     public static final ModConfigSpec.BooleanValue LAST_VIEW_CELLS_PANEL_VISIBLE;
     public static final ModConfigSpec.BooleanValue FAVORITED_ITEMS_FIRST;
     public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> FAVORITED_KEYS;
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> COMPLETED_GUIDE_TOPICS;
 
     static {
         PATTERN_UPLOAD_FAIL_FALLBACK_TO_EDITOR = BUILDER
@@ -113,6 +114,10 @@ public final class WcwtClientConfig {
                 .comment("Serialized client-side favorite AE keys for WCWT terminal sorting and overlays.")
                 .translation("wcwt.config.favoritedKeys")
                 .defineList("favoritedKeys", java.util.List.of(), () -> "", entry -> entry instanceof String);
+        COMPLETED_GUIDE_TOPICS = BUILDER
+                .comment("Onboarding guide topics already shown to this client (e.g. main, drive, toolkit, advanced_coding).")
+                .translation("wcwt.config.completedGuideTopics")
+                .defineList("completedGuideTopics", java.util.List.of(), () -> "", entry -> entry instanceof String);
         SPEC = BUILDER.build();
     }
 
@@ -267,5 +272,35 @@ public final class WcwtClientConfig {
     public static void setFavoritedKeys(java.util.Collection<String> serializedKeys) {
         FAVORITED_KEYS.set(new java.util.ArrayList<>(serializedKeys));
         SPEC.save();
+    }
+
+    public static boolean hasSeenGuideTopic(String topicId) {
+        if (SPEC == null || !SPEC.isLoaded() || topicId == null || topicId.isBlank()) {
+            return true;
+        }
+        for (Object entry : COMPLETED_GUIDE_TOPICS.get()) {
+            if (topicId.equals(String.valueOf(entry))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void markGuideTopicSeen(String topicId) {
+        if (SPEC == null || !SPEC.isLoaded() || topicId == null || topicId.isBlank()) {
+            return;
+        }
+        var current = new java.util.ArrayList<String>();
+        for (Object entry : COMPLETED_GUIDE_TOPICS.get()) {
+            String value = String.valueOf(entry);
+            if (!current.contains(value)) {
+                current.add(value);
+            }
+        }
+        if (!current.contains(topicId)) {
+            current.add(topicId);
+            COMPLETED_GUIDE_TOPICS.set(current);
+            SPEC.save();
+        }
     }
 }

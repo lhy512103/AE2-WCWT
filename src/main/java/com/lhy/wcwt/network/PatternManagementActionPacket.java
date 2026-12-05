@@ -254,21 +254,46 @@ public record PatternManagementActionPacket(Action action,
         if (host == null) {
             return;
         }
-        var patternCache = host.getPatternCacheInventory();
-        if (patternCache == null) {
-            return;
-        }
-
         var providers = listProviders(player);
         var provider = getProviderById(providers, providerId);
         if (provider == null) {
             player.sendOverlayMessage(Component.translatable("gui.wcwt.pattern_management.provider_missing"));
             return;
         }
-        logDebug("upload cache target providerId={}, targetName={}, cacheSize={}",
-                providerId, getProviderDisplayName(provider), patternCache.size());
         // Same target for every cached pattern, so the same-name provider list is resolved once.
         List<PatternContainer> tryList = buildSameNameTryList(providers, provider);
+
+        if (menu.isTerminalCollapsed()) {
+            var encodedSlot = menu.getEncodedPatternSlot();
+            if (encodedSlot == null) {
+                player.sendOverlayMessage(Component.translatable("gui.wcwt.pattern_management.no_pattern"));
+                return;
+            }
+            var pattern = encodedSlot.getItem();
+            if (pattern.isEmpty() || !appeng.api.crafting.PatternDetailsHelper.isEncodedPattern(pattern)) {
+                player.sendOverlayMessage(Component.translatable("gui.wcwt.pattern_management.no_pattern"));
+                return;
+            }
+            InsertResult result = insertPatternIntoProviderGroup(tryList, pattern);
+            int inserted = result.inserted();
+            if (inserted > 0) {
+                ItemStack remaining = pattern.copy();
+                remaining.shrink(inserted);
+                encodedSlot.set(remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+                menu.broadcastChanges();
+                player.sendOverlayMessage(Component.translatable("gui.wcwt.pattern_management.uploaded"));
+            } else {
+                player.sendOverlayMessage(Component.translatable("gui.wcwt.pattern_management.upload_failed"));
+            }
+            return;
+        }
+
+        var patternCache = host.getPatternCacheInventory();
+        if (patternCache == null) {
+            return;
+        }
+        logDebug("upload cache target providerId={}, targetName={}, cacheSize={}",
+                providerId, getProviderDisplayName(provider), patternCache.size());
         int insertedTotal = 0;
         boolean foundPattern = false;
         for (int cacheSlot = 0; cacheSlot < patternCache.size(); cacheSlot++) {

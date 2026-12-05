@@ -29,7 +29,6 @@ public class IconButton extends Button implements ITooltip {
     private int overlayOffsetY = 0;
     private boolean scaleTextureToButton = true;
     private boolean pressOffsetOnHover = true;
-    private boolean useAE2ToolbarBg = false;
 
     public IconButton(int x, int y, int w, int h,
                       int normalU, int normalV,
@@ -64,8 +63,22 @@ public class IconButton extends Button implements ITooltip {
         return this;
     }
 
+    /**
+     * 使用 AE2 Toolbar 按钮底图替代 wcwt_states.png 里的底图。
+     * 设置后，renderWidget 将用 Icon.TOOLBAR_BUTTON_BACKGROUND（normal/hover）来绘制底图，
+     * 忽略 normalU/V、hoverU/V、texture 字段。
+     */
+    private boolean useAE2ToolbarBg = false;
+    private boolean drawIconOverToolbarBg = false;
+
     public IconButton useAE2ToolbarBackground() {
         this.useAE2ToolbarBg = true;
+        return this;
+    }
+
+    public IconButton drawIconOverToolbarBackground() {
+        this.useAE2ToolbarBg = true;
+        this.drawIconOverToolbarBg = true;
         return this;
     }
 
@@ -94,6 +107,28 @@ public class IconButton extends Button implements ITooltip {
             pose.scale(scaleX, scaleY);
             Blitter.icon(bgIcon).dest(0, 0).blit(guiGraphics);
             pose.popMatrix();
+            if (drawIconOverToolbarBg) {
+                int u = isHovered() ? hoverU : normalU;
+                int v = isHovered() ? hoverV : normalV;
+                int maxW = Math.max(1, width - 2);
+                int maxH = Math.max(1, height - 2);
+                if (texW <= maxW && texH <= maxH) {
+                    int ix = getX() + (width - texW) / 2;
+                    int iy = getY() + (height - texH) / 2 + pressOffsetY;
+                    guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, ix, iy, u, v, texW, texH, 256, 256);
+                } else {
+                    float iconScale = Math.min((float) maxW / texW, (float) maxH / texH);
+                    int rw = Math.max(1, Math.round(texW * iconScale));
+                    int rh = Math.max(1, Math.round(texH * iconScale));
+                    int ix = getX() + (width - rw) / 2;
+                    int iy = getY() + (height - rh) / 2 + pressOffsetY;
+                    pose.pushMatrix();
+                    pose.translate(ix, iy);
+                    pose.scale(iconScale, iconScale);
+                    guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, u, v, texW, texH, 256, 256);
+                    pose.popMatrix();
+                }
+            }
         } else {
             int u = isHovered() ? hoverU : normalU;
             int v = isHovered() ? hoverV : normalV;

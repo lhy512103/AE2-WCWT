@@ -12,8 +12,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -49,7 +52,72 @@ public class ModClientSetup {
         event.register(WcwtKeybindings.TOOLKIT_BAR_RIGHT);
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPracticeMouseButtonPre(InputEvent.MouseButton.Pre event) {
+        var minecraft = Minecraft.getInstance();
+        var screen = minecraft.screen;
+        if (screen == null || event.getButton() != GLFW.GLFW_MOUSE_BUTTON_LEFT || !WcwtPracticeClient.inRoom()) {
+            return;
+        }
+
+        // Recipe viewers can handle clicks before NeoForge posts the screen events.
+        var window = minecraft.getWindow();
+        double x = minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth();
+        double y = minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
+        var overlay = WcwtPracticeClient.OVERLAY;
+        if (event.getAction() == GLFW.GLFW_PRESS
+                ? overlay.press(screen, x, y, event.getButton())
+                : overlay.release(screen, x, y, event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScreenMousePressedPre(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen
+                && screen.handleOnboardingMouseClickPre(event.getMouseX(), event.getMouseY(), event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScreenMouseDraggedPre(ScreenEvent.MouseDragged.Pre event) {
+        if (WcwtPracticeClient.inRoom()
+                && WcwtPracticeClient.OVERLAY.drag(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getMouseButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScreenMouseScrolledPre(ScreenEvent.MouseScrolled.Pre event) {
+        if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen
+                && screen.handleOnboardingMouseScrollPre(event.getMouseX(), event.getMouseY(), event.getScrollDeltaY())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
+        if (WcwtPracticeClient.inRoom()) {
+            WcwtPracticeClient.OVERLAY.drag(event.getScreen(), event.getMouseX(), event.getMouseY(),
+                    GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            WcwtPracticeClient.renderOverlay(event.getScreen(), event.getGuiGraphics());
+        } else if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen) {
+            screen.renderOnboardingOverlayPost(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
+        }
+    }
+
     @SubscribeEvent
+    public static void onScreenClosing(ScreenEvent.Closing event) {
+        WcwtPracticeClient.OVERLAY.clearScreen();
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        WcwtPracticeClient.clear();
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenKeyPressedPre(ScreenEvent.KeyPressed.Pre event) {
         var minecraft = Minecraft.getInstance();
         Screen activeScreen = minecraft.screen;
@@ -57,6 +125,10 @@ public class ModClientSetup {
                 activeScreen instanceof WirelessComprehensiveWorkTerminalScreen wcwtScreen ? wcwtScreen : null;
 
         if (screen == null) {
+            return;
+        }
+        if (screen.handleOnboardingKeyPressPre(event.getKeyCode(), event.getScanCode(), event.getModifiers())) {
+            event.setCanceled(true);
             return;
         }
         if (!screen.isTypingInPatternManagementField() && screen.getFocused() == null

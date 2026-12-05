@@ -19,8 +19,20 @@ public final class WcwtCommands {
 
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("wcwt")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("practice")
+                        .then(Commands.literal("exit").executes(context ->
+                                com.lhy.wcwt.practice.WcwtPractice.exit(context.getSource().getPlayerOrException()) ? 1 : 0))
+                        .then(Commands.literal("reset").executes(context -> {
+                            var player = context.getSource().getPlayerOrException();
+                            if (com.lhy.wcwt.practice.WcwtPractice.step(player)
+                                    == com.lhy.wcwt.practice.WcwtPracticeStep.INACTIVE) {
+                                return 0;
+                            }
+                            com.lhy.wcwt.practice.WcwtPractice.reset(player);
+                            return 1;
+                        })))
                 .then(Commands.literal("config")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("toolkitSlotCount")
                                 .executes(context -> showToolkitSlotCount(context.getSource()))
                                 .then(Commands.argument("value", IntegerArgumentType.integer(
