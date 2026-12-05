@@ -3,7 +3,7 @@
 AE2 WCWT (Wireless Comprehensive Work Terminal) is an integrated wireless terminal for **Applied Energistics 2 / NeoForge 26.1.2**.
 It is not just a wireless crafting terminal: it folds commonly used AE2 addon workflows into a single terminal item and a single UI.
 
-Current version: `v26.1.2-0.0.1`
+Current version: `v26.1.2-0.0.2`
 
 ## IDE dependency refresh
 
@@ -20,8 +20,8 @@ missing-class errors from a stale IDE classpath.
 
 Publishing a GitHub Release from a tag on `neoforge-26.1.2` triggers the
 `Build and Publish` workflow. Create the tag at the commit you want to release.
-For example, tag `v26.1.2-0.0.1` must point to a commit with
-`mod_version=26.1.2-0.0.1` in `gradle.properties`. The workflow uses the tag's
+For example, tag `v26.1.2-0.0.2` must point to a commit with
+`mod_version=26.1.2-0.0.2` in `gradle.properties`. The workflow uses the tag's
 configured JDK and attaches the NeoForge jar to the GitHub Release before publishing
 it to CurseForge and Modrinth. To run it manually for an existing release, select
 `neoforge-26.1.2` in Actions and enter its tag.
@@ -278,7 +278,7 @@ Optional mods are resolved from Maven / CurseMaven / Modrinth. There are no loca
 AE2 WCWT（Wireless Comprehensive Work Terminal）是面向 **Applied Energistics 2 / NeoForge 26.1.2** 的综合型无线终端。
 目标不是只做“无线合成终端”，而是把 AE2 生态里常用、常切换、常要开很多界面的功能，集中到一把终端里。
 
-当前版本：`v26.1.2-0.0.1`
+当前版本：`v26.1.2-0.0.2`
 
 ## 特性概览
 

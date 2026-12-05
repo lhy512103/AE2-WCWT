@@ -1,5 +1,39 @@
 # Changelog
 
+## v26.1.2-0.0.2
+
+### English
+
+1. Fixed: Neo ECO AE infinite cell quantities display consistently, and quantity-only updates reduce inventory reordering.
+2. Fixed: Exclude Neo ECO AE processing interfaces from crafting pattern upload targets.
+3. Added: An opt-in setting fills Provider Search when a processing recipe is transferred.
+4. Added: The Drive Card opens the network drive sidebar and a storage cell workbench drawer.
+5. Added: The terminal starts in a compact layout and can be expanded to show batch processing and the pattern cache.
+6. Added: The manual workspace supports stonecutting and has tabs for switching between its four modes.
+7. Added: The terminal includes an interactive guide and a practice room that restores the player's inventory and position on exit.
+8. Optimized: The pattern management panel caches layouts and search data, skips redundant provider snapshots, and applies updates after returning from a subscreen.
+9. Changed: The terminal reports automatic upload results and warns when multiple crafting systems make the target ambiguous.
+10. Fixed: Automatic upload can match a pattern provider when the client and dedicated server use different languages.
+11. Fixed: The Wireless Universal Terminal can open the work terminal in the collapsed layout and still switch between terminals.
+12. Fixed: Manual stonecutting recipe backgrounds stay within their slots.
+13. Fixed: Players can take and place patterns in the pattern management panel again.
+
+### 中文
+
+1. 修复：稳定显示生态无限库存数量，优化：减少库存列表重排。
+2. 修复：排除生态处理接口的合成样板上传误判。
+3. 新增：拉取处理配方时可选自动填入供应器搜索词。
+4. 新增：驱动器卡可打开网络驱动器侧栏和存储元件工作台抽屉。
+5. 新增：终端默认折叠，可展开批处理区和样板缓存区。
+6. 新增：手动工作区支持切石，并通过标签切换四种模式。
+7. 新增：交互式指南和独立教学房间，退出练习时恢复背包和位置。
+8. 优化：缓存样板管理布局和搜索数据，减少供应器列表重复同步，返回终端后应用子界面期间收到的更新。
+9. 优化：提示自动上传结果，并在多个合成系统导致目标不明确时给出提示。
+10. 修复：客户端与专用服务器语言不同时也能匹配供应器并自动上传。
+11. 修复：无线通用终端打开折叠的综合工作终端时断开连接。
+12. 修复：手动切石时配方槽贴图错位。
+13. 修复：恢复样板管理区的样板取放。
+
 ## v26.1.2-0.0.1
 
 ### English
@@ -38,19 +72,6 @@
 32. Fixed: Cleaned up Java compiler warnings by removing unused imports, migrating deprecated APIs, and validating reflected provider types.
 33. Updated: The release workflow builds the selected tag with its configured JDK and publishes the NeoForge jar to GitHub, CurseForge, and Modrinth.
 34. Fixed: The required JEI transfer bridge compiles cleanly in both Eclipse and Gradle.
-35. Fixed: Neo ECO AE infinite cell quantities display consistently, and quantity-only updates reduce inventory reordering.
-36. Fixed: Exclude Neo ECO AE processing interfaces from crafting pattern upload targets.
-37. Added: An opt-in setting fills Provider Search when a processing recipe is transferred.
-38. Added: The Drive Card opens the network drive sidebar and a storage cell workbench drawer.
-39. Added: The terminal starts in a compact layout and can be expanded to show batch processing and the pattern cache.
-40. Added: The manual workspace supports stonecutting and has tabs for switching between its four modes.
-41. Added: The terminal includes an interactive guide and a practice room that restores the player's inventory and position on exit.
-42. Optimized: The pattern management panel caches layouts and search data, skips redundant provider snapshots, and applies updates after returning from a subscreen.
-43. Changed: The terminal reports automatic upload results and warns when multiple crafting systems make the target ambiguous.
-44. Fixed: Automatic upload can match a pattern provider when the client and dedicated server use different languages.
-45. Fixed: The Wireless Universal Terminal can open the work terminal in the collapsed layout and still switch between terminals.
-46. Fixed: Manual stonecutting recipe backgrounds stay within their slots.
-47. Fixed: Players can take and place patterns in the pattern management panel again.
 
 ### 中文
 
@@ -88,16 +109,3 @@
 32. 修复：清理未使用导入，迁移废弃接口并校验反射返回类型。
 33. 优化：发布流程按标签读取构建版本，并分发至三平台。
 34. 修复：消除配方转移兼容入口的编辑器警告。
-35. 修复：稳定显示生态无限库存数量，优化：减少库存列表重排。
-36. 修复：排除生态处理接口的合成样板上传误判。
-37. 新增：拉取处理配方时可选自动填入供应器搜索词。
-38. 新增：驱动器卡可打开网络驱动器侧栏和存储元件工作台抽屉。
-39. 新增：终端默认折叠，可展开批处理区和样板缓存区。
-40. 新增：手动工作区支持切石，并通过标签切换四种模式。
-41. 新增：交互式指南和独立教学房间，退出练习时恢复背包和位置。
-42. 优化：缓存样板管理布局和搜索数据，减少供应器列表重复同步，返回终端后应用子界面期间收到的更新。
-43. 优化：提示自动上传结果，并在多个合成系统导致目标不明确时给出提示。
-44. 修复：客户端与专用服务器语言不同时也能匹配供应器并自动上传。
-45. 修复：无线通用终端打开折叠的综合工作终端时断开连接。
-46. 修复：手动切石时配方槽贴图错位。
-47. 修复：恢复样板管理区的样板取放。
