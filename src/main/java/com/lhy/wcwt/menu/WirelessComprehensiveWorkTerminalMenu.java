@@ -2664,6 +2664,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     public void encodePattern(EncodingMode mode, boolean uploadEnabled, String providerSearchText,
                               boolean fallbackToEditSlot) {
+        encodePattern(mode, uploadEnabled, providerSearchText, fallbackToEditSlot, List.of());
+    }
+
+    public void encodePattern(EncodingMode mode, boolean uploadEnabled, String providerSearchText,
+                              boolean fallbackToEditSlot, List<Component> localizedProviderMatches) {
         if (isClientSide()) {
             logEncode("client clicked encode, mode={}", mode);
             com.lhy.wcwt.network.WcwtPackets.sendToServer(new EncodePatternPacket(mode, uploadEnabled, providerSearchText,
@@ -2763,7 +2768,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (uploadEnabled && !omniversal) {
             boolean uploaded;
             try {
-                uploaded = tryUploadEncodedPattern(mode, encodedPattern, resolvedProviderSearchText);
+                uploaded = tryUploadEncodedPattern(mode, encodedPattern, resolvedProviderSearchText, localizedProviderMatches);
             } catch (RuntimeException | LinkageError e) {
                 // The pattern is already in the output slot. An upload integration failing must not leave the
                 // encode half done, so it ends as a plain "not uploaded" encode and the cause is reported once.
@@ -2822,7 +2827,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     private boolean tryUploadEncodedPattern(EncodingMode mode, ItemStack encodedPattern,
-                                            @Nullable String resolvedProviderSearchText) {
+                                            @Nullable String resolvedProviderSearchText,
+                                            List<Component> localizedProviderMatches) {
         if (getPlayer() instanceof ServerPlayer serverPlayer
                 && serverPlayer.level().dimension().equals(com.lhy.wcwt.practice.WcwtPractice.DIMENSION)) {
             return com.lhy.wcwt.practice.WcwtPractice.upload(serverPlayer, encodedPattern, mode,
@@ -2850,7 +2856,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
 
         var uploadAttempt = uploadTargets.uploadToMatchingProvider(
-                encodedPattern, resolvedProviderSearchText);
+                encodedPattern, resolvedProviderSearchText, localizedProviderMatches);
         if (uploadAttempt == null) {
             return false;
         }

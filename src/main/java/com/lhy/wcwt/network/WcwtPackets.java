@@ -70,6 +70,8 @@ public class WcwtPackets {
             EncodePatternPacket.STREAM_CODEC,
             EncodePatternPacket::handle
         );
+        registrar.optional().playToServer(EncodePatternPacket.Localized.TYPE, EncodePatternPacket.Localized.STREAM_CODEC,
+                EncodePatternPacket.Localized::handle);
 
         registrar.playToServer(
             PatternEncodingModePacket.TYPE,

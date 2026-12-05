@@ -2302,11 +2302,33 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         setFocused(null);
         boolean effectiveUpload = com.lhy.wcwt.compat.plus.PlusAutoUploadSettingsClient
                 .effectiveUploadEnabled(patternManagementUploadEnabled);
-        logPatternUploadDebug("client encode send mode={}, uploadEnabled={}, searchKey={}, resolvedSearchKey={}, field={}",
+        logPatternUploadDebug("client encode send mode={}, uploadEnabled={}, searchKey={}, resolvedSearchKey={}, field={}, resolvedField={}",
                 patternEncodingMode, effectiveUpload, searchKey, resolvedSearchKey,
                 currentPatternManagementSearchText(), resolvedPatternManagementSearchText);
-        WcwtPackets.sendToServer(new EncodePatternPacket(patternEncodingMode, effectiveUpload, resolvedSearchKey,
-                WcwtClientConfig.patternUploadFailFallbackToEditor()));
+        var request = new EncodePatternPacket(patternEncodingMode, effectiveUpload, resolvedSearchKey,
+                WcwtClientConfig.patternUploadFailFallbackToEditor());
+        var connection = minecraft.getConnection();
+        if (effectiveUpload && connection != null && connection.hasChannel(EncodePatternPacket.Localized.TYPE)) {
+            var matches = localizedProviderMatches(resolvedSearchKey);
+            if (!matches.isEmpty()) {
+                WcwtPackets.sendToServer(new EncodePatternPacket.Localized(request, matches));
+                return;
+            }
+        }
+        WcwtPackets.sendToServer(request);
+    }
+
+    private List<Component> localizedProviderMatches(String search) {
+        if (search.isBlank() || !PlusPresence.available()) {
+            return List.of();
+        }
+        // Send the original name components so the server can compare them across locales.
+        return patternProviders.stream()
+                .map(entry -> entry.group().name())
+                .filter(name -> JecSearchCompat.contains(name.getString(), search))
+                .distinct()
+                .limit(EncodePatternPacket.Localized.MAX_PROVIDER_MATCHES)
+                .toList();
     }
 
     private String resolveClientProviderSearchText(@Nullable String rawKey) {

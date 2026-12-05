@@ -290,13 +290,14 @@ final class WcwtPatternUploadTargets {
                 : MatrixUploadResult.DUPLICATE_ABORTED;
     }
 
-    UploadAttemptResult uploadToMatchingProvider(ItemStack encodedPattern, @Nullable String searchText) {
+    UploadAttemptResult uploadToMatchingProvider(ItemStack encodedPattern, @Nullable String searchText,
+                                                 List<Component> localizedProviderMatches) {
         if (!PlusPresence.available() || !(player.get() instanceof ServerPlayer serverPlayer)) {
             return null;
         }
         ItemStack uploadStack = PatternUploadMetadata.copyWithoutUploadData(encodedPattern);
         PlusEncodingUpload.UniqueUploadResult result = PlusEncodingUpload.uploadUniqueMatch(
-                serverPlayer, grid.get(), uploadStack, searchText);
+                serverPlayer, grid.get(), uploadStack, searchText, localizedProviderMatches);
         if (DEBUG_PATTERN_UPLOAD) {
             WcwtMod.LOGGER.info("WCWT pattern upload debug: server unique upload query={}, status={}, providerName={}",
                     searchText, result.status(), result.providerName());

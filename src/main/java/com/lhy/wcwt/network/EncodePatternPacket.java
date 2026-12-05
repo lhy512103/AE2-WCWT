@@ -5,11 +5,15 @@ import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import appeng.parts.encoding.EncodingMode;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+import java.util.List;
 
 public record EncodePatternPacket(EncodingMode mode,
                                   boolean uploadEnabled,
@@ -51,6 +55,11 @@ public record EncodePatternPacket(EncodingMode mode,
     }
 
     public static void handle(EncodePatternPacket packet, IPayloadContext context) {
+        handle(packet, List.of(), context);
+    }
+
+    private static void handle(EncodePatternPacket packet, List<Component> localizedProviderMatches,
+                               IPayloadContext context) {
         if (DEBUG_ENCODE || DEBUG_PATTERN_UPLOAD) {
             WcwtMod.LOGGER.info(
                     "WCWT encode debug: packet received, mode={}, uploadEnabled={}, providerSearchText={}, fallbackToEditSlot={}, player={}",
@@ -60,11 +69,32 @@ public record EncodePatternPacket(EncodingMode mode,
         context.enqueueWork(() -> {
             if (context.player().containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu) {
                 menu.encodePattern(packet.mode(), packet.uploadEnabled(), packet.providerSearchText(),
-                        packet.fallbackToEditSlot());
+                        packet.fallbackToEditSlot(), localizedProviderMatches);
             } else if (DEBUG_ENCODE) {
                 WcwtMod.LOGGER.info("WCWT encode debug: packet ignored, current menu={}",
                         context.player().containerMenu == null ? "null" : context.player().containerMenu.getClass().getName());
             }
         });
+    }
+
+    public record Localized(EncodePatternPacket request, List<Component> localizedProviderMatches)
+            implements CustomPacketPayload {
+        public static final Type<Localized> TYPE = new Type<>(
+                Identifier.fromNamespaceAndPath(WcwtMod.MOD_ID, "encode_pattern_localized"));
+        public static final int MAX_PROVIDER_MATCHES = 2;
+        public static final StreamCodec<RegistryFriendlyByteBuf, Localized> STREAM_CODEC = StreamCodec.composite(
+                EncodePatternPacket.STREAM_CODEC, Localized::request,
+                ComponentSerialization.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_PROVIDER_MATCHES)),
+                Localized::localizedProviderMatches,
+                Localized::new);
+
+        @Override
+        public Type<Localized> type() {
+            return TYPE;
+        }
+
+        static void handle(Localized packet, IPayloadContext context) {
+            EncodePatternPacket.handle(packet.request(), packet.localizedProviderMatches(), context);
+        }
     }
 }

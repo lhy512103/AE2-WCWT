@@ -167,6 +167,7 @@ Aligned with ExtendedAE / ExtendedAE Plus:
 - Search modes: input / output / input+output
 - Show or compact empty provider slots
 - Automatic upload toggle (stored on the terminal item)
+- Automatic upload can match a translated provider name when the client and server use different languages.
 - Upload cached patterns, open the provider's target UI, highlight the provider in-world
 - Lightning Tech Tianshu Supercomputing Array crafting-pattern auto-upload
 - Assembler-matrix upload uses ExtendedAE Plus public APIs (no reflection)
@@ -357,6 +358,8 @@ AdvancedAE、ExtendedAE、ExtendedAE Plus、Curios、Cosmetic Armor Reworked、J
 对齐 ExtendedAE / ExtendedAE Plus：供应器搜索（可拼音）、映射增删重载、显示模式（全部 / 可见 / 未满 / 含有样板）、搜索模式（输入 / 输出 / 输入+输出）、空槽压缩、自动上传开关（存在终端物品上）、上传、打开目标 UI、世界高亮。闪电科技天枢超算阵列的合成样板自动上传已接入。装配矩阵上传改走 ExtendedAE Plus 公开 API，不再反射。
 
 Shift 快取/快放是客户端选项。服务端 `maxSyncedSlotsPerProvider`（默认 1024）限制单个供应器同步的非空槽位数，避免大网络把客户端打断。
+
+客户端与专用服务器语言不同时，自动上传也可匹配翻译后的供应器名称。
 
 ## 扩展 UI
 
