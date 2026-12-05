@@ -4,7 +4,7 @@ AE2 WCWT adds a **Wireless Comprehensive Work Terminal** for **Applied Energisti
 
 It is not just another wireless crafting terminal. It gathers storage access, pattern encoding, manual crafting, pattern provider management, toolkit slots, and several AE2 add-on workflows into one wireless terminal screen.
 
-Current version: `20.0.0.2`
+Current version: `1.20.1.12`
 
 ## Feature Overview
 
@@ -14,9 +14,11 @@ Current version: `20.0.0.2`
 - Favorite network items with optional priority for ambiguous pattern ingredients.
 - Locked manual crafting grid for JEI/EMI recipe transfer into the 3x3 manual crafting area.
 - Recipe pull handling that can clear incompatible manual-grid contents back into the ME network before inserting new ingredients.
+- Four manual workspace tabs for crafting, smithing, anvil work, and stonecutting. Select a recipe in the stonecutter, or transfer it from JEI or EMI with the manual grid locked.
 - Pattern encoding for crafting, processing, smithing, and stonecutting patterns.
 - Batch pattern tools, including multipliers, item/fluid substitution, processing input merging, and output cycling.
 - Pattern provider management with search, mappings, upload, machine UI opening, provider highlighting, display modes, and optional active refresh.
+- A filter for providers that already contain patterns, with grouped providers and directly usable compacted empty slots.
 - Extra panels for advanced coding, cell editing, Curios, card/tool boxes, toolkit slots, cosmetic armor, and resonating/overload pattern coding.
 - Wireless settings, magnet/trash actions, restock helpers, and hotkeys for common terminal actions.
 - Optional built-in 1.21-style resource pack with matching UI textures and animated terminal item texture.
@@ -67,6 +69,7 @@ Notable options:
 
 - Enable or disable WCWT JEI/EMI recipe pull and encoding transfer handling.
 - Auto-switch the manual workspace when transferring recipes.
+- Optionally fill Provider Search when transferring a processing recipe with an ExtendedAE Plus mapping. Disabled by default.
 - Prefer JEI bookmarks when pattern encoding has multiple item candidates.
 - Prefer WCWT favorites when pattern encoding has multiple item candidates. Disabled by default.
 - Apply pattern multipliers to the current processing pattern editor.

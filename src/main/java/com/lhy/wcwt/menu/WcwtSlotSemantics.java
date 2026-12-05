@@ -40,6 +40,8 @@ public class WcwtSlotSemantics {
     public static final SlotSemantic WCWT_MANUAL_ANVIL_LEFT = SlotSemantics.register("WCWT_MANUAL_ANVIL_LEFT", false);
     public static final SlotSemantic WCWT_MANUAL_ANVIL_RIGHT = SlotSemantics.register("WCWT_MANUAL_ANVIL_RIGHT", false);
     public static final SlotSemantic WCWT_MANUAL_ANVIL_RESULT = SlotSemantics.register("WCWT_MANUAL_ANVIL_RESULT", false);
+    public static final SlotSemantic WCWT_MANUAL_STONECUTTER_INPUT = SlotSemantics.register("WCWT_MANUAL_STONECUTTER_INPUT", false);
+    public static final SlotSemantic WCWT_MANUAL_STONECUTTER_RESULT = SlotSemantics.register("WCWT_MANUAL_STONECUTTER_RESULT", false);
 
     // 元件工作台 - 存储元件槽位（单槽）
     public static final SlotSemantic WCWT_STORAGE_CELL = SlotSemantics.register("WCWT_STORAGE_CELL", false);

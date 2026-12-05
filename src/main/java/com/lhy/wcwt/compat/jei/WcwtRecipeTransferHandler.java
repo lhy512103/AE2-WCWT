@@ -95,8 +95,12 @@ public class WcwtRecipeTransferHandler
             if (doTransfer) {
                 WcwtManualWorkspaceRecipeSwitch.switchForTransfer(menu, mode);
             }
-            return WcwtPullRecipeTransfer.transfer(menu, recipe, recipeSlots, player, maxTransfer, doTransfer,
+            var transferError = WcwtPullRecipeTransfer.transfer(menu, recipe, recipeSlots, player, maxTransfer, doTransfer,
                     transferHelper, mode != EncodingMode.CRAFTING, true);
+            if (doTransfer && transferError == null && mode == EncodingMode.STONECUTTING && minecraftRecipe != null) {
+                menu.selectManualStonecuttingRecipe(minecraftRecipe.getId());
+            }
+            return transferError;
         }
 
         boolean encodingRecipe = mode != EncodingMode.PROCESSING;

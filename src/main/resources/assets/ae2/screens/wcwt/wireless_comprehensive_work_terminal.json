@@ -396,26 +396,40 @@
       "width": 88,
       "height": 58
     },
-    "manual_mode_button0": {
-      "$comment": "铁砧模式下显示的模式按钮 0：工作台。",
-      "left": 162,
-      "bottom": 179,
-      "width": 12,
+    "manual_mode_tab0": {
+      "left": 93,
+      "bottom": 157,
+      "width": 20,
       "height": 12
     },
-    "manual_mode_button1": {
-      "$comment": "左上手动工作区模式按钮 1：锻造台。",
-      "left": 162,
-      "bottom": 179,
-      "width": 12,
+    "manual_mode_tab1": {
+      "left": 113,
+      "bottom": 157,
+      "width": 20,
       "height": 12
     },
-    "manual_mode_button2": {
-      "$comment": "左上手动工作区模式按钮 2：铁砧。",
-      "left": 162,
-      "bottom": 179,
-      "width": 12,
+    "manual_mode_tab2": {
+      "left": 133,
+      "bottom": 157,
+      "width": 20,
       "height": 12
+    },
+    "manual_mode_tab3": {
+      "left": 153,
+      "bottom": 157,
+      "width": 20,
+      "height": 12
+    },
+    "manual_stonecutting_area": {
+      "left": 73,
+      "bottom": 227,
+      "width": 101,
+      "height": 58
+    },
+    "manual_stonecutting_scrollbar": {
+      "left": 150,
+      "bottom": 225,
+      "height": 36
     },
     "manual_anvil_name": {
       "$comment": "左上铁砧工作区命名输入框。",

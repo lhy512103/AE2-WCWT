@@ -168,7 +168,12 @@ public final class WcwtTerminalPullService {
                     skippedItems.add(remainder.copy());
                     var remainderKey = AEItemKey.of(remainder);
                     if (remainderKey != null) {
-                        StorageHelper.poweredInsert(energy, storage, remainderKey, remainder.getCount(), actionSource);
+                        long returned = StorageHelper.poweredInsert(energy, storage, remainderKey,
+                                remainder.getCount(), actionSource);
+                        remainder.shrink((int) returned);
+                    }
+                    if (!remainder.isEmpty()) {
+                        serverPlayer.drop(remainder, false);
                     }
                 }
             }
@@ -274,6 +279,8 @@ public final class WcwtTerminalPullService {
                     : menu.getMenuHost().getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_SMITHING);
             case ANVIL -> menu.getMenuHost() == null ? null
                     : menu.getMenuHost().getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_ANVIL);
+            case STONECUTTER -> menu.getMenuHost() == null ? null
+                    : menu.getMenuHost().getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
         };
     }
 
@@ -344,7 +351,8 @@ public final class WcwtTerminalPullService {
     private static int getMaxTransferSetsForTarget(
             WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode targetMode,
             List<RequestedIngredient> requestedIngredients) {
-        if (targetMode != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+        if (targetMode != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING
+                && targetMode != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
             return 1;
         }
 

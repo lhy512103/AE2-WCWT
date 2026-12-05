@@ -107,7 +107,7 @@ public record PatternManagementActionPacket(Action action,
                         return;
                     }
                 }
-                ModNetworking.sendToPlayer(player, PatternProviderListPacket.buildForPlayer(player));
+                menu.sendPatternProviderList(player, true);
             }
         });
     }

@@ -172,6 +172,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     public static final ResourceLocation INV_RESONATING_PATTERN_CACHE = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "resonating_pattern_cache");
     public static final ResourceLocation INV_MANUAL_SMITHING = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "manual_smithing");
     public static final ResourceLocation INV_MANUAL_ANVIL = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "manual_anvil");
+    public static final ResourceLocation INV_MANUAL_STONECUTTER = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "manual_stonecutter");
     public static final ResourceLocation INV_TRASH = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "trash");
     /** 缠绕态奇点槽位库存标识（与 ae2wtlib 保持一致，复用其 ResourceLocation） */
     public static final ResourceLocation INV_SINGULARITY = com.lhy.wcwt.util.ResourceLocationCompat.id("ae2wtlib", "singularity");
@@ -217,6 +218,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private final SupplierInternalInventory manualSmithingInv;
     // 左上手动铁砧工作区 - 2个槽位
     private final SupplierInternalInventory manualAnvilInv;
+    private final SupplierInternalInventory manualStonecutterInv;
     private final AppEngInternalInventory craftingGrid;
     private final AppEngInternalInventory trashInv = new AppEngInternalInventory(27);
     private final ConfigInventory magnetPickupConfig = ConfigInventory.configTypes(AEItemKey.filter(), 27,
@@ -315,6 +317,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
 
         this.manualAnvilInv = new SupplierInternalInventory(
                 memoize(() -> createInventory(player, getItemStack(), "manual_anvil", 2)));
+        this.manualStonecutterInv = new SupplierInternalInventory(
+                memoize(() -> createInventory(player, getItemStack(), "manual_stonecutter", 1)));
 
         this.craftingGrid = new AppEngInternalInventory(this, 9);
         this.craftingGrid.readFromNBT(getItemStack().getOrCreateTag(), CRAFTING_GRID_TAG);
@@ -1184,6 +1188,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
             return manualSmithingInv;
         } else if (id.equals(INV_MANUAL_ANVIL)) {
             return manualAnvilInv;
+        } else if (id.equals(INV_MANUAL_STONECUTTER)) {
+            return manualStonecutterInv;
         } else if (id.equals(INV_TRASH)) {
             return trashInv;
         } else {
@@ -1500,6 +1506,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
             case "resonating_pattern_cache" -> ModComponents.RESONATING_PATTERN_CACHE_INV;
             case "manual_smithing" -> ModComponents.MANUAL_SMITHING_INV;
             case "manual_anvil" -> ModComponents.MANUAL_ANVIL_INV;
+            case "manual_stonecutter" -> ModComponents.MANUAL_STONECUTTER_INV;
             default -> throw new IllegalArgumentException("Unknown inventory name: " + inventoryName);
         };
         

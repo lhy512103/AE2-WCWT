@@ -170,3 +170,19 @@ tasks.withType(JavaExec).configureEach {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// Pure-Java regression checks; no Minecraft bootstrap or additional test dependencies needed.
+sourceSets {
+    patternManagementTest {
+        compileClasspath += sourceSets.main.output
+    }
+}
+tasks.register('patternManagementRegressionTest', JavaExec) {
+    dependsOn tasks.named('patternManagementTestClasses')
+    classpath = sourceSets.patternManagementTest.output + sourceSets.main.output
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    mainClass = 'com.lhy.wcwt.client.PatternManagementLayoutTest'
+}
+tasks.named('check').configure {
+    dependsOn tasks.named('patternManagementRegressionTest')
+}

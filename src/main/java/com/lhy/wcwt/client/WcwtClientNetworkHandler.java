@@ -2,6 +2,7 @@ package com.lhy.wcwt.client;
 
 import com.google.common.collect.Maps;
 import com.extendedae_plus.client.screen.ProviderSelectScreen;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.OpenEaepProviderSelectScreenPacket;
 import com.lhy.wcwt.network.PatternProviderFocusPacket;
 import com.lhy.wcwt.network.PatternProviderListPacket;
@@ -20,8 +21,17 @@ public final class WcwtClientNetworkHandler {
     }
 
     public static void handlePatternProviderList(PatternProviderListPacket packet) {
-        if (Minecraft.getInstance().screen instanceof WirelessComprehensiveWorkTerminalScreen screen) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.player == null
+                || !(minecraft.player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu)
+                || menu.containerId != packet.containerId()) {
+            return;
+        }
+        if (minecraft.screen instanceof WirelessComprehensiveWorkTerminalScreen screen && screen.getMenu() == menu) {
+            menu.deferClientPatternProviders(null);
             screen.updatePatternProviders(packet.entries());
+        } else {
+            menu.deferClientPatternProviders(packet);
         }
     }
 

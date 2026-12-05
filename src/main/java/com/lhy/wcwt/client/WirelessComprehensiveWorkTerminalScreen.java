@@ -8,6 +8,7 @@ import appeng.client.gui.me.common.RepoSlot;
 import appeng.client.gui.me.common.StackSizeRenderer;
 import appeng.client.gui.style.Blitter;
 import appeng.client.gui.me.items.CraftingTermScreen;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.NumberEntryType;
@@ -27,6 +28,7 @@ import appeng.client.gui.widgets.NumberEntryWidget;
 import appeng.client.Point;
 import appeng.api.config.Settings;
 import appeng.api.config.TypeFilter;
+import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.ConfigValuePacket;
 import appeng.core.localization.ButtonToolTips;
@@ -51,6 +53,7 @@ import com.lhy.wcwt.client.gui.panels.*;
 import com.lhy.wcwt.client.gui.WcwtAe2Textures;
 import com.lhy.wcwt.client.gui.widgets.*;
 import com.lhy.wcwt.client.gui.widgets.IconButton;
+import com.lhy.wcwt.client.gui.widgets.ManualModeTabButton;
 import com.lhy.wcwt.client.gui.widgets.WcwtScrollingUpgradesPanel;
 import com.lhy.wcwt.menu.PatternMultiplierType;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
@@ -59,6 +62,7 @@ import com.lhy.wcwt.network.EncodePatternPacket;
 import com.lhy.wcwt.network.ExtendedUIPacket;
 import com.lhy.wcwt.network.ManualAnvilNamePacket;
 import com.lhy.wcwt.network.ManualWorkspaceModePacket;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode;
 import com.lhy.wcwt.network.ModNetworking;
 import com.lhy.wcwt.network.PatternMultiplierPacket;
 import com.lhy.wcwt.network.PatternModePacket;
@@ -172,9 +176,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     
     // 合成锁定按钮
     private CraftingLockButton craftingLockButton;
-    private IconButton manualCraftingButton;
-    private IconButton manualSmithingButton;
-    private IconButton manualAnvilButton;
+    private final List<ManualModeTabButton> manualWorkspaceTabs = new ArrayList<>();
+    private Scrollbar manualStonecuttingScrollbar;
+    private int lastManualStonecuttingSelection = -1;
     private EditBox manualAnvilNameField;
     private boolean syncingManualAnvilNameField;
     private @Nullable AbstractWidget clearCraftingGridButton;
@@ -228,6 +232,12 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private AETextField patternManageSearchField;
     private AETextField patternManageMappingField;
     private final List<PatternProviderListPacket.Entry> patternProviders = new ArrayList<>();
+    private final Map<AEItemKey, PatternSearchNames> patternSearchCache = new LinkedHashMap<>(256, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<AEItemKey, PatternSearchNames> eldest) {
+            return size() > 4096;
+        }
+    };
     private final List<PatternManagementRow> patternManagementRows = new ArrayList<>();
     @Nullable
     private Component patternManagementTooltip;
@@ -345,6 +355,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             com.lhy.wcwt.util.ResourceLocationCompat.id("ae2", "textures/guis/wcwt/wcwt_tools.png");
     private static final ResourceLocation WCWT_STATES_TEXTURE =
             com.lhy.wcwt.util.ResourceLocationCompat.id("ae2", "textures/guis/wcwt/wcwt_states.png");
+    private static final ResourceLocation PROVIDERS_WITH_PATTERNS_TEXTURE =
+            com.lhy.wcwt.util.ResourceLocationCompat.id("ae2", "textures/guis/wcwt/wcwt_providers_with_patterns.png");
     private static final int SELECTED_PATTERN_BG_U = 32;
     private static final int SELECTED_PATTERN_BG_V = 128;
     private static final int SELECTED_PATTERN_BG_SIZE = 18;
@@ -362,6 +374,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private static final int STONECUTTING_RESULT_COLS = 4;
     private static final int STONECUTTING_RESULT_ROWS = 3;
     private static final int STONECUTTING_RESULT_SLOT_W = 16;
+    private static final int MANUAL_STONECUTTING_COLUMNS = 4;
+    private static final int MANUAL_STONECUTTING_ROWS = 2;
+    private static final int MANUAL_STONECUTTING_CELL_SIZE = 18;
     private static final int STONECUTTING_RESULT_SLOT_H = 18;
     private static final int STONECUTTING_RESULT_SRC_X = 126;
     private static final int STONECUTTING_RESULT_SRC_Y = 141;
@@ -474,10 +489,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         patternManageSearchField = widgets.addTextField("manage_search");
         patternManageSearchField.setPlaceholder(Component.translatable("gui.wcwt.pattern_management.provider_search"));
-        patternManageSearchField.setResponder(str -> {
-            rebuildPatternManagementRows();
-            refreshPatternProviders();
-        });
+        patternManageSearchField.setResponder(str -> rebuildPatternManagementRows());
         patternManageSearchField.setMaxLength(64);
 
         patternManageMappingField = widgets.addTextField("manage_mapping");
@@ -532,29 +544,12 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             widgets.add("CRAFTING_Locking", craftingLockButton);
         }
 
-        manualCraftingButton = new IconButton(0, 0, 12, 12,
-                0, 32, 0, 32, 8, 8,
-                WCWT_STATES_TEXTURE,
-                Component.translatable("gui.ae2.CraftingTerminal"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING))
-                .drawTextureUnscaledCentered();
-        widgets.add("manual_mode_button0", manualCraftingButton);
-
-        manualSmithingButton = new IconButton(0, 0, 12, 12,
-                16, 32, 16, 32, 8, 8,
-                WCWT_STATES_TEXTURE,
-                Component.translatable("gui.wcwt.manual_workspace.smithing"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING))
-                .drawTextureUnscaledCentered();
-        widgets.add("manual_mode_button1", manualSmithingButton);
-
-        manualAnvilButton = new IconButton(0, 0, 12, 12,
-                32, 32, 32, 32, 8, 8,
-                WCWT_STATES_TEXTURE,
-                Component.translatable("gui.wcwt.manual_workspace.anvil"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL))
-                .drawTextureUnscaledCentered();
-        widgets.add("manual_mode_button2", manualAnvilButton);
+        addManualWorkspaceTab(ManualWorkspaceMode.CRAFTING, Items.CRAFTING_TABLE);
+        addManualWorkspaceTab(ManualWorkspaceMode.SMITHING, Items.SMITHING_TABLE);
+        addManualWorkspaceTab(ManualWorkspaceMode.ANVIL, Items.ANVIL);
+        addManualWorkspaceTab(ManualWorkspaceMode.STONECUTTER, Items.STONECUTTER);
+        manualStonecuttingScrollbar = widgets.addScrollBar("manual_stonecutting_scrollbar", Scrollbar.SMALL);
+        manualStonecuttingScrollbar.setCaptureMouseWheel(false);
 
         manualAnvilNameField = new TransparentEditBox(font, 0, 0, 88, 12, Component.empty());
         manualAnvilNameField.setCanLoseFocus(true);
@@ -577,11 +572,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         encodePatternButton.setMessage(Component.translatable("gui.tooltips.ae2.Encode"));
         widgets.add("wcwtEncodePattern", encodePatternButton);
 
-        clearPatternEncodingButton = new ActionButton(appeng.api.config.ActionItems.CLOSE, () -> {
-            menu.clearPatternEncoding();
-            ModNetworking.sendToServer(new PatternEncodingOptionPacket(
-                    PatternEncodingOptionPacket.ACTION_CLEAR, false));
-        });
+        clearPatternEncodingButton = new ActionButton(appeng.api.config.ActionItems.CLOSE,
+                () -> ModNetworking.sendToServer(new PatternEncodingOptionPacket(
+                        PatternEncodingOptionPacket.ACTION_CLEAR, false)));
         clearPatternEncodingButton.setHalfSize(true);
         widgets.add("wcwtPatternClearPattern", clearPatternEncodingButton);
 
@@ -814,6 +807,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 "showToolkitHotbars",
                 Component.translatable("wcwt.config.showToolkitHotbars"),
                 this::saveClientSettings);
+        private final AECheckbox autoFillPatternProviderSearchOnRecipeTransfer = widgets.addCheckbox(
+                "autoFillPatternProviderSearchOnRecipeTransfer",
+                Component.translatable("wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer"),
+                this::saveClientSettings);
 
         WcwtWirelessTerminalSettingsSubScreen(WirelessComprehensiveWorkTerminalScreen parent) {
             super(parent, "/screens/wcwt/wireless_terminal_settings.json");
@@ -834,6 +831,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                     .setSelected(WcwtClientConfig.autoSwitchManualWorkspaceOnRecipeTransfer());
             expandToolkitInManagementArea.setSelected(WcwtClientConfig.expandToolkitInManagementArea());
             showToolkitHotbars.setSelected(WcwtClientConfig.showToolkitHotbars());
+            autoFillPatternProviderSearchOnRecipeTransfer
+                    .setSelected(WcwtClientConfig.AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER.get());
             refreshMagnetSettingsAvailability(stack);
         }
 
@@ -876,6 +875,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                     .set(expandToolkitInManagementArea.isSelected());
             WcwtClientConfig.SHOW_TOOLKIT_HOTBARS
                     .set(showToolkitHotbars.isSelected());
+            WcwtClientConfig.AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER
+                    .set(autoFillPatternProviderSearchOnRecipeTransfer.isSelected());
             WcwtClientConfig.SPEC.save();
         }
 
@@ -911,6 +912,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Override
     public void init() {
+        patternSearchCache.clear();
         super.init();
         syncQuickMoveOptionsToMenu();
         if (otherKeyTypesOnly) {
@@ -1692,6 +1694,14 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 useEaepUploadScreen));
     }
 
+    private void fillProviderSearchFromTransferredRecipe() {
+        String searchKey = menu.consumeTransferredProviderSearch();
+        if (patternManageSearchField != null && searchKey != null) {
+            String mapped = resolveEaepProviderSearchKey(searchKey);
+            patternManageSearchField.setValue(mapped == null || mapped.isBlank() ? searchKey : mapped);
+        }
+    }
+
     private PreferredUploadProvider resolvePreferredUploadProvider(@Nullable String searchKey) {
         if (!patternManagementUploadEnabled
                 || searchKey == null
@@ -1701,7 +1711,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
 
         String query = searchKey.trim();
-        Map<String, PreferredUploadProviderGroup> groups = new LinkedHashMap<>();
+        Map<PatternContainerGroup, PreferredUploadProviderGroup> groups = new LinkedHashMap<>();
         for (var entry : patternProviders) {
             String name = getPatternProviderSearchName(entry);
             if (name == null || name.isBlank()) {
@@ -1711,7 +1721,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             if (emptySlots <= 0) {
                 continue;
             }
-            groups.compute(name, (ignored, group) -> {
+            groups.compute(entry.group(), (ignored, group) -> {
                 if (group == null) {
                     return new PreferredUploadProviderGroup(entry.providerId(), name, emptySlots);
                 }
@@ -2219,12 +2229,13 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private void updateManualWorkspaceUi() {
         var mode = menu.getManualWorkspaceMode();
 
-        updateManualWorkspaceButtons(mode);
+        positionManualWorkspaceTabs();
         updateManualCraftingControls(mode);
         updateManualCraftingSlots(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING);
         updateManualSmithingSlots(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING);
         updateManualAnvilSlots(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL);
         updateManualAnvilField(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL);
+        updateManualStonecuttingUi(mode == ManualWorkspaceMode.STONECUTTER);
     }
 
     private void switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
@@ -2233,42 +2244,32 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         ModNetworking.sendToServer(new ManualWorkspaceModePacket(mode.ordinal()));
     }
 
-    private void updateManualWorkspaceButtons(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
-        var first = mainLayout.widget("manual_mode_button0",
-                new ExtendedPanelLayout.Rect(108, imageHeight - 168, 12, 12), imageWidth, imageHeight);
-        var second = mainLayout.widget("manual_mode_button1",
-                new ExtendedPanelLayout.Rect(92, imageHeight - 168, 12, 12), imageWidth, imageHeight);
-        var third = mainLayout.widget("manual_mode_button2",
-                new ExtendedPanelLayout.Rect(106, imageHeight - 168, 12, 12), imageWidth, imageHeight);
+    private void addManualWorkspaceTab(ManualWorkspaceMode mode, net.minecraft.world.item.Item item) {
+        var button = new ManualModeTabButton(item.getDefaultInstance(),
+                () -> menu.getManualWorkspaceMode() == mode, btn -> switchManualWorkspaceMode(mode));
+        widgets.add("manual_mode_tab" + manualWorkspaceTabs.size(), button);
+        manualWorkspaceTabs.add(button);
+    }
 
-        if (manualCraftingButton != null) {
-            manualCraftingButton.setX(leftPos + first.left());
-            manualCraftingButton.setY(topPos + first.top());
-            manualCraftingButton.setWidth(first.width());
-            manualCraftingButton.setHeight(first.height());
-            manualCraftingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL;
-            manualCraftingButton.active = manualCraftingButton.visible;
-        }
-        if (manualSmithingButton != null) {
-            manualSmithingButton.setX(leftPos + second.left());
-            manualSmithingButton.setY(topPos + second.top());
-            manualSmithingButton.setWidth(second.width());
-            manualSmithingButton.setHeight(second.height());
-            manualSmithingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
-            manualSmithingButton.active = manualSmithingButton.visible;
-        }
-        if (manualAnvilButton != null) {
-            manualAnvilButton.setX(leftPos + third.left());
-            manualAnvilButton.setY(topPos + third.top());
-            manualAnvilButton.setWidth(third.width());
-            manualAnvilButton.setHeight(third.height());
-            manualAnvilButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING;
-            manualAnvilButton.active = manualAnvilButton.visible;
+    private void positionManualWorkspaceTabs() {
+        for (int i = 0; i < manualWorkspaceTabs.size(); i++) {
+            var rect = mainLayout.widget("manual_mode_tab" + i,
+                    new ExtendedPanelLayout.Rect(93 + i * ManualModeTabButton.WIDTH, imageHeight - 157,
+                            ManualModeTabButton.WIDTH, ManualModeTabButton.HEIGHT), imageWidth, imageHeight);
+            var button = manualWorkspaceTabs.get(i);
+            button.setX(leftPos + rect.left());
+            button.setY(topPos + rect.top());
         }
     }
 
     private void updateManualCraftingControls(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
         if (craftingLockButton != null) {
+            var lock = mode == ManualWorkspaceMode.STONECUTTER
+                    ? new ExtendedPanelLayout.Rect(162, getManualStonecuttingArea().top() + 21, 16, 16)
+                    : mainLayout.widget("CRAFTING_Locking",
+                            new ExtendedPanelLayout.Rect(128, imageHeight - 205, 16, 16), imageWidth, imageHeight);
+            craftingLockButton.setX(leftPos + lock.left());
+            craftingLockButton.setY(topPos + lock.top());
             craftingLockButton.visible = true;
             craftingLockButton.active = true;
         }
@@ -2291,6 +2292,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         var activeClearToPlayerRect = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL
                 ? clearToPlayerAnvilRect
                 : clearToPlayerRect;
+        if (mode == ManualWorkspaceMode.STONECUTTER) {
+            var area = getManualStonecuttingArea();
+            activeClearGridRect = new ExtendedPanelLayout.Rect(area.left() + 24, area.top() + 44, 8, 8);
+            activeClearToPlayerRect = new ExtendedPanelLayout.Rect(area.left() + 35, area.top() + 44, 8, 8);
+        }
 
         if (clearCraftingGridButton != null) {
             clearCraftingGridButton.setX(leftPos + activeClearGridRect.left());
@@ -2373,6 +2379,35 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         updateSingleSemanticSlot(WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT, visible, left.left(), left.top());
         updateSingleSemanticSlot(WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT, visible, right.left(), right.top());
         updateSingleSemanticSlot(WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RESULT, visible, result.left(), result.top());
+    }
+
+    private ExtendedPanelLayout.Rect getManualStonecuttingArea() {
+        return mainLayout.widget("manual_stonecutting_area",
+                new ExtendedPanelLayout.Rect(73, imageHeight - 227, 101, 58), imageWidth, imageHeight);
+    }
+
+    private void updateManualStonecuttingUi(boolean visible) {
+        var area = getManualStonecuttingArea();
+        updateSingleSemanticSlot(WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT, visible,
+                area.left() + 5, area.top() + 40);
+        updateSingleSemanticSlot(WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT, visible,
+                area.left() + 49, area.top() + 40);
+        int size = visible ? menu.getManualStonecuttingRecipes().size() : 0;
+        int rows = (size + MANUAL_STONECUTTING_COLUMNS - 1) / MANUAL_STONECUTTING_COLUMNS;
+        manualStonecuttingScrollbar.setRange(0, Math.max(0, rows - MANUAL_STONECUTTING_ROWS),
+                MANUAL_STONECUTTING_ROWS);
+        manualStonecuttingScrollbar.setPosition(new Point(area.left() + 77, area.top() + 2));
+        manualStonecuttingScrollbar.setHeight(36);
+        manualStonecuttingScrollbar.setVisible(visible && rows > MANUAL_STONECUTTING_ROWS);
+        int selected = visible ? menu.getManualStonecuttingRecipeIndex() : -1;
+        if (selected != lastManualStonecuttingSelection && selected >= 0 && selected < size) {
+            int row = selected / MANUAL_STONECUTTING_COLUMNS;
+            int scroll = manualStonecuttingScrollbar.getCurrentScroll();
+            if (row < scroll || row >= scroll + MANUAL_STONECUTTING_ROWS) {
+                manualStonecuttingScrollbar.setCurrentScroll(row);
+            }
+        }
+        lastManualStonecuttingSelection = selected;
     }
 
     private void updateSingleSemanticSlot(appeng.menu.SlotSemantic semantic, boolean visible, int x, int y) {
@@ -2462,6 +2497,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     };
     @Override
     protected void updateBeforeRender() {
+        var deferredProviders = menu.takeDeferredClientPatternProviders();
+        if (deferredProviders != null) {
+            updatePatternProviders(deferredProviders.entries());
+        }
         super.updateBeforeRender();
         refreshUpgradePanelLayout();
         refreshUpgradeScrollbarLayout();
@@ -2531,6 +2570,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         wcwtStep("updatePatternEncodingModeButtons", this::updatePatternEncodingModeButtons);
         wcwtStep("updatePatternEncodingSlots", this::updatePatternEncodingSlots);
         wcwtStep("syncPatternManagementSearchFromEncodedPatternSlot", this::syncPatternManagementSearchFromEncodedPatternSlot);
+        fillProviderSearchFromTransferredRecipe();
         wcwtStep("updatePatternCacheSlots", this::updatePatternCacheSlots);
         wcwtStep("updatePatternManagement", this::updatePatternManagement);
         wcwtStep("updateCurioSlots", this::updateCurioSlots);
@@ -2666,7 +2706,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             requestedPatternProviders = true;
             lastPatternProviderRefreshRequestMs = System.currentTimeMillis();
             lastPatternProviderSubscriptionRequestMs = lastPatternProviderRefreshRequestMs;
-            ModNetworking.sendToServer(new PatternProviderListPacket.Request(true));
+            ModNetworking.sendToServer(new PatternProviderListPacket.Request(menu.containerId, true));
         }
     }
 
@@ -2689,7 +2729,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         requestedPatternProviders = true;
         lastPatternProviderRefreshRequestMs = now;
         lastPatternProviderSubscriptionRequestMs = now;
-        ModNetworking.sendToServer(new PatternProviderListPacket.Request(true));
+        ModNetworking.sendToServer(new PatternProviderListPacket.Request(menu.containerId, true));
     }
 
     private void keepPatternProviderSubscriptionAlive() {
@@ -2707,7 +2747,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
 
         lastPatternProviderSubscriptionRequestMs = now;
-        ModNetworking.sendToServer(new PatternProviderListPacket.Request(true));
+        ModNetworking.sendToServer(new PatternProviderListPacket.Request(menu.containerId, false));
     }
 
     public void updatePatternProviders(List<PatternProviderListPacket.Entry> entries) {
@@ -3213,16 +3253,16 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private void rebuildPatternManagementRows() {
         long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
         patternManagementRows.clear();
-        String filter = patternManageSearchField != null ? patternManageSearchField.getValue().trim().toLowerCase() : "";
+        String filter = patternManageSearchField != null
+                ? patternManageSearchField.getValue().trim().toLowerCase(java.util.Locale.ROOT) : "";
         boolean compactEmptySlots = WcwtClientConfig.patternManagementAutoCompactEmptySlots();
-        var groupedProviders = patternProviders.stream()
+        var groupedProviders = PatternManagementLayout.groupByTerminalGroup(patternProviders.stream()
                 .filter(this::isPatternProviderVisibleInManagement)
                 .filter(entry -> filter.isEmpty() || patternProviderMatches(entry, filter))
-                .sorted(Comparator.comparing(entry -> getPatternProviderSearchName(entry).toLowerCase()))
-                .collect(java.util.stream.Collectors.groupingBy(
-                        entry -> getPatternProviderSearchName(entry),
-                        LinkedHashMap::new,
-                        java.util.stream.Collectors.toList()));
+                .map(entry -> Map.entry(getPatternProviderSearchName(entry).toLowerCase(java.util.Locale.ROOT), entry))
+                .sorted(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue),
+                PatternProviderListPacket.Entry::group);
         groupedProviders.values().forEach(groupEntries -> {
             var representative = groupEntries.get(0);
             patternManagementRows.add(new PatternManagementHeaderRow(representative, groupEntries.size()));
@@ -3251,18 +3291,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private void appendPatternProviderSlotRows(PatternProviderListPacket.Entry entry, boolean compactEmptySlots) {
         if (compactEmptySlots) {
-            var displayedSlots = new ArrayList<Integer>();
-            int hiddenSlots = 0;
-            for (int slot = 0; slot < entry.inventorySize(); slot++) {
-                if (entry.slots().containsKey(slot) && !entry.slots().get(slot).isEmpty()) {
-                    displayedSlots.add(slot);
-                } else {
-                    hiddenSlots++;
-                }
-            }
-            if (hiddenSlots > 0) {
-                displayedSlots.add(-1);
-            }
+            var compactSlots = PatternManagementLayout.compactSlots(entry.inventorySize(),
+                    slot -> !entry.slots().getOrDefault(slot, ItemStack.EMPTY).isEmpty());
+            var displayedSlots = compactSlots.slots();
+            int hiddenSlots = compactSlots.emptySlotCount();
             for (int offset = 0; offset < displayedSlots.size(); offset += PATTERN_MANAGEMENT_COLS) {
                 patternManagementRows.add(new PatternManagementSlotsRow(entry,
                         new ArrayList<>(displayedSlots.subList(offset,
@@ -3285,6 +3317,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return switch (patternManagementDisplayMode) {
             case ALL, VISIBLE -> true;
             case NOT_FULL -> entry.slots().size() < entry.inventorySize();
+            case WITH_PATTERNS -> !entry.slots().isEmpty();
         };
     }
 
@@ -3302,27 +3335,37 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private boolean patternStackMatches(ItemStack stack, String filter) {
         var level = Minecraft.getInstance().level;
-        var details = level != null ? appeng.api.crafting.PatternDetailsHelper.decodePattern(stack, level) : null;
-        if (details == null) {
+        var key = AEItemKey.of(stack);
+        if (level == null || key == null) {
             return JecSearchCompat.contains(stack.getHoverName().getString(), filter);
         }
-        if (patternManagementSearchMode.searchOutputs()) {
-            for (var output : details.getOutputs()) {
-                if (JecSearchCompat.contains(output.what().getDisplayName().getString(), filter)) {
-                    return true;
-                }
+        var names = patternSearchCache.computeIfAbsent(key, ignored -> getPatternSearchNames(stack, level));
+        return (patternManagementSearchMode.searchOutputs()
+                && names.outputs().stream().anyMatch(name -> JecSearchCompat.contains(name, filter)))
+                || (patternManagementSearchMode.searchInputs()
+                && names.inputs().stream().anyMatch(name -> JecSearchCompat.contains(name, filter)));
+    }
+
+    private static PatternSearchNames getPatternSearchNames(ItemStack stack, net.minecraft.world.level.Level level) {
+        var details = appeng.api.crafting.PatternDetailsHelper.decodePattern(stack, level);
+        if (details == null) {
+            var fallback = List.of(stack.getHoverName().getString());
+            return new PatternSearchNames(fallback, fallback);
+        }
+        var outputs = new ArrayList<String>();
+        for (var output : details.getOutputs()) {
+            outputs.add(output.what().getDisplayName().getString());
+        }
+        var inputs = new ArrayList<String>();
+        for (var input : details.getInputs()) {
+            for (var candidate : input.getPossibleInputs()) {
+                inputs.add(candidate.what().getDisplayName().getString());
             }
         }
-        if (patternManagementSearchMode.searchInputs()) {
-            for (var input : details.getInputs()) {
-                for (var candidate : input.getPossibleInputs()) {
-                    if (JecSearchCompat.contains(candidate.what().getDisplayName().getString(), filter)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return new PatternSearchNames(List.copyOf(outputs), List.copyOf(inputs));
+    }
+
+    private record PatternSearchNames(List<String> outputs, List<String> inputs) {
     }
 
     private void updatePatternManagement() {
@@ -3863,7 +3906,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         super.drawBG(guiGraphics, offsetX, offsetY, mouseX, mouseY, partialTicks);
         renderPinnedRowBackground(guiGraphics, offsetX, offsetY);
         renderExtendedButtonsBackground(guiGraphics);
-        renderManualWorkspaceBackground(guiGraphics, offsetX, offsetY);
+        renderManualWorkspaceBackground(guiGraphics, offsetX, offsetY, mouseX, mouseY);
         renderPatternEncodingBackground(guiGraphics, offsetX, offsetY);
         if (isToolkitExpandedInManagementArea()) {
             guiGraphics.blit(WCWT_TOOLS_TEXTURE,
@@ -3958,9 +4001,14 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 mainLayout.widgetInt(widgetId, "lastButtonY", defaults.lastButtonY()));
     }
 
-    private void renderManualWorkspaceBackground(GuiGraphics guiGraphics, int offsetX, int offsetY) {
+    private void renderManualWorkspaceBackground(GuiGraphics guiGraphics, int offsetX, int offsetY,
+                                                 int mouseX, int mouseY) {
         var mode = menu.getManualWorkspaceMode();
-        if (mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+        if (mode == ManualWorkspaceMode.CRAFTING) {
+            return;
+        }
+        if (mode == ManualWorkspaceMode.STONECUTTER) {
+            renderManualStonecutting(guiGraphics, offsetX, offsetY, mouseX, mouseY);
             return;
         }
 
@@ -3971,6 +4019,54 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         guiGraphics.blit(WCWT_EXTENDED_CRAFTING_TEXTURE,
                 offsetX + rect.left(), offsetY + rect.top(),
                 0, srcY, rect.width(), renderHeight, 256, 256);
+    }
+
+    private void renderManualStonecutting(GuiGraphics graphics, int offsetX, int offsetY, int mouseX, int mouseY) {
+        var area = getManualStonecuttingArea();
+        int x = offsetX + area.left();
+        int y = offsetY + area.top();
+        graphics.fill(x, y, x + area.width(), y + 46, 0xFFC6C6C6);
+        // The themed offhand slot sits next to the stonecutter's input and output row.
+        graphics.fill(x, y + 39, x + 70, y + area.height(), 0xFFC6C6C6);
+        graphics.fill(x + 2, y + 2, x + 74, y + 38, 0xFF8B8B8B);
+        for (int slotX : new int[] { x + 4, x + 48 }) {
+            graphics.fill(slotX, y + 39, slotX + 18, y + 57, 0xFF8B8B8B);
+            graphics.renderOutline(slotX, y + 39, 18, 18, 0xFF555555);
+        }
+
+        var recipes = menu.getManualStonecuttingRecipes();
+        int first = manualStonecuttingScrollbar.getCurrentScroll() * MANUAL_STONECUTTING_COLUMNS;
+        int last = Math.min(recipes.size(), first + MANUAL_STONECUTTING_COLUMNS * MANUAL_STONECUTTING_ROWS);
+        int hovered = getManualStonecuttingRecipeIndexAt(mouseX, mouseY);
+        for (int index = first; index < last; index++) {
+            int cell = index - first;
+            int cellX = x + 2 + cell % MANUAL_STONECUTTING_COLUMNS * MANUAL_STONECUTTING_CELL_SIZE;
+            int cellY = y + 2 + cell / MANUAL_STONECUTTING_COLUMNS * MANUAL_STONECUTTING_CELL_SIZE;
+            int state = index == menu.getManualStonecuttingRecipeIndex() ? 1 : index == hovered ? 2 : 0;
+            graphics.blit(WcwtAe2Textures.patternModes(), cellX, cellY,
+                    MANUAL_STONECUTTING_CELL_SIZE, MANUAL_STONECUTTING_CELL_SIZE,
+                    stonecuttingResultSrcX(), stonecuttingResultSrcY() + state * stonecuttingResultSlotHeight(),
+                    stonecuttingResultSlotWidth(), stonecuttingResultSlotHeight(), 256, 256);
+            var result = recipes.get(index).getResultItem(menu.getPlayer().level().registryAccess());
+            graphics.renderItem(result, cellX + 1, cellY + 1);
+            graphics.renderItemDecorations(font, result, cellX + 1, cellY + 1);
+        }
+    }
+
+    private int getManualStonecuttingRecipeIndexAt(double mouseX, double mouseY) {
+        if (menu.getManualWorkspaceMode() != ManualWorkspaceMode.STONECUTTER) {
+            return -1;
+        }
+        var area = getManualStonecuttingArea();
+        int x = (int) Math.floor(mouseX - leftPos - area.left() - 2);
+        int y = (int) Math.floor(mouseY - topPos - area.top() - 2);
+        if (x < 0 || x >= MANUAL_STONECUTTING_COLUMNS * MANUAL_STONECUTTING_CELL_SIZE
+                || y < 0 || y >= MANUAL_STONECUTTING_ROWS * MANUAL_STONECUTTING_CELL_SIZE) {
+            return -1;
+        }
+        int index = (manualStonecuttingScrollbar.getCurrentScroll() + y / MANUAL_STONECUTTING_CELL_SIZE)
+                * MANUAL_STONECUTTING_COLUMNS + x / MANUAL_STONECUTTING_CELL_SIZE;
+        return index < menu.getManualStonecuttingRecipes().size() ? index : -1;
     }
 
     private void renderPatternEncodingBackground(GuiGraphics guiGraphics, int offsetX, int offsetY) {
@@ -4178,9 +4274,12 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         renderPatternManagementTextButton(guiGraphics, patternManagementReloadButton, mouseX, mouseY);
         renderPatternManagementTextButton(guiGraphics, patternManagementDeleteButton, mouseX, mouseY);
         renderPatternManagementTextButton(guiGraphics, patternManagementCancelButton, mouseX, mouseY);
+        boolean showProvidersWithPatterns = patternManagementDisplayMode == PatternManagementDisplayMode.WITH_PATTERNS;
+        int displayModeTextureSize = showProvidersWithPatterns ? 16 : 256;
         renderPatternManagementToggleButton(guiGraphics, patternManagementDisplayModeButton,
                 patternManagementDisplayMode.iconU(), patternManagementDisplayMode.iconV(),
-                AE2_STATES_TEXTURE, 256, 256, mouseX, mouseY, false);
+                showProvidersWithPatterns ? PROVIDERS_WITH_PATTERNS_TEXTURE : AE2_STATES_TEXTURE,
+                displayModeTextureSize, displayModeTextureSize, mouseX, mouseY, false);
         renderPatternManagementToggleButton(guiGraphics, patternManagementDisplaySlotsButton,
                 patternManagementShowSlots ? 80 : 64, 80,
                 AE2_STATES_TEXTURE, 256, 256, mouseX, mouseY, !patternManagementShowSlots);
@@ -4292,7 +4391,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 guiGraphics.renderItem(displayStack, ix, iy);
                 guiGraphics.renderItemDecorations(font, displayStack, ix, iy);
             } else if (row.hiddenSlotCount() > 0) {
-                // The compact placeholder is intentionally not an inventory slot; its count is informational only.
+                // The summary shows remaining capacity; clicks resolve its current first empty inventory slot.
                 String hiddenCount = Integer.toString(row.hiddenSlotCount());
                 guiGraphics.drawString(font, hiddenCount, x + PATTERN_MANAGEMENT_SLOT_BG_SIZE - font.width(hiddenCount) - 1,
                         y + 1, 0xFFFFFF55, false);
@@ -4843,7 +4942,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (button == 0 && handlePatternManagementClick(mouseX, mouseY)) {
             return true;
         }
-        if (button == 0 && handleStonecuttingRecipeClick(mouseX, mouseY)) {
+        if (button == 0 && (handleManualStonecuttingRecipeClick(mouseX, mouseY)
+                || handleStonecuttingRecipeClick(mouseX, mouseY))) {
             return true;
         }
         if (button == 0) {
@@ -5085,6 +5185,17 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         cellUpgradesPanel.setScrollbarOffset(new Point(
                 mainLayout.widgetInt("cellUpgradeScrollbar", "left", WcwtUpgradeSlotBackground.SCROLLBAR_X),
                 mainLayout.widgetInt("cellUpgradeScrollbar", "top", WcwtUpgradeSlotBackground.SCROLLBAR_Y)));
+    }
+
+    private boolean handleManualStonecuttingRecipeClick(double mouseX, double mouseY) {
+        int index = getManualStonecuttingRecipeIndexAt(mouseX, mouseY);
+        if (index < 0) {
+            return false;
+        }
+        menu.selectManualStonecuttingRecipe(menu.getManualStonecuttingRecipes().get(index).getId());
+        Minecraft.getInstance().getSoundManager()
+                .play(SimpleSoundInstance.forUI(SoundEvents.UI_STONECUTTER_SELECT_RECIPE, 1.0F));
+        return true;
     }
 
     private boolean handleStonecuttingRecipeClick(double mouseX, double mouseY) {
@@ -5709,7 +5820,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 || relY < hitY || relY >= hitY + PATTERN_MANAGEMENT_SLOT_HIT_SIZE) {
             return null;
         }
-        int slot = row.slotIndices().get(col);
+        int slot = PatternManagementLayout.resolveSlot(row.slotIndices().get(col), row.entry().inventorySize(),
+                index -> !row.entry().slots().getOrDefault(index, ItemStack.EMPTY).isEmpty());
         return slot >= 0 ? new PatternManagementSlotHit(row.entry(), slot) : null;
     }
 
@@ -5818,7 +5930,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             poseStack.popPose();
         }
 
-        ItemStack stonecuttingStack = getStonecuttingResultUnderMouse(mouseX, mouseY);
+        int manualRecipeIndex = getManualStonecuttingRecipeIndexAt(mouseX, mouseY);
+        ItemStack stonecuttingStack = manualRecipeIndex >= 0
+                ? menu.getManualStonecuttingRecipes().get(manualRecipeIndex)
+                        .getResultItem(menu.getPlayer().level().registryAccess())
+                : getStonecuttingResultUnderMouse(mouseX, mouseY);
         if (!stonecuttingStack.isEmpty()) {
             guiGraphics.renderTooltip(font, stonecuttingStack, mouseX, mouseY);
             return;
@@ -6089,6 +6205,13 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                         new Point((int) Math.round(mouseX - leftPos), (int) Math.round(mouseY - topPos)), scrollY)) {
             return true;
         }
+        int relativeX = (int) Math.floor(mouseX - leftPos);
+        int relativeY = (int) Math.floor(mouseY - topPos);
+        if (scrollY != 0 && manualStonecuttingScrollbar.isVisible()
+                && inRect(relativeX, relativeY, getManualStonecuttingArea())
+                && manualStonecuttingScrollbar.onMouseWheel(new Point(relativeX, relativeY), scrollY)) {
+            return true;
+        }
         if (scrollY != 0 && patternManagementScrollbar != null && patternManagementScrollbar.isVisible()
                 && isMouseOverPatternManagement(mouseX, mouseY)
                 && patternManagementScrollbar.onMouseWheel(
@@ -6201,7 +6324,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private enum PatternManagementDisplayMode {
         ALL(112, 80, "gui.wcwt.pattern_management.display_mode.all"),
         VISIBLE(96, 80, "gui.wcwt.pattern_management.display_mode.visible"),
-        NOT_FULL(128, 80, "gui.wcwt.pattern_management.display_mode.not_full");
+        NOT_FULL(128, 80, "gui.wcwt.pattern_management.display_mode.not_full"),
+        WITH_PATTERNS(0, 0, "gui.wcwt.pattern_management.display_mode.with_patterns");
 
         private final int iconU;
         private final int iconV;

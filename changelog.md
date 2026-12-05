@@ -1,3 +1,30 @@
+# 1.20.1.12 (Unreleased)
+
+### English
+
+1. Fixed: pattern management groups providers by their full terminal group identity so different machines with the same display name remain separate.
+2. Fixed: clicking the compacted empty-slot summary inserts a pattern into a real empty provider slot and refreshes the remaining slot count.
+3. Added: Four manual workspace tabs and a stonecutter with scrolling recipe choices, JEI and EMI recipe transfer, and shift-click output.
+4. Added: A filter for providers that already contain patterns and an option to fill Provider Search when transferring a mapped processing recipe.
+5. Optimized: Provider search caches decoded item names and filters locally, and the terminal skips unchanged automatic snapshots and applies updates received in a subscreen.
+6. Fixed: Pattern clearing runs on the server, and the terminal reads the server-synced provider display and upload settings.
+7. Fixed: Toolkit hotbars wait for client settings to load before reading their visibility option.
+8. Fixed: Shift-clicking a manual result requires room for the whole stack, and pulled materials that cannot be returned to storage drop at the player's feet.
+9. Changed: Multiplayer clients and servers must both use this release because the terminal slots and provider-list packets changed.
+
+### 中文
+
+1. 修复：样板管理按完整终端分组身份归类供应器，避免显示名称相同的不同机器被错误合并。
+2. 修复：点击压缩空槽汇总可将样板放入供应器真实空槽，并更新剩余空槽数量。
+3. 新增：手动工作区的四个切换标签和切石机，可滚动选配方、从配方查看器拉料和批量取出产物。
+4. 新增：已有样板供应器筛选与拉取已映射处理配方时自动填写供应器搜索词的开关。
+5. 优化：样板搜索复用已解码的物品名称并在本地筛选，供应器列表有变化时才自动重发，返回终端后应用子界面期间收到的列表。
+6. 修复：样板清除由服务端执行，客户端正确使用服务端同步的供应器显示与上传设置。
+7. 修复：工具包快捷栏等待客户端配置加载后再读取显示设置。
+8. 修复：手动工作区只在背包能容纳整份产物时批量取出，无法回存网络的拉料余量会掉落在玩家脚下。
+9. 更新：终端槽位和供应器列表数据包已变更，联机时客户端与服务端需一起升级。
+
+
 # 1.20.1.11
 
 ## English

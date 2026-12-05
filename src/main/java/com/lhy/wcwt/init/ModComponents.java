@@ -18,6 +18,7 @@ public final class ModComponents {
     public static final String RESONATING_PATTERN_CACHE_INV = "resonating_pattern_cache_inv";
     public static final String MANUAL_SMITHING_INV = "manual_smithing_inv";
     public static final String MANUAL_ANVIL_INV = "manual_anvil_inv";
+    public static final String MANUAL_STONECUTTER_INV = "manual_stonecutter_inv";
 
     public static final String CRAFTING_GRID_LOCKED = "crafting_grid_locked";
     public static final String MANUAL_WORKSPACE_MODE = "manual_workspace_mode";

@@ -5,6 +5,7 @@ import appeng.api.inventories.InternalInventory;
 import appeng.helpers.patternprovider.PatternContainer;
 import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.config.WcwtServerConfig;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.util.PatternProviderSorts;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
@@ -28,8 +29,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
-public record PatternProviderListPacket(List<Entry> entries) implements CustomPacketPayload {
+public record PatternProviderListPacket(int containerId, List<Entry> entries) implements CustomPacketPayload {
     private static final boolean DEBUG_PERF = Boolean.getBoolean("wcwt.debug.perf");
 
     public static final Type<PatternProviderListPacket> TYPE =
@@ -54,18 +56,20 @@ public record PatternProviderListPacket(List<Entry> entries) implements CustomPa
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternProviderListPacket> STREAM_CODEC = StreamCodec.of(
             (buf, packet) -> {
+                buf.writeVarInt(packet.containerId());
                 buf.writeVarInt(packet.entries().size());
                 for (var entry : packet.entries()) {
                     Entry.STREAM_CODEC.encode(buf, entry);
                 }
             },
             buf -> {
+                int containerId = buf.readVarInt();
                 int size = buf.readVarInt();
                 List<Entry> entries = new ArrayList<>(size);
                 for (int i = 0; i < size; i++) {
                     entries.add(Entry.STREAM_CODEC.decode(buf));
                 }
-                return new PatternProviderListPacket(entries);
+                return new PatternProviderListPacket(containerId, entries);
             });
 
     @Override
@@ -78,6 +82,18 @@ public record PatternProviderListPacket(List<Entry> entries) implements CustomPa
                 () -> () -> com.lhy.wcwt.client.WcwtClientNetworkHandler.handlePatternProviderList(packet)));
     }
 
+    public boolean sameContents(@Nullable PatternProviderListPacket previous) {
+        if (previous == null || previous.containerId() != containerId || previous.entries().size() != entries.size()) {
+            return false;
+        }
+        for (int i = 0; i < entries.size(); i++) {
+            if (!entries.get(i).sameContents(previous.entries().get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public record Entry(long providerId,
                         PatternContainerGroup group,
                         int inventorySize,
@@ -88,6 +104,25 @@ public record PatternProviderListPacket(List<Entry> entries) implements CustomPa
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.of(
                 (buf, entry) -> entry.write(buf),
                 Entry::read);
+
+        private boolean sameContents(Entry previous) {
+            if (providerId != previous.providerId || inventorySize != previous.inventorySize
+                    || !Objects.equals(group, previous.group) || !Objects.equals(pos, previous.pos)
+                    || !Objects.equals(dimension, previous.dimension) || face != previous.face
+                    || slots.size() != previous.slots.size()) {
+                return false;
+            }
+            // Snapshots write occupied slots in inventory order.
+            var previousSlots = previous.slots.int2ObjectEntrySet().iterator();
+            for (var slot : slots.int2ObjectEntrySet()) {
+                var previousSlot = previousSlots.next();
+                if (slot.getIntKey() != previousSlot.getIntKey()
+                        || !ItemStack.matches(slot.getValue(), previousSlot.getValue())) {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         private static Entry read(RegistryFriendlyByteBuf buf) {
             long providerId = buf.readVarLong();
@@ -120,12 +155,13 @@ public record PatternProviderListPacket(List<Entry> entries) implements CustomPa
         }
     }
 
-    public record Request(boolean subscribe) implements CustomPacketPayload {
+    public record Request(int containerId, boolean forceSnapshot) implements CustomPacketPayload {
         public static final Type<Request> TYPE =
                 new Type<>(com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "pattern_provider_list_request"));
-        public static final StreamCodec<ByteBuf, Request> STREAM_CODEC = StreamCodec.of(
-                (buf, packet) -> ByteBufCodecs.BOOL.encode(buf, packet.subscribe()),
-                buf -> new Request(ByteBufCodecs.BOOL.decode(buf)));
+        public static final StreamCodec<ByteBuf, Request> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Request::containerId,
+                ByteBufCodecs.BOOL, Request::forceSnapshot,
+                Request::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -134,15 +170,10 @@ public record PatternProviderListPacket(List<Entry> entries) implements CustomPa
 
         public static void handle(Request packet, IPayloadContext context) {
             context.enqueueWork(() -> {
-                if (context.player() instanceof ServerPlayer player) {
-                    if (player.containerMenu instanceof com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu menu) {
-                        boolean serveNow = menu.shouldServeImmediatePatternProviderRequest();
-                        menu.requestPatternProviderSyncSubscription(packet.subscribe());
-                        if (!serveNow) {
-                            return;
-                        }
-                    }
-                    ModNetworking.sendToPlayer(player, buildForPlayer(player));
+                if (context.player() instanceof ServerPlayer player
+                        && player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu
+                        && menu.containerId == packet.containerId()) {
+                    menu.handlePatternProviderListRequest(player, packet.forceSnapshot());
                 }
             });
         }
@@ -153,15 +184,15 @@ public record PatternProviderListPacket(List<Entry> entries) implements CustomPa
         var entries = new ArrayList<Entry>();
         var menu = player.containerMenu;
         if (!(menu instanceof appeng.menu.AEBaseMenu baseMenu)) {
-            return new PatternProviderListPacket(List.of());
+            return new PatternProviderListPacket(menu.containerId, List.of());
         }
         var target = baseMenu.getTarget();
         if (!(target instanceof appeng.api.networking.security.IActionHost host) || host.getActionableNode() == null) {
-            return new PatternProviderListPacket(List.of());
+            return new PatternProviderListPacket(menu.containerId, List.of());
         }
         var grid = host.getActionableNode().getGrid();
         if (grid == null) {
-            return new PatternProviderListPacket(List.of());
+            return new PatternProviderListPacket(menu.containerId, List.of());
         }
 
         var providers = new ArrayList<PatternContainer>();
@@ -239,7 +270,7 @@ public record PatternProviderListPacket(List<Entry> entries) implements CustomPa
                     copiedNonEmptySlots);
         }
 
-        return new PatternProviderListPacket(entries);
+        return new PatternProviderListPacket(menu.containerId, entries);
     }
 
     private static Location getLocation(PatternContainer container) {

@@ -221,6 +221,9 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
             boolean craftMissing = context.getDestination() != EmiCraftContext.Destination.NONE || Screen.hasControlDown();
             ModNetworking.sendToServer(new WcwtPullRecipeInputsPacket(maxTransfer, craftMissing,
                     requestedIngredients, menu.getManualWorkspaceMode().ordinal(), true));
+            if (mode == EncodingMode.STONECUTTING && recipe.getBackingRecipe() != null) {
+                menu.selectManualStonecuttingRecipe(recipe.getBackingRecipe().getId());
+            }
             return true;
         }
 
