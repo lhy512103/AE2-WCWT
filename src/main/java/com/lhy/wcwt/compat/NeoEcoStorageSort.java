@@ -1,39 +1,61 @@
 package com.lhy.wcwt.compat;
 
 import appeng.api.config.SortDir;
+import appeng.api.stacks.AEKey;
 import appeng.menu.me.common.GridInventoryEntry;
 import cn.dancingsnow.neoecoae.grid.crafting.display.terminal.ExactAmountClientCache;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.Modifier;
 import java.util.Comparator;
 
 public final class NeoEcoStorageSort {
-    private static final boolean AVAILABLE = detectExactAmounts();
+    private static final MethodHandle GET_EXACT_AMOUNT = findExactAmountAccessor();
 
     private NeoEcoStorageSort() {
     }
 
     public static boolean isAvailable() {
-        return AVAILABLE;
+        return GET_EXACT_AMOUNT != null;
     }
 
-    private static boolean detectExactAmounts() {
+    private static MethodHandle findExactAmountAccessor() {
         if (!NeoEcoApiCompat.isAvailable()) {
-            return false;
+            return null;
         }
         try {
-            ExactAmountClientCache.revision();
-            return true;
-        } catch (LinkageError unavailable) {
-            // Older ECO releases used a different cache class.
-            return false;
+            // Neo ECO moved the return type to Computatio. Only the presence of a result matters here.
+            var accessor = ExactAmountClientCache.class.getMethod("get", int.class, AEKey.class);
+            if (!Modifier.isStatic(accessor.getModifiers()) || accessor.getReturnType().isPrimitive()) {
+                return null;
+            }
+            return MethodHandles.lookup().unreflect(accessor)
+                    .asType(MethodType.methodType(Object.class, int.class, AEKey.class));
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            return null;
         }
     }
 
     public static Comparator<GridInventoryEntry> comparingAmounts(int menuId, SortDir direction,
             Comparator<? super GridInventoryEntry> original) {
+        if (GET_EXACT_AMOUNT == null) {
+            return original::compare;
+        }
         return (left, right) -> {
-            if (ExactAmountClientCache.get(menuId, left.getWhat()) != null
-                    || ExactAmountClientCache.get(menuId, right.getWhat()) != null) {
+            boolean useOriginal;
+            try {
+                useOriginal = (Object) GET_EXACT_AMOUNT.invokeExact(menuId, left.getWhat()) != null
+                        || (Object) GET_EXACT_AMOUNT.invokeExact(menuId, right.getWhat()) != null;
+            } catch (LinkageError unavailable) {
+                useOriginal = true;
+            } catch (RuntimeException | Error failure) {
+                throw failure;
+            } catch (Throwable failure) {
+                throw new IllegalStateException("Neo ECO exact amount cache lookup failed", failure);
+            }
+            if (useOriginal) {
                 return original.compare(left, right);
             }
             int order = compareFiniteAmounts(left.getStoredAmount(), left.getWhat().getAmountPerUnit(),
