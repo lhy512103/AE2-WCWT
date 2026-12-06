@@ -5,10 +5,12 @@
 ### English
 
 1. Fixed: Reopening the terminal with Amount sorting no longer crashes on Neo ECO AE versions that use Computatio amounts.
+2. Fixed: Encoded patterns can be taken from and placed back into pattern provider slots in the pattern management panel.
 
 ### 中文
 
 1. 修复：新版生态模组的数量接口导致按数量排序时重开终端崩溃。
+2. 修复：恢复样板管理区供应器槽的编码样板存取。
 
 ## v1.4.0
 

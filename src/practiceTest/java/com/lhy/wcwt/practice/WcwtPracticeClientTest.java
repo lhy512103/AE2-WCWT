@@ -2,6 +2,7 @@ package com.lhy.wcwt.practice;
 
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
 import appeng.client.gui.me.common.RepoSlot;
 import appeng.menu.SlotSemantics;
 import com.lhy.wcwt.WcwtMod;
@@ -67,6 +68,8 @@ public final class WcwtPracticeClientTest {
     private static Vec3 returnPosition;
     private static CompletableFuture<Set<AEItemKey>> patternOutputs;
     private static CompletableFuture<Boolean> roomCleared;
+    private static CompletableFuture<ItemStack> providerPattern;
+    private static CompletableFuture<Void> providerSlotCheck;
     private static WcwtPracticeOverlay overlay;
     private static Rect2i initialHint;
     private static boolean searched;
@@ -391,8 +394,58 @@ public final class WcwtPracticeClientTest {
             case 23 -> {
                 if (terminal != null && roomCleared.isDone()) {
                     check(roomCleared.join(), "Used devices or loose supplies survived leaving practice");
-                    clickWidget(mc, terminal, "onboardingGuideButton");
+                    var server = mc.getSingleplayerServer();
+                    providerPattern = server.submit(() -> {
+                        var pattern = PatternDetailsHelper.encodeProcessingPattern(
+                                List.of(new GenericStack(AEItemKey.of(Items.RAW_COPPER), 1)),
+                                List.of(new GenericStack(AEItemKey.of(Items.COPPER_INGOT), 1)));
+                        var room = new WcwtPracticeRoom(server.overworld(), new BlockPos(0, 80, 0));
+                        room.provider().getLogic().getPatternInv().setItemDirect(0, pattern);
+                        return pattern.copy();
+                    });
+                    phase = 30;
+                    lastAction = tick;
+                }
+            }
+            case 30 -> {
+                if (terminal != null && providerPattern.isDone()) {
+                    var slot = firstProviderSlot(terminal);
+                    if (slot != null && ItemStack.matches(slot.getItem(), providerPattern.join())) {
+                        clickSlot(mc, terminal, slot);
+                        advance();
+                    }
+                }
+            }
+            case 31 -> {
+                if (terminal != null) {
+                    check(ItemStack.matches(terminal.getMenu().getCarried(), providerPattern.join()),
+                            "Clicking the provider slot did not pick up its pattern");
+                    providerSlotCheck = checkServerProviderSlot(mc, ItemStack.EMPTY);
                     advance();
+                }
+            }
+            case 32 -> {
+                if (terminal != null && providerSlotCheck.isDone()) {
+                    providerSlotCheck.join();
+                    var slot = firstProviderSlot(terminal);
+                    check(slot != null && slot.getItem().isEmpty(), "Provider slot did not empty after pickup");
+                    clickSlot(mc, terminal, slot);
+                    advance();
+                }
+            }
+            case 33 -> {
+                if (terminal != null) {
+                    check(terminal.getMenu().getCarried().isEmpty(), "Clicking the empty provider slot did not deposit its pattern");
+                    providerSlotCheck = checkServerProviderSlot(mc, providerPattern.join());
+                    advance();
+                }
+            }
+            case 34 -> {
+                if (terminal != null && providerSlotCheck.isDone()) {
+                    providerSlotCheck.join();
+                    clickWidget(mc, terminal, "onboardingGuideButton");
+                    phase = 24;
+                    lastAction = tick;
                 }
             }
             case 24 -> {
@@ -490,6 +543,20 @@ public final class WcwtPracticeClientTest {
         check(mc.player.position().distanceTo(returnPosition) < 2, "Original location not restored");
         check(mc.gameMode.getPlayerMode() == GameType.CREATIVE, "Original game mode not restored");
         return true;
+    }
+
+    private static Slot firstProviderSlot(WirelessComprehensiveWorkTerminalScreen terminal) {
+        return terminal.getMenu().getSlots(WcwtSlotSemantics.WCWT_PATTERN_PROVIDER).stream()
+                .filter(Slot::isActive).findFirst().orElse(null);
+    }
+
+    private static CompletableFuture<Void> checkServerProviderSlot(Minecraft mc, ItemStack expected) {
+        var server = mc.getSingleplayerServer();
+        return server.submit(() -> {
+            var room = new WcwtPracticeRoom(server.overworld(), new BlockPos(0, 80, 0));
+            var actual = room.provider().getLogic().getPatternInv().getStackInSlot(0);
+            check(ItemStack.matches(actual, expected), "Unexpected server-side provider slot contents: " + actual);
+        });
     }
 
     static void openExactRecipe(WcwtPracticeStep step) throws Exception {

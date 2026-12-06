@@ -1155,11 +1155,14 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         @Override
         public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        private boolean canCraft(Player player) {
-            return active && !getItem().isEmpty();
+            if (!active) {
+                return false;
+            }
+            if (isClientSide()) {
+                return !clientDisplayStack.isEmpty();
+            }
+            var inv = resolveInventory();
+            return inv != null && !inv.getStackInSlot(providerSlot).isEmpty();
         }
 
         @Override
