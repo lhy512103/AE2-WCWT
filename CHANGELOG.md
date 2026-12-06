@@ -4,13 +4,15 @@
 
 ### English
 
-1. Fixed: Reopening the terminal with Amount sorting no longer crashes on Neo ECO AE versions that use Computatio amounts.
+1. Fixed: Reopening the terminal with Amount sorting no longer crashes on Neo ECO AE Extension versions that use Computatio amounts.
 2. Fixed: Encoded patterns can be taken from and placed back into pattern provider slots in the pattern management panel.
+3. Updated: The Drive Card item texture has been updated.
 
 ### 中文
 
-1. 修复：新版生态模组的数量接口导致按数量排序时重开终端崩溃。
+1. 修复：使用 Computatio 数量接口的 Neo ECO AE Extension 版本中，按数量排序时重开终端会崩溃。
 2. 修复：恢复样板管理区供应器槽的编码样板存取。
+3. 更新：驱动器卡物品贴图。
 
 ## v1.4.0
 
@@ -20,7 +22,7 @@
 2. Added: The terminal starts in collapsed mode, which hides batch processing and the pattern cache and can be toggled from the extended UI toolbar.
 3. Added: A manual stonecutter workspace, bottom tabs for switching between four modes, and a filter for pattern providers that already contain patterns.
 4. Updated: Upgraded the Just Enough Characters runtime dependency and enabled it in the local client runs.
-5. Fixed: Neo ECO AE Large Integrated Working Station interfaces are excluded from crafting-pattern upload targets, and the terminal warns when multiple crafting systems make the target ambiguous.
+5. Fixed: Large Integrated Working Station interfaces from Neo ECO AE Extension are excluded from crafting-pattern upload targets, and the terminal warns when multiple crafting systems make the target ambiguous.
 6. Added: An interactive spotlight tutorial to the left of Wireless Terminal Settings.
 7. Added: A separate practice room for storing and retrieving items, uploading patterns, and fixing mappings, with automatic restoration of the player's inventory and position on exit.
 8. Added: A setting to fill Provider Search on recipe transfer, disabled by default.
@@ -28,7 +30,7 @@
 10. Optimized: Batch rendering for pattern slot backgrounds and icons while preserving clipping, tooltips, and highlights.
 11. Optimized: Cache the layout, sort order, and search text in the pattern management panel.
 12. Optimized: Reduce redundant pattern synchronization during searches and periodic refreshes, then apply updates received in a subscreen upon return to the terminal.
-13. Fixed: Inventory counts from Neo ECO AE infinite cells consistently display infinity.
+13. Fixed: Inventory counts from Neo ECO AE Extension infinite cells consistently display infinity.
 14. Optimized: Reduce inventory reordering costs when quantities change in large inventories.
 
 ### 中文
@@ -36,8 +38,8 @@
 1. 新增：驱动器卡和驱动器扩展界面，右键元件打开元件工作台抽屉。
 2. 新增：新增终端折叠模式，可在扩展UI按钮出切换，默认折叠模式，折叠后隐藏批处理区与样板缓存区。
 3. 新增：新增手动切石机工作区、底部四模式切换标签与已有样板供应器筛选模式。
-4. 更新：升级拼音搜索模组运行时依赖版本并在本地客户端环境启用。
-5. 修复生态大型集成工作站通信接口被误判为合成系统导致合成样板无法自动上传并在多系统冲突时给出提示，
+4. 更新：升级 Just Enough Characters 运行时依赖版本并在本地客户端环境启用。
+5. 修复：Neo ECO AE Extension 的大型集成工作站通信接口不再被误判为合成系统，多个合成系统冲突时会提示。
 6. 在无线终端设置左侧新增交互式聚光灯新手指南教程。
 7. 新增：独立教学房间，实操存取物品、上传样板和修正映射，退出后恢复背包与位置。
 8. 新增：拉取配方时填入供应器搜索词的设置，默认关闭。
@@ -45,7 +47,7 @@
 10. 优化：批量绘制样板槽底图和图标，保留裁切、提示和高亮。
 11. 优化：缓存样板管理区布局、排序和搜索文本。
 12. 优化：减少搜索和定期刷新时的重复样板同步，返回终端后应用子界面期间收到的更新。
-13. 修复：Neo ECO AE 模组无限元件库存数量在无穷和普通数字之间跳变。
+13. 修复：Neo ECO AE Extension 的无限元件库存数量在无穷和普通数字之间跳变。
 14. 优化：减少大量库存数量变动时的列表重排开销。
 
 ## v1.3.12
@@ -91,7 +93,7 @@
 37. Fixed: The toolkit layout sync and packet container checks compile with direct toolkit lookup and bounded enum decoding.
 38. Changed: Textures are licensed under CC BY-NC-SA 3.0, the same license AE2 uses for its textures, while the code stays MIT, and the jar ships both licenses with the full license text.
 39. Added: The README credits rianfalltwilight-lab for the recent refactoring and the Minecraft / NeoForge 26.1.2 migration.
-40. Changed: Development runtime dependencies are updated to Neo ECO AE 21.3.0, AE2 Lightning Tech 2.1.4-beta3, Thunderbolt Core 2.0.3 and Applied Create 1.1.8, and the sanitized Neo ECO AE jar keeps its nested computatio library while still dropping the Registrate copy that Create provides.
+40. Changed: Development runtime dependencies are updated to Neo ECO AE Extension 21.3.0, AE2 Lightning Tech 2.1.4-beta3, Thunderbolt Core 2.0.3 and Applied Create 1.1.8, and the sanitized Neo ECO AE Extension jar keeps its nested computatio library while still dropping the Registrate copy that Create provides.
 41. Fixed: Item screens opened from the toolkit extra bar, such as the Shrink personal shrinking device, no longer disconnect the player, and screens that lock the held slot are refused with a hint instead.
 
 ### 中文
@@ -135,7 +137,7 @@
 37. 修复：工具包布局同步与容器校验兼容直接读取工具包和枚举范围校验。
 38. 优化：材质改用与 AE2 相同的 CC BY-NC-SA 3.0 协议，代码仍为 MIT，jar 内附带两份许可证与协议全文。
 39. 新增：README 致谢 rianfalltwilight-lab 的近期重构与 Minecraft / NeoForge 26.1.2 迁移工作。
-40. 优化：开发运行依赖更新至 Neo ECO AE 21.3.0、AE2 闪电科技 2.1.4-beta3、Thunderbolt Core 2.0.3 与 Applied Create 1.1.8，Neo ECO AE 开发 jar 保留内置的 computatio 库。
+40. 优化：开发运行依赖更新至 Neo ECO AE Extension 21.3.0、AE2 Lightning Tech 2.1.4-beta3、Thunderbolt Core 2.0.3 与 Applied Create 1.1.8，Neo ECO AE Extension 开发 jar 保留内置的 computatio 库。
 41. 修复：工具包拓展栏打开 Shrink 个人缩放装置等物品界面被踢出服务器，锁定手持槽位的界面改为提示。
 
 ## v1.3.11
@@ -259,7 +261,7 @@
 1. Added a JEI/EMI hammer button that pulls items into the crafting grid and returns to the terminal; the + button now always encodes the recipe.
 2. Added Ctrl+hammer on crafting recipes to arm ae2helpers auto-insert for missing craftable slots.
 3. Added Shift+Encode to return the last pattern uploaded through ExtendedAE Plus.
-4. Added Shift+Encode return for non-processing patterns uploaded to ECO or Lightning Tech.
+4. Added Shift+Encode return for non-processing patterns uploaded to Neo ECO AE Extension or AE2 Lightning Tech.
 5. Added an optional toolkit HUD with left/right hotbars for slots 0-8 and 9-17 for quick tool switching; toolkit capacity is now at least 18 slots and can be disabled in wireless-terminal settings.
 
 **Fixed**
@@ -277,7 +279,7 @@
 4. Improved pattern-management mapping add/reload/delete to call ExtendedAE Plus public mapping APIs; Cancel now opens the mapping manager.
 5. Improved pattern-management search and mapping fields to use ExtendedAE Plus's Chinese-capable text field when it is present.
 6. Improved world-highlight to call ExtendedAE's public highlight APIs instead of reflection, and resized the pin button.
-7. Improved overload-pattern conversion to use Lightning Tech / Thunderbolt public APIs.
+7. Improved overload-pattern conversion to use the public APIs of AE2 Lightning Tech and Thunderbolt Core.
 8. Improved resonating-pattern conversion to call Crystal Science's public encode API instead of reflection.
 9. Improved JEI ingredient conversion to use AE2 JEI Integration's public converter API, with converters cached by ingredient type.
 10. Improved optional Curios, Applied Mekanistics, MEGA Cells, AE2WTLib magnet-range, JECH, and Advanced AE input/output direction editor calls to use public APIs instead of reflection.
@@ -301,7 +303,7 @@
 1. 新增 JEI/EMI 锤子按钮：从网络拉取物品到合成格并返回终端；原 + 按钮固定编码配方。
 2. 新增 Ctrl+锤子：拉取工作台配方时接入 ae2helpers 模组，对缺料可合成格自动填入。
 3. 新增 Shift+编写撤回：安装 ExtendedAE Plus 时可撤回上次上传的样板。
-4. 新增对 ECO / 闪电科技非处理样板的 Shift+编写撤回。
+4. 新增对 Neo ECO AE Extension 和 AE2 Lightning Tech 非处理样板的 Shift+编写撤回。
 5. 新增工具包左右 HUD 扩展快捷栏（0-8 / 9-17 格），用于快速切换工具，工具包容量下限调整为 18 格，可在无线终端设置中关闭。
 
 **修复**
@@ -319,7 +321,7 @@
 4. 优化样板管理区映射：增加/重载/删除改为调用 ExtendedAE Plus 公开 API，取消按钮改为打开映射管理界面。
 5. 优化样板管理区输入框：安装 ExtendedAE Plus 时，搜索框和映射框改用其可输入中文的输入框。
 6. 优化世界高亮，改为直接调用 ExtendedAE 公开 API，调整定位针按钮大小。
-7. 优化过载样板转换，改用闪电科技 / Thunderbolt 公开 API。
+7. 优化过载样板转换，改用 AE2 Lightning Tech 和 Thunderbolt Core 的公开 API。
 8. 优化谐振样板转换，改为调用水晶科技公开 encode API，不再反射。
 9. 优化 JEI 原料转换，改为调用 AE2 JEI Integration 公开 converter API，并按原料类型缓存。
 10. 优化可选兼容：Curios、应用通用机械、MEGA 元件、AE2WTLib 磁力范围、JECH 与 Advanced AE 输入输出方向编辑界面改为调用公开 API，不再反射。
@@ -352,7 +354,7 @@
 ### 中文
 
 1. 修复自动上传把供应器搜索框里手动输入的文本当作上传目标的问题。
-2. 新增合成样板自动上传兼容闪电科技天枢超算阵列。
+2. 新增合成样板自动上传兼容 AE2 Lightning Tech 的天枢超算阵列。
 3. 装配矩阵查重改为 PatternContainer API，写入改为直接调用 ExtendedAE Plus 公开上传方法，不再使用反射。
 4. 新增合成网格锁定时，JEI/EMI 在转移物品按钮边框额外绘制红色边框。可在客户端配置中关闭。
 5. 修复样板供应器列表名称在专用服务器环境下显示英文名称的问题。
