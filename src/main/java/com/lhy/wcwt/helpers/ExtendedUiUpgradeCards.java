@@ -33,7 +33,7 @@ public final class ExtendedUiUpgradeCards {
 
     public static boolean isEnvironmentAvailable(IExtendedUIHost.ExtendedUIType type) {
         return switch (type) {
-            case ADVANCED_CODING, TOOL_SLOTS_BOX, TOOLKIT -> true;
+            case ADVANCED_CODING, TOOL_SLOTS_BOX, TOOLKIT, DRIVE -> true;
             case COSMETIC_ARMOR -> ModList.get().isLoaded("cosmeticarmorreworked");
             case CURIOS -> ModList.get().isLoaded("curios");
             case RESONATING_LIGHTNING_PATTERN_CODING ->
@@ -50,6 +50,7 @@ public final class ExtendedUiUpgradeCards {
             case TOOL_SLOTS_BOX -> 1 << 3;
             case TOOLKIT -> 1 << 4;
             case RESONATING_LIGHTNING_PATTERN_CODING -> 1 << 5;
+            case DRIVE -> 1 << 6;
             case NONE -> 0;
         };
     }
@@ -63,6 +64,7 @@ public final class ExtendedUiUpgradeCards {
             case TOOL_SLOTS_BOX -> ModItems.TOOL_SLOTS_BOX_CARD.get();
             case TOOLKIT -> ModItems.TOOLKIT_CARD.get();
             case RESONATING_LIGHTNING_PATTERN_CODING -> ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD.get();
+            case DRIVE -> ModItems.DRIVE_CARD.get();
             case NONE -> null;
         };
     }

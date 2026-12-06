@@ -11,6 +11,9 @@
 7. Fixed: Toolkit hotbars wait for client settings to load before reading their visibility option.
 8. Fixed: Shift-clicking a manual result requires room for the whole stack, and pulled materials that cannot be returned to storage drop at the player's feet.
 9. Changed: Multiplayer clients and servers must both use this release because the terminal slots and provider-list packets changed.
+10. Added: Terminal collapse mode that hides the pattern cache and multiplier area; the extended button column gets a collapse/expand toggle.
+11. Added: Compact processing multiplier buttons beside the output slots while the terminal is collapsed.
+12. Added: Drive Card and drive extension panel for browsing networked drives, moving cells, editing drive priority and configuring cells in a workbench drawer.
 
 ### 中文
 
@@ -23,6 +26,9 @@
 7. 修复：工具包快捷栏等待客户端配置加载后再读取显示设置。
 8. 修复：手动工作区只在背包能容纳整份产物时批量取出，无法回存网络的拉料余量会掉落在玩家脚下。
 9. 更新：终端槽位和供应器列表数据包已变更，联机时客户端与服务端需一起升级。
+10. 新增：终端折叠模式，可隐藏样板缓存区与倍增区，扩展按钮列首位提供折叠/展开开关。
+11. 新增：折叠时在输出槽两侧显示紧凑的处理样板倍增按钮。
+12. 新增：驱动器卡与驱动器扩展界面，可浏览网络中的驱动器、取放元件、修改优先级并在抽屉中配置元件。
 
 
 # 1.20.1.11

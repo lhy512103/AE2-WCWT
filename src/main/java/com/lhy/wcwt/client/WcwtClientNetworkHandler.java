@@ -35,6 +35,21 @@ public final class WcwtClientNetworkHandler {
         }
     }
 
+    public static void handleDriveList(com.lhy.wcwt.network.DriveListPacket packet) {
+        var screen = Minecraft.getInstance().screen;
+        if (screen instanceof WirelessComprehensiveWorkTerminalScreen terminal) {
+            terminal.updateDriveList(packet.drives());
+        } else if (screen instanceof com.lhy.wcwt.client.gui.WcwtDrivePrioritySubScreen sub) {
+            sub.getParent().updateDriveList(packet.drives());
+        }
+    }
+
+    public static void handleDriveCellDetail(com.lhy.wcwt.network.DriveCellDetailPacket packet) {
+        if (Minecraft.getInstance().screen instanceof WirelessComprehensiveWorkTerminalScreen screen) {
+            screen.updateDriveCellDetail(packet);
+        }
+    }
+
     public static void handlePatternProviderFocus(PatternProviderFocusPacket packet) {
         if (Minecraft.getInstance().screen instanceof WirelessComprehensiveWorkTerminalScreen screen) {
             screen.focusPatternProviderSlot(packet.providerId(), packet.slot());

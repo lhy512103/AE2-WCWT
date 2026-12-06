@@ -259,6 +259,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private boolean manualCraftingFluidSubstitution;
     /** 左上铁砧工作区当前命名文本。 */
     private String manualAnvilName;
+    /** 终端界面是否折叠，持久化到终端物品自身。 */
+    private boolean terminalCollapsed;
     
     public WirelessComprehensiveWorkTerminalMenuHost(Player player, @Nullable Integer inventorySlot,
                                                       ItemStack itemStack,
@@ -334,6 +336,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         this.manualCraftingItemSubstitution = getDataBoolean(ModComponents.MANUAL_CRAFTING_ITEM_SUBSTITUTION, false);
         this.manualCraftingFluidSubstitution = getDataBoolean(ModComponents.MANUAL_CRAFTING_FLUID_SUBSTITUTION, false);
         this.manualAnvilName = getDataString(ModComponents.MANUAL_ANVIL_NAME, "");
+        this.terminalCollapsed = getDataBoolean(ModComponents.TERMINAL_COLLAPSED, true);
         this.currentExtendedUI = normalizeExtendedUI(consumePendingExtendedUi(player));
         if (DEBUG_TOOLKIT) {
             WcwtMod.LOGGER.info("WCWT toolkit debug: host init player={}, consumedPendingUi={}, locator={}",
@@ -1091,6 +1094,15 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     public void setManualAnvilName(String name) {
         this.manualAnvilName = name == null ? "" : name;
         setDataString(ModComponents.MANUAL_ANVIL_NAME, this.manualAnvilName);
+    }
+
+    public boolean isTerminalCollapsed() {
+        return terminalCollapsed;
+    }
+
+    public void setTerminalCollapsed(boolean collapsed) {
+        this.terminalCollapsed = collapsed;
+        setDataBoolean(ModComponents.TERMINAL_COLLAPSED, collapsed);
     }
 
     private CompoundTag getOrCreateRootData() {

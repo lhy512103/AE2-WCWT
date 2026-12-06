@@ -149,6 +149,7 @@ public class WcwtMod {
             Upgrades.add(ModItems.TOOL_SLOTS_BOX_CARD.get(), wcwt, 1, groupKey);
             Upgrades.add(ModItems.TOOLKIT_CARD.get(), wcwt, 1, groupKey);
             Upgrades.add(ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD.get(), wcwt, 1, groupKey);
+            Upgrades.add(ModItems.DRIVE_CARD.get(), wcwt, 1, groupKey);
 
             var wut = AE2wtlib.UNIVERSAL_TERMINAL;
             Upgrades.add(AEItems.ENERGY_CARD, wut, 10, groupKey);
@@ -160,6 +161,7 @@ public class WcwtMod {
             Upgrades.add(ModItems.TOOL_SLOTS_BOX_CARD.get(), wut, 1, groupKey);
             Upgrades.add(ModItems.TOOLKIT_CARD.get(), wut, 1, groupKey);
             Upgrades.add(ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD.get(), wut, 1, groupKey);
+            Upgrades.add(ModItems.DRIVE_CARD.get(), wut, 1, groupKey);
         });
     }
 
@@ -228,6 +230,7 @@ public class WcwtMod {
         acceptExtendedUiUpgradeCard(output, IExtendedUIHost.ExtendedUIType.TOOL_SLOTS_BOX);
         acceptExtendedUiUpgradeCard(output, IExtendedUIHost.ExtendedUIType.TOOLKIT);
         acceptExtendedUiUpgradeCard(output, IExtendedUIHost.ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING);
+        acceptExtendedUiUpgradeCard(output, IExtendedUIHost.ExtendedUIType.DRIVE);
     }
 
     private static void acceptExtendedUiUpgradeCard(CreativeModeTab.Output output,

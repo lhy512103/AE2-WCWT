@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ae2:advanced_card"
+    },
+    {
+      "item": "ae2:drive"
+    }
+  ],
+  "result": {
+    "item": "wcwt:drive_card",
+    "count": 1
+  }
+}

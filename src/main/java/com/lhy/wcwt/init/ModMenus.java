@@ -20,7 +20,11 @@ public class ModMenus {
             () -> WcwtMenuRegistrationContext.buildForDeferredRegister(() -> MenuTypeBuilder.create(
                     (int id, net.minecraft.world.entity.player.Inventory ip, WirelessComprehensiveWorkTerminalMenuHost host) ->
                             new WirelessComprehensiveWorkTerminalMenu(id, ip, host),
-                    WirelessComprehensiveWorkTerminalMenuHost.class).build("wcwt")));
+                    WirelessComprehensiveWorkTerminalMenuHost.class)
+                    .withInitialData(
+                            (host, buf) -> buf.writeBoolean(host.isTerminalCollapsed()),
+                            (host, menu, buf) -> menu.setTerminalCollapsed(buf.readBoolean()))
+                    .build("wcwt")));
 
     public static final RegistryObject<MenuType<WcwtMagnetMenu>> WCWT_MAGNET_MENU = MENUS.register(
             "wcwt_magnet",
