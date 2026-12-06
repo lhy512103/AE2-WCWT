@@ -18,6 +18,7 @@
 12. Optimized: Reduce redundant pattern synchronization during searches and periodic refreshes, then apply updates received in a subscreen upon return to the terminal.
 13. Fixed: Inventory counts from Neo ECO AE infinite cells consistently display infinity.
 14. Optimized: Reduce inventory reordering costs when quantities change in large inventories.
+15. Fixed Amount sorting crashing when reopening the terminal with Neo ECO AE versions that use Computatio amounts.
 
 ### 中文
 
@@ -35,6 +36,7 @@
 12. 优化：减少搜索和定期刷新时的重复样板同步，返回终端后应用子界面期间收到的更新。
 13. 修复：Neo ECO AE 模组无限元件库存数量在无穷和普通数字之间跳变。
 14. 优化：减少大量库存数量变动时的列表重排开销。
+15. 修复：使用 Computatio 数量接口的 Neo ECO AE 版本中，按数量排序时重新打开终端会崩溃的问题。
 
 ## v1.3.12
 
