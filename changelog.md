@@ -14,6 +14,11 @@
 10. Added: Terminal collapse mode that hides the pattern cache and multiplier area; the extended button column gets a collapse/expand toggle.
 11. Added: Compact processing multiplier buttons beside the output slots while the terminal is collapsed.
 12. Added: Drive Card and drive extension panel for browsing networked drives, moving cells, editing drive priority and configuring cells in a workbench drawer.
+13. Fixed: Manual workspace mode buttons now sit in the offhand row as 18×18 block buttons in both the expanded and collapsed layouts.
+14. Fixed: The manual stonecutter uses the AE2 encoding-terminal stonecutter look with a 3×3 recipe box, and its input, lock, result and quick-move buttons stay inside the workspace.
+15. Optimized: In collapsed mode the pattern management Cancel button becomes Reload Mapping.
+16. Fixed: The JEI ingredient list no longer disappears when the Toolbox panel is open on narrow screens.
+17. Fixed: The cell workbench drawer uses AE2 1.20 slots, faded disabled slots, the vanilla hover highlight and redrawn fuzzy mode icons.
 
 ### 中文
 
@@ -29,6 +34,11 @@
 10. 新增：终端折叠模式，可隐藏样板缓存区与倍增区，扩展按钮列首位提供折叠/展开开关。
 11. 新增：折叠时在输出槽两侧显示紧凑的处理样板倍增按钮。
 12. 新增：驱动器卡与驱动器扩展界面，可浏览网络中的驱动器、取放元件、修改优先级并在抽屉中配置元件。
+13. 修复：手动工作区模式按钮改为与副手槽同一行的 18×18 方块按钮，折叠与展开布局一致。
+14. 修复：手动切石机改用 AE2 编码终端切石机风格的 3×3 配方框，输入槽、锁定按钮、产出槽和快捷按钮都收回工作区内。
+15. 优化：折叠时样板管理区的取消按钮改为重载映射。
+16. 修复：窄屏打开卡槽箱面板时 JEI 物品列表消失。
+17. 修复：元件工作台抽屉改用 AE2 1.20 槽位、淡化的禁用槽、原版悬停高亮，并重绘模糊匹配图标。
 
 
 # 1.20.1.11

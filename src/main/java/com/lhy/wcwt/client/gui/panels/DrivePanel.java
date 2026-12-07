@@ -53,6 +53,10 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             com.lhy.wcwt.util.ResourceLocationCompat.id("ae2", "textures/guis/wcwt/wcwt_drive_panel.png");
     private static final ResourceLocation DRAWER_TEXTURE =
             com.lhy.wcwt.util.ResourceLocationCompat.id("ae2", "textures/guis/wcwt/wcwt_cell_drawer.png");
+    private static final ResourceLocation WCWT_STATES =
+            com.lhy.wcwt.util.ResourceLocationCompat.id("ae2", "textures/guis/wcwt/wcwt_states.png");
+    /** 1.20 风格模糊匹配图标（10×10，原生尺寸绘制）：忽略、25%、50%、75%、99%。 */
+    private static final int[][] CLASSIC_FUZZY_UV = {{192, 176}, {208, 176}, {224, 176}, {240, 176}, {0, 208}};
     private static final ResourceLocation ECO_UPLOAD_ICON =
             com.lhy.wcwt.util.ResourceLocationCompat.id("neoecoae", "textures/gui/widget/upload.png");
     private static final ResourceLocation ECO_STORAGE_WIDGET =
@@ -485,7 +489,12 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     }
 
     /** Matches AE2's {@code AEBaseScreen.renderSlotHighlight} cyan-bordered translucent highlight. */
-    private static void renderAeSlotHighlight(GuiGraphics g, int x, int y) {
+    private void renderAeSlotHighlight(GuiGraphics g, int x, int y) {
+        if (classicBevel) {
+            // 1.20 原版：与 vanilla 槽位悬停一致的半透明白色覆盖。
+            g.fillGradient(RenderType.guiOverlay(), x, y, x + 16, y + 16, 0x80FFFFFF, 0x80FFFFFF, 0);
+            return;
+        }
         g.hLine(x, x + 16, y - 1, 0xFFDAFFFF);
         g.hLine(x - 1, x + 16, y + 16, 0xFFDAFFFF);
         g.vLine(x - 1, y - 2, y + 16, 0xFFDAFFFF);
@@ -541,6 +550,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         var font = Minecraft.getInstance().font;
         int textColor = WcwtTextRendering.defaultTextColor();
+        classicBevel = !(isLight(textColor) || com.lhy.wcwt.client.gui.WcwtAe2Textures.usingThemedExtraPanels());
         WcwtTextRendering.drawString(g, font, Component.translatable("gui.wcwt.extended_ui.drive"),
                 x + 4, y + 4, textColor, false);
         if (searchField != null) {
@@ -915,11 +925,26 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             int bx = dx + buttonXs[i];
             int by = dy + 2;
             boolean hovered = interactive && in(mouseX, mouseY, bx, by, 12, 12);
-            Icon.TOOLBAR_BUTTON_BACKGROUND.getBlitter().dest(bx, by, 12, 12).blit(g);
-            if (hovered) {
-                g.fill(bx + 1, by + 1, bx + 11, by + 11, 0x40FFFFFF);
+            if (classicBevel) {
+                drawClassicToolbarButton(g, bx, by, hovered);
+            } else {
+                Icon.TOOLBAR_BUTTON_BACKGROUND.getBlitter().dest(bx, by, 12, 12).blit(g);
+                if (hovered) {
+                    g.fill(bx + 1, by + 1, bx + 11, by + 11, 0x40FFFFFF);
+                }
             }
-            if (i < 4) {
+            if (i == 3 && classicBevel) {
+                boolean available = d != null && d.fuzzyAvailable();
+                int[] uv = CLASSIC_FUZZY_UV[classicFuzzyIndex(d)];
+                if (!available) {
+                    com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                    g.setColor(1f, 1f, 1f, 0.4f);
+                }
+                g.blit(WCWT_STATES, bx + 1, by + 1, uv[0], uv[1], 10, 10, 256, 256);
+                if (!available) {
+                    g.setColor(1f, 1f, 1f, 1f);
+                }
+            } else if (i < 4) {
                 float alpha = i == 3 && (d == null || !d.fuzzyAvailable()) ? 0.4f : 1f;
                 icons[i].getBlitter().dest(bx + 1, by + 1, 10, 10).opacity(alpha).blit(g);
             } else if (i == 4) {
@@ -969,7 +994,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
             int ux = dx + 25 + 18 * i;
             int uy = dy + 17;
             if (i >= upgradeSlots) {
-                g.fill(ux, uy, ux + 16, uy + 16, DISABLED_SLOT_SHADE);
+                drawDisabledSlot(g, ux, uy);
                 continue;
             }
             var up = d.upgrades().get(i);
@@ -1025,7 +1050,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                 int sy = dy + 37 + 18 * row;
                 if (idx >= localConfig.size()) {
                     // Match vanilla AE2 CellWorkbenchScreen: dim/gray out disabled partition slots.
-                    g.fill(sx, sy, sx + 16, sy + 16, DISABLED_SLOT_SHADE);
+                    drawDisabledSlot(g, sx, sy);
                     continue;
                 }
                 var key = localConfig.get(idx);
@@ -1051,6 +1076,39 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (configScrollbar != null) {
             configScrollbar.drawForegroundLayer(g, configScrollbar.getBounds(), new Point(mouseX, mouseY));
         }
+    }
+
+    /** AE2 1.20 的禁用槽位是 0.4 透明度的槽位底图；这里在已画好的槽位上叠一层面板底色得到同样效果。 */
+    private void drawDisabledSlot(GuiGraphics g, int x, int y) {
+        if (classicBevel) {
+            g.fill(x - 1, y - 1, x + 17, y + 17, 0x99C6C6C6);
+        } else {
+            g.fill(x, y, x + 16, y + 16, DISABLED_SLOT_SHADE);
+        }
+    }
+
+    /** 12×12 的 AE2 1.20 工具栏按钮底：亮左上、暗右下，原生像素绘制避免 16→12 缩放发糊。 */
+    private static void drawClassicToolbarButton(GuiGraphics g, int x, int y, boolean hovered) {
+        g.fill(x, y, x + 12, y + 12, hovered ? 0xFF9C9C9C : 0xFF8B8B8B);
+        g.fill(x, y, x + 11, y + 1, 0xFFE5E5E5);
+        g.fill(x, y, x + 1, y + 11, 0xFFE5E5E5);
+        g.fill(x + 1, y + 11, x + 12, y + 12, 0xFF444444);
+        g.fill(x + 11, y + 1, x + 12, y + 12, 0xFF444444);
+        g.fill(x + 11, y, x + 12, y + 1, 0xFF8B8B8B);
+        g.fill(x, y + 11, x + 1, y + 12, 0xFF8B8B8B);
+    }
+
+    private static int classicFuzzyIndex(@Nullable DriveCellDetailPacket d) {
+        if (d == null) {
+            return 0;
+        }
+        return switch (fuzzyMode(d)) {
+            case IGNORE_ALL -> 0;
+            case PERCENT_25 -> 1;
+            case PERCENT_50 -> 2;
+            case PERCENT_75 -> 3;
+            case PERCENT_99 -> 4;
+        };
     }
 
     private static Icon fuzzyIcon(@Nullable DriveCellDetailPacket d) {

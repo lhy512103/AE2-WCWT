@@ -392,6 +392,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private static final int MANUAL_STONECUTTING_COLUMNS = 4;
     private static final int MANUAL_STONECUTTING_ROWS = 2;
     private static final int MANUAL_STONECUTTING_CELL_SIZE = 18;
+    /** 1.20 默认风格：仿 AE2 样板编码终端切石机面板，3×3 候选格（16×18）+ 右侧输入/产出列。 */
+    private static final int CLASSIC_STONECUTTING_COLUMNS = 3;
+    private static final int CLASSIC_STONECUTTING_ROWS = 3;
+    private static final int CLASSIC_STONECUTTING_CELL_W = 16;
+    private static final int CLASSIC_STONECUTTING_CELL_H = 18;
     private static final int STONECUTTING_RESULT_SLOT_H = 18;
     private static final int STONECUTTING_RESULT_SRC_X = 126;
     private static final int STONECUTTING_RESULT_SRC_Y = 141;
@@ -1615,10 +1620,22 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
-    private static void addExtendedPanelExclusion(List<Rect2i> zones, ExtendedUIPanel panel) {
+    /**
+     * JEI 按未内缩的矩形挑选最大空白区，再扣掉约 26px 边距；面板右侧若只剩 72~100px 的窄条，
+     * JEI 会选中这条全高窄条后发现放不下 4 列，整个物品列表随之消失（卡槽箱面板最容易触发）。
+     * 这种窄条本来也放不下列表，直接并入排除区，让 JEI 改用面板上方的区域。
+     */
+    private static final int JEI_MIN_USEFUL_STRIP_WIDTH = 100;
+
+    private void addExtendedPanelExclusion(List<Rect2i> zones, ExtendedUIPanel panel) {
         if (panel != null && panel.isVisible()) {
             var bounds = panel.getBounds();
-            zones.add(new Rect2i(bounds.getX() - 2, bounds.getY() - 2, bounds.getWidth() + 4, bounds.getHeight() + 4));
+            int x = bounds.getX() - 2;
+            int w = bounds.getWidth() + 4;
+            if (width - (x + w) < JEI_MIN_USEFUL_STRIP_WIDTH) {
+                w = Math.max(w, width - x);
+            }
+            zones.add(new Rect2i(x, bounds.getY() - 2, w, bounds.getHeight() + 4));
         }
     }
     
@@ -2433,18 +2450,20 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private void positionManualWorkspaceTabs() {
         for (int i = 0; i < manualWorkspaceTabs.size(); i++) {
             var rect = mainLayout.widget("manual_mode_tab" + i,
-                    new ExtendedPanelLayout.Rect(93 + i * ManualModeTabButton.WIDTH, imageHeight - 157,
+                    new ExtendedPanelLayout.Rect(95 + i * 19, imageHeight - 169,
                             ManualModeTabButton.WIDTH, ManualModeTabButton.HEIGHT), imageWidth, imageHeight);
             var button = manualWorkspaceTabs.get(i);
             button.setX(leftPos + rect.left());
             button.setY(topPos + rect.top());
+            button.setWidth(rect.width());
+            button.setHeight(rect.height());
         }
     }
 
     private void updateManualCraftingControls(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
         if (craftingLockButton != null) {
             var lock = mode == ManualWorkspaceMode.STONECUTTER
-                    ? new ExtendedPanelLayout.Rect(162, getManualStonecuttingArea().top() + 21, 16, 16)
+                    ? manualStonecuttingLockRect()
                     : mainLayout.widget("CRAFTING_Locking",
                             new ExtendedPanelLayout.Rect(128, imageHeight - 205, 16, 16), imageWidth, imageHeight);
             craftingLockButton.setX(leftPos + lock.left());
@@ -2473,8 +2492,13 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 : clearToPlayerRect;
         if (mode == ManualWorkspaceMode.STONECUTTER) {
             var area = getManualStonecuttingArea();
-            activeClearGridRect = new ExtendedPanelLayout.Rect(area.left() + 24, area.top() + 44, 8, 8);
-            activeClearToPlayerRect = new ExtendedPanelLayout.Rect(area.left() + 35, area.top() + 44, 8, 8);
+            if (isClassicManualStonecutter()) {
+                activeClearGridRect = new ExtendedPanelLayout.Rect(area.left() + 80, area.top() + 44, 8, 8);
+                activeClearToPlayerRect = new ExtendedPanelLayout.Rect(area.left() + 89, area.top() + 44, 8, 8);
+            } else {
+                activeClearGridRect = new ExtendedPanelLayout.Rect(area.left() + 24, area.top() + 44, 8, 8);
+                activeClearToPlayerRect = new ExtendedPanelLayout.Rect(area.left() + 35, area.top() + 44, 8, 8);
+            }
         }
 
         if (clearCraftingGridButton != null) {
@@ -2562,27 +2586,71 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private ExtendedPanelLayout.Rect getManualStonecuttingArea() {
         return mainLayout.widget("manual_stonecutting_area",
-                new ExtendedPanelLayout.Rect(73, imageHeight - 227, 101, 58), imageWidth, imageHeight);
+                new ExtendedPanelLayout.Rect(73, imageHeight - 226, 97, 57), imageWidth, imageHeight);
+    }
+
+    private boolean isClassicManualStonecutter() {
+        return !WcwtAe2Textures.usingThemedExtraPanels();
+    }
+
+    private int manualStonecuttingColumns() {
+        return isClassicManualStonecutter() ? CLASSIC_STONECUTTING_COLUMNS : MANUAL_STONECUTTING_COLUMNS;
+    }
+
+    private int manualStonecuttingRows() {
+        return isClassicManualStonecutter() ? CLASSIC_STONECUTTING_ROWS : MANUAL_STONECUTTING_ROWS;
+    }
+
+    private int manualStonecuttingCellWidth() {
+        return isClassicManualStonecutter() ? CLASSIC_STONECUTTING_CELL_W : MANUAL_STONECUTTING_CELL_SIZE;
+    }
+
+    private int manualStonecuttingCellHeight() {
+        return isClassicManualStonecutter() ? CLASSIC_STONECUTTING_CELL_H : MANUAL_STONECUTTING_CELL_SIZE;
+    }
+
+    /** 候选格左上角（相对 GUI）。 */
+    private Point manualStonecuttingGridOrigin() {
+        var area = getManualStonecuttingArea();
+        return isClassicManualStonecutter()
+                ? new Point(area.left() + 1, area.top() + 2)
+                : new Point(area.left() + 2, area.top() + 2);
+    }
+
+    private ExtendedPanelLayout.Rect manualStonecuttingLockRect() {
+        var area = getManualStonecuttingArea();
+        return isClassicManualStonecutter()
+                ? new ExtendedPanelLayout.Rect(area.left() + 80, area.top() + 2, 16, 16)
+                : new ExtendedPanelLayout.Rect(162, area.top() + 21, 16, 16);
     }
 
     private void updateManualStonecuttingUi(boolean visible) {
         var area = getManualStonecuttingArea();
+        boolean classic = isClassicManualStonecutter();
         updateSingleSemanticSlot(WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT, visible,
-                area.left() + 5, area.top() + 40);
+                area.left() + (classic ? 62 : 5), area.top() + (classic ? 2 : 40));
         updateSingleSemanticSlot(WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT, visible,
-                area.left() + 49, area.top() + 40);
+                area.left() + (classic ? 62 : 49), area.top() + 40);
+        int columns = manualStonecuttingColumns();
+        int visibleRows = manualStonecuttingRows();
         int size = visible ? menu.getManualStonecuttingRecipes().size() : 0;
-        int rows = (size + MANUAL_STONECUTTING_COLUMNS - 1) / MANUAL_STONECUTTING_COLUMNS;
-        manualStonecuttingScrollbar.setRange(0, Math.max(0, rows - MANUAL_STONECUTTING_ROWS),
-                MANUAL_STONECUTTING_ROWS);
-        manualStonecuttingScrollbar.setPosition(new Point(area.left() + 77, area.top() + 2));
-        manualStonecuttingScrollbar.setHeight(36);
-        manualStonecuttingScrollbar.setVisible(visible && rows > MANUAL_STONECUTTING_ROWS);
+        int rows = (size + columns - 1) / columns;
+        manualStonecuttingScrollbar.setRange(0, Math.max(0, rows - visibleRows), visibleRows);
+        if (classic) {
+            manualStonecuttingScrollbar.setPosition(new Point(area.left() + 51, area.top() + 2));
+            manualStonecuttingScrollbar.setHeight(54);
+            // 轨道已画在背景里，内容不足一页时也保留滑块，保持与 AE2 编码终端一致。
+            manualStonecuttingScrollbar.setVisible(visible);
+        } else {
+            manualStonecuttingScrollbar.setPosition(new Point(area.left() + 77, area.top() + 2));
+            manualStonecuttingScrollbar.setHeight(36);
+            manualStonecuttingScrollbar.setVisible(visible && rows > visibleRows);
+        }
         int selected = visible ? menu.getManualStonecuttingRecipeIndex() : -1;
         if (selected != lastManualStonecuttingSelection && selected >= 0 && selected < size) {
-            int row = selected / MANUAL_STONECUTTING_COLUMNS;
+            int row = selected / columns;
             int scroll = manualStonecuttingScrollbar.getCurrentScroll();
-            if (row < scroll || row >= scroll + MANUAL_STONECUTTING_ROWS) {
+            if (row < scroll || row >= scroll + visibleRows) {
                 manualStonecuttingScrollbar.setCurrentScroll(row);
             }
         }
@@ -4299,6 +4367,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void renderManualStonecutting(GuiGraphics graphics, int offsetX, int offsetY, int mouseX, int mouseY) {
+        if (isClassicManualStonecutter()) {
+            renderClassicManualStonecutting(graphics, offsetX, offsetY, mouseX, mouseY);
+            return;
+        }
         var area = getManualStonecuttingArea();
         int x = offsetX + area.left();
         int y = offsetY + area.top();
@@ -4330,19 +4402,77 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
+    /**
+     * 1.20 默认风格的手动切石机：左侧沿用 AE2 样板编码终端切石机的配方框与滑块轨道（裁成 3 列），
+     * 右侧一列为输入槽 + 锁定按钮、向下箭头、产出槽 + 两个快捷按钮。
+     */
+    private void renderClassicManualStonecutting(GuiGraphics graphics, int offsetX, int offsetY,
+                                                 int mouseX, int mouseY) {
+        var area = getManualStonecuttingArea();
+        int x = offsetX + area.left();
+        int y = offsetY + area.top();
+        // 盖住底图里工作台模式的合成网格与大产出槽。
+        graphics.fill(x, y, x + area.width(), y + area.height(), 0xFFC6C6C6);
+
+        var texture = WcwtAe2Textures.patternModes();
+        int boxW = 1 + CLASSIC_STONECUTTING_COLUMNS * CLASSIC_STONECUTTING_CELL_W;
+        // AE2 pattern_modes.png：配方框 (43,147) 起，内侧 4×16 列；右侧高光列在 x=108，滑块轨道 109..117。
+        graphics.blit(texture, x, y + 1, 43, 147, boxW, 56, 256, 256);
+        graphics.blit(texture, x + boxW, y + 1, 108, 147, 10, 56, 256, 256);
+
+        drawClassicSlot(graphics, x + 61, y + 1);
+        drawClassicSlot(graphics, x + 61, y + 39);
+        // 输入 → 产出的向下箭头（与 AE2 编码区灰色箭头同色）。
+        int arrowX = x + 66;
+        int arrowY = y + 22;
+        graphics.fill(arrowX + 2, arrowY, arrowX + 6, arrowY + 8, 0xFF8B8B8B);
+        for (int i = 0; i < 5; i++) {
+            graphics.fill(arrowX - 1 + i, arrowY + 8 + i, arrowX + 9 - i, arrowY + 9 + i, 0xFF8B8B8B);
+        }
+
+        var recipes = menu.getManualStonecuttingRecipes();
+        int columns = CLASSIC_STONECUTTING_COLUMNS;
+        int first = manualStonecuttingScrollbar.getCurrentScroll() * columns;
+        int last = Math.min(recipes.size(), first + columns * CLASSIC_STONECUTTING_ROWS);
+        int hovered = getManualStonecuttingRecipeIndexAt(mouseX, mouseY);
+        var origin = manualStonecuttingGridOrigin();
+        for (int index = first; index < last; index++) {
+            int cell = index - first;
+            int cellX = offsetX + origin.getX() + cell % columns * CLASSIC_STONECUTTING_CELL_W;
+            int cellY = offsetY + origin.getY() + cell / columns * CLASSIC_STONECUTTING_CELL_H;
+            int state = index == menu.getManualStonecuttingRecipeIndex() ? 1 : index == hovered ? 2 : 0;
+            graphics.blit(texture, cellX, cellY, STONECUTTING_RESULT_SRC_X,
+                    STONECUTTING_RESULT_SRC_Y + state * CLASSIC_STONECUTTING_CELL_H,
+                    CLASSIC_STONECUTTING_CELL_W, CLASSIC_STONECUTTING_CELL_H, 256, 256);
+            var result = recipes.get(index).getResultItem(menu.getPlayer().level().registryAccess());
+            graphics.renderItem(result, cellX, cellY + 1);
+            graphics.renderItemDecorations(font, result, cellX, cellY + 1);
+        }
+    }
+
+    /** AE2 1.20 槽位：左上深色、右下白色、中间 #8B8B8B。 */
+    private static void drawClassicSlot(GuiGraphics graphics, int x, int y) {
+        graphics.fill(x, y, x + 18, y + 18, 0xFF8B8B8B);
+        graphics.fill(x, y, x + 17, y + 1, 0xFF373737);
+        graphics.fill(x, y, x + 1, y + 17, 0xFF373737);
+        graphics.fill(x + 1, y + 17, x + 18, y + 18, 0xFFFFFFFF);
+        graphics.fill(x + 17, y + 1, x + 18, y + 18, 0xFFFFFFFF);
+    }
+
     private int getManualStonecuttingRecipeIndexAt(double mouseX, double mouseY) {
         if (menu.getManualWorkspaceMode() != ManualWorkspaceMode.STONECUTTER) {
             return -1;
         }
-        var area = getManualStonecuttingArea();
-        int x = (int) Math.floor(mouseX - leftPos - area.left() - 2);
-        int y = (int) Math.floor(mouseY - topPos - area.top() - 2);
-        if (x < 0 || x >= MANUAL_STONECUTTING_COLUMNS * MANUAL_STONECUTTING_CELL_SIZE
-                || y < 0 || y >= MANUAL_STONECUTTING_ROWS * MANUAL_STONECUTTING_CELL_SIZE) {
+        var origin = manualStonecuttingGridOrigin();
+        int columns = manualStonecuttingColumns();
+        int cellW = manualStonecuttingCellWidth();
+        int cellH = manualStonecuttingCellHeight();
+        int x = (int) Math.floor(mouseX - leftPos - origin.getX());
+        int y = (int) Math.floor(mouseY - topPos - origin.getY());
+        if (x < 0 || x >= columns * cellW || y < 0 || y >= manualStonecuttingRows() * cellH) {
             return -1;
         }
-        int index = (manualStonecuttingScrollbar.getCurrentScroll() + y / MANUAL_STONECUTTING_CELL_SIZE)
-                * MANUAL_STONECUTTING_COLUMNS + x / MANUAL_STONECUTTING_CELL_SIZE;
+        int index = (manualStonecuttingScrollbar.getCurrentScroll() + y / cellH) * columns + x / cellW;
         return index < menu.getManualStonecuttingRecipes().size() ? index : -1;
     }
 
@@ -4584,8 +4714,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
         renderPatternManagementButtonText(guiGraphics, patternManagementDeleteButton,
                 Component.translatable("gui.wcwt.pattern_management.delete_mapping"), 0xFFFFFF, mouseX, mouseY);
+        // 折叠时没有独立的重载映射按钮，取消按钮位置改为重载映射。
         renderPatternManagementButtonText(guiGraphics, patternManagementCancelButton,
-                Component.translatable("gui.wcwt.pattern_management.cancel"), 0xFFFFFF, mouseX, mouseY);
+                Component.translatable(collapsedLayout
+                        ? "gui.wcwt.pattern_management.reload_mapping"
+                        : "gui.wcwt.pattern_management.cancel"), 0xFFFFFF, mouseX, mouseY);
 
         if (!collapsedLayout) {
             renderBatchProcessingLabels(guiGraphics, textColor);
@@ -5542,7 +5675,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             clearPatternManagementMappingField();
             return true;
         }
-        if (!collapsedLayout && inRect(relX, relY, patternManagementReloadButton)) {
+        if (collapsedLayout ? inRect(relX, relY, patternManagementCancelButton)
+                : inRect(relX, relY, patternManagementReloadButton)) {
             playPatternManagementClickSound();
             updateClientMapping_Reload();
             displayPatternManagementMessage(Component.translatable("gui.wcwt.pattern_management.mapping_reloaded"));
@@ -6342,7 +6476,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (inRect(relX, relY, patternManagementAddButton)) {
             return Component.translatable("gui.wcwt.pattern_management.add_mapping.tooltip");
         }
-        if (!collapsedLayout && inRect(relX, relY, patternManagementReloadButton)) {
+        if (collapsedLayout ? inRect(relX, relY, patternManagementCancelButton)
+                : inRect(relX, relY, patternManagementReloadButton)) {
             return Component.translatable("gui.wcwt.pattern_management.reload_mapping.tooltip");
         }
         if (inRect(relX, relY, patternManagementDeleteButton)) {
