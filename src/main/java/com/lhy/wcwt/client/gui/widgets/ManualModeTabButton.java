@@ -83,12 +83,17 @@ public final class ManualModeTabButton extends Button implements ITooltip {
     private void renderCompact(GuiGraphics graphics) {
         int x = getX();
         int y = getY();
+        int r = x + width;
+        int b = y + height;
         boolean activeTab = selected.getAsBoolean();
-        graphics.fill(x, y, x + width, y + height, isFocused() ? 0xFFFFFFFF : 0xFF555555);
-        int background = activeTab ? 0xFFD6D6D6 : isHovered() ? 0xFFB7B7B7 : 0xFF949494;
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, background);
+        // 1.21 AE2 蓝灰风格页签：挂在手动工作区下沿托槽内。
+        int border = isFocused() ? 0xFFF2F2F2 : 0xFF696D88;
+        int face = activeTab ? 0xFFADB0C4 : isHovered() ? 0xFF9A9FB4 : 0xFF878FA5;
+        graphics.fill(x, y, r, b, border);
+        graphics.fill(x + 1, activeTab ? y : y + 1, r - 1, b - 1, face);
         if (activeTab) {
-            graphics.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, 0xFFF2F2F2);
+            graphics.fill(x + 1, y, x + 2, b - 1, 0xFFF2F2F2);
+            graphics.fill(x + 1, b - 2, r - 1, b - 1, 0xFF696D88);
         }
         var pose = graphics.pose();
         pose.pushPose();

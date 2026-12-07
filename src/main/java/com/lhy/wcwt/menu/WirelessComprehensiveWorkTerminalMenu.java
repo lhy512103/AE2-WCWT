@@ -227,6 +227,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private @Nullable net.minecraft.world.item.crafting.RecipeManager manualStonecutterRecipeManager;
     private int manualStonecutterRecipeIndex = -1;
     private long lastStonecuttingSoundTick = Long.MIN_VALUE;
+    @Nullable
+    private ResourceLocation pendingManualStonecutterRecipeId;
     private PatternTermSlot patternPreviewSlot;
     private RestrictedInputSlot blankPatternSlot;
     private RestrictedInputSlot encodedPatternSlot;
@@ -651,6 +653,13 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Override
     public void doAction(ServerPlayer player, InventoryAction action, int slot, long id) {
+        if (isCraftingAction(action) && slot >= 0 && slot < slots.size()
+                && slots.get(slot) == manualStonecutterResultSlot) {
+            handleManualStonecutterAction(player, action);
+            updateManualStonecuttingResult();
+            syncManualWorkspaceChanges();
+            return;
+        }
         if (shouldUseManualCraftingActionFastPath(action, slot)) {
             if (isManualCraftingReplacementEnabled()) {
                 handleManualCraftingResultAction(player, action);
@@ -1788,7 +1797,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
-    private void syncManualWorkspaceChanges() {
+    public void syncManualWorkspaceChanges() {
         updateManualWorkspaceResults();
         forceInventorySyncOnNextBroadcast();
         broadcastChanges();
@@ -1990,6 +1999,16 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                     .sorted(java.util.Comparator.comparing(StonecutterRecipe::getId)).toList();
             if (isServerSide()) {
                 manualStonecutterRecipeIndex = -1;
+                var pending = pendingManualStonecutterRecipeId;
+                if (pending != null && key != null) {
+                    pendingManualStonecutterRecipeId = null;
+                    for (int i = 0; i < manualStonecutterRecipes.size(); i++) {
+                        if (manualStonecutterRecipes.get(i).getId().equals(pending)) {
+                            manualStonecutterRecipeIndex = i;
+                            break;
+                        }
+                    }
+                }
             }
         }
         return manualStonecutterRecipes;
@@ -2000,13 +2019,22 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     public void selectManualStonecuttingRecipe(ResourceLocation recipeId) {
-        if (isClientSide() && getManualWorkspaceMode() == ManualWorkspaceMode.STONECUTTER) {
-            sendClientAction(ACTION_SELECT_MANUAL_STONECUTTING_RECIPE, recipeId.toString());
+        if (isClientSide() && getManualWorkspaceMode() == ManualWorkspaceMode.STONECUTTER && recipeId != null) {
+            com.lhy.wcwt.network.ModNetworking.sendToServer(
+                    new com.lhy.wcwt.network.ManualStonecutterRecipePacket(recipeId));
         }
     }
 
+    public void selectManualStonecuttingRecipeFromServer(@Nullable ResourceLocation id) {
+        if (id == null) {
+            return;
+        }
+        selectManualStonecuttingRecipe(id.toString());
+    }
+
     private void selectManualStonecuttingRecipe(String recipeId) {
-        if (recipeId == null || getManualWorkspaceMode() != ManualWorkspaceMode.STONECUTTER) {
+        // 不检查当前模式：JEI/EMI 拉取时切换模式与选配方走不同网络通道，到达顺序不固定。
+        if (recipeId == null) {
             return;
         }
         var id = ResourceLocation.tryParse(recipeId);
@@ -2017,10 +2045,13 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         for (int i = 0; i < recipes.size() && i <= Short.MAX_VALUE; i++) {
             if (recipes.get(i).getId().equals(id)) {
                 manualStonecutterRecipeIndex = i;
+                pendingManualStonecutterRecipeId = null;
                 syncManualWorkspaceChanges();
                 return;
             }
         }
+        // JEI/EMI 拉取时材料可能还没进输入槽，先记下，输入变化后再选中。
+        pendingManualStonecutterRecipeId = id;
     }
 
     private void updateManualStonecuttingResult() {
@@ -3705,6 +3736,127 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
         }
         syncManualWorkspaceChanges();
+    }
+
+    public boolean isManualStonecutterResultSlot(@Nullable Slot slot) {
+        return slot != null && slot == manualStonecutterResultSlot;
+    }
+
+    /**
+     * 手动切石机产出槽批量取出（同 main）：左键 1 次、右键一组到鼠标，Shift 一组进背包，空格塞满背包。
+     * 输入槽不够时按需从 ME 网络补料。
+     */
+    private void handleManualStonecutterAction(ServerPlayer player, InventoryAction action) {
+        if (menuHost == null || getManualWorkspaceMode() != ManualWorkspaceMode.STONECUTTER
+                || !manualStonecutterResultSlot.isActive()) {
+            return;
+        }
+        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
+        if (inv == null) {
+            return;
+        }
+        ItemStack unitResult = manualStonecutterResultSlot.getItem().copy();
+        if (unitResult.isEmpty()) {
+            return;
+        }
+        int perCraft = Math.max(1, unitResult.getCount());
+        int maxStackSize = Math.max(1, unitResult.getMaxStackSize());
+        int craftsPerStack = Math.max(1, maxStackSize / perCraft);
+
+        if (action == InventoryAction.CRAFT_ITEM || action == InventoryAction.CRAFT_STACK) {
+            ItemStack carried = getCarried();
+            if (!carried.isEmpty() && !ItemStack.isSameItemSameTags(carried, unitResult)) {
+                return;
+            }
+            int roomInHand = carried.isEmpty() ? maxStackSize : Math.max(0, maxStackSize - carried.getCount());
+            int maxByHand = roomInHand / perCraft;
+            int requested = action == InventoryAction.CRAFT_STACK ? Math.min(craftsPerStack, maxByHand)
+                    : (maxByHand > 0 ? 1 : 0);
+            int crafted = consumeManualStonecutterInputs(player, inv, requested);
+            if (crafted <= 0) {
+                return;
+            }
+            int totalOut = crafted * perCraft;
+            ItemStack out = unitResult.copyWithCount(carried.isEmpty() ? totalOut : carried.getCount() + totalOut);
+            out.onCraftedBy(player.level(), player, totalOut);
+            setCarried(out);
+            return;
+        }
+
+        int maxByInv = countPlayerInventoryCapacity(player, unitResult) / perCraft;
+        int requested = action == InventoryAction.CRAFT_ALL ? maxByInv : Math.min(craftsPerStack, maxByInv);
+        int crafted = consumeManualStonecutterInputs(player, inv, requested);
+        if (crafted <= 0) {
+            return;
+        }
+        var playerTarget = new PlayerInternalInventory(player.getInventory());
+        int remainingOutputs = crafted * perCraft;
+        while (remainingOutputs > 0) {
+            int chunk = Math.min(maxStackSize, remainingOutputs);
+            ItemStack chunkStack = unitResult.copyWithCount(chunk);
+            chunkStack.onCraftedBy(player.level(), player, chunk);
+            ItemStack leftover = playerTarget.addItems(chunkStack);
+            remainingOutputs -= chunk;
+            if (!leftover.isEmpty()) {
+                Platform.spawnDrops(player.level(), player.blockPosition(), List.of(leftover));
+            }
+        }
+    }
+
+    private int consumeManualStonecutterInputs(Player player, InternalInventory inv, int requestedCrafts) {
+        ItemStack input = inv.getStackInSlot(0);
+        if (input.isEmpty() || requestedCrafts <= 0) {
+            return 0;
+        }
+        int fromSlot = Math.min(input.getCount(), requestedCrafts);
+        int fromNetwork = 0;
+        AEItemKey inputKey = AEItemKey.of(input);
+        if (fromSlot < requestedCrafts && isServerSide() && inputKey != null && storage != null) {
+            var filter = ViewCellItem.createItemFilter(getViewCells());
+            if (filter == null || filter.isListed(inputKey)) {
+                long extracted = StorageHelper.poweredExtraction(getWcwtEnergySource(), storage, inputKey,
+                        requestedCrafts - fromSlot, getActionSource());
+                fromNetwork = (int) Math.min(extracted, requestedCrafts - fromSlot);
+            }
+        }
+        int totalCrafts = fromSlot + fromNetwork;
+        if (totalCrafts <= 0) {
+            return 0;
+        }
+        ItemStack[] before = new ItemStack[] { input.copy() };
+        manualStonecutterResult.awardUsedRecipes(player, List.of(input.copy()));
+        ItemStack remainingInput = input.copy();
+        remainingInput.shrink(fromSlot);
+        inv.setItemDirect(0, remainingInput.isEmpty() ? ItemStack.EMPTY : remainingInput);
+        var level = player.level();
+        if (lastStonecuttingSoundTick != level.getGameTime()) {
+            lastStonecuttingSoundTick = level.getGameTime();
+            level.playSound(null, player.blockPosition(), SoundEvents.UI_STONECUTTER_TAKE_RESULT,
+                    SoundSource.BLOCKS, 1.0F, 1.0F);
+        }
+        if (remainingInput.isEmpty()) {
+            // 输入用完后从网络补料；补上时保留所选配方。
+            int keep = manualStonecutterRecipeIndex;
+            restockManualInputs(inv, before);
+            if (!inv.getStackInSlot(0).isEmpty()) {
+                getManualStonecuttingRecipes();
+                manualStonecutterRecipeIndex = keep;
+            }
+        }
+        return totalCrafts;
+    }
+
+    private static int countPlayerInventoryCapacity(Player player, ItemStack stack) {
+        int max = stack.getMaxStackSize();
+        int room = 0;
+        for (ItemStack existing : player.getInventory().items) {
+            if (existing.isEmpty()) {
+                room += max;
+            } else if (ItemStack.isSameItemSameTags(existing, stack)) {
+                room += Math.max(0, max - existing.getCount());
+            }
+        }
+        return room;
     }
 
     private void restockManualInputs(InternalInventory inventory, ItemStack[] before) {

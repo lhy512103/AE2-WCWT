@@ -104,5 +104,7 @@ public class WcwtPackets {
                 DriveListPacket.STREAM_CODEC, DriveListPacket::handle);
         ModNetworking.registerClientbound(id++, DriveCellDetailPacket.class, DriveCellDetailPacket.TYPE,
                 DriveCellDetailPacket.STREAM_CODEC, DriveCellDetailPacket::handle);
+        ModNetworking.registerServerbound(id++, ManualStonecutterRecipePacket.class, ManualStonecutterRecipePacket.TYPE,
+                ManualStonecutterRecipePacket.STREAM_CODEC, ManualStonecutterRecipePacket::handle);
     }
 }

@@ -181,6 +181,9 @@ public final class WcwtTerminalPullService {
 
         if (craftingGridChanged && craftingGrid != null) {
             menu.slotsChanged(craftingGrid.toContainer());
+            if (targetMode != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+                menu.syncManualWorkspaceChanges();
+            }
         }
 
         sendFeedback(serverPlayer, filteredItems, missingItems, skippedItems);

@@ -24,6 +24,10 @@
 20. Added: An arrow between the manual crafting grid and its result slot.
 21. Fixed: The pattern management "slots not shown" tooltip follows the mouse cursor.
 22. Changed: JEI updated to 15.75.0.244 (requires MezzConfig) and EMI to 1.1.24; JEI middle-click ordering now uses the public JEI API.
+23. Added: Arrows on the manual anvil and smithing panels, and vanilla-matching cycling empty slot icons for the smithing table that update with the inserted template.
+24. Fixed: Manual stonecutter result slot supports right-clicking a full stack, Shift-clicking a stack into inventory, and holding Space to fill inventory (pulling additional input from ME storage); pulling a stonecutting recipe from JEI/EMI automatically selects that recipe.
+25. Changed: In the default 1.20 style, manual stonecutter input and output slots shift right by one slot with quick-move buttons above the input slot, expanding the recipe grid to 4×3.
+26. Updated: Built-in 1.21-style resource pack textures and layouts (expanded and collapsed) synced to match the current crafting arrows, page tabs, dynamic smithing slots, stonecutter background, and extended button column.
 
 ### 中文
 
@@ -49,6 +53,10 @@
 20. 新增：手动合成网格与产出槽之间的箭头。
 21. 修复：样板管理区「槽位未显示」提示跟随鼠标显示。
 22. 更新：JEI 升级到 15.75.0.244（需要 MezzConfig），EMI 升级到 1.1.24；JEI 中键下单改用 JEI 公开 API。
+23. 新增：手动铁砧与锻造台补全产出箭头，锻造台空槽灰色底图改为对齐原版的动态轮播图标（随放入的锻造模板变化）。
+24. 修复：手动切石机产出槽支持右键拿取一组、Shift 拿取一组进背包、按住空格塞满背包（不足时自动从 ME 网络补料），从 JEI/EMI 拉取切石机配方时自动选中对应配方。
+25. 调整：1.20 默认风格手动切石机输入/产出槽右移一格并将放入/取走按钮移到输入槽上方，配方候选列表扩展为 4×3。
+26. 更新：内置 1.21 风格资源包（展开与折叠布局及贴图）同步至最新布局，补齐箭头、页签托槽、切石机贴图与扩展按钮槽位。
 
 
 # 1.20.1.11

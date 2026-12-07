@@ -415,7 +415,7 @@
       "height": 16
     },
     "manual_stonecutting_area": {
-      "$comment": "手动切石机区域：左侧 AE2 风格 3×3 配方框 + 滑块，右侧输入/锁定/产出列。",
+      "$comment": "手动切石机区域：左侧 AE2 风格 4×3 配方框 + 滑块，右侧输入/产出列（快捷按钮在输入槽上方）。",
       "left": 73,
       "bottom": 226,
       "width": 97,
@@ -945,6 +945,20 @@
       "$comment": "扩展功能槽位 5：谐振过载编码器按钮位置。默认继续排在工具包下方。",
       "left": 362,
       "top": 157,
+      "width": 20,
+      "height": 17
+    },
+    "extended_functions_6": {
+      "$comment": "扩展功能槽位 6。",
+      "left": 362,
+      "top": 178,
+      "width": 20,
+      "height": 17
+    },
+    "extended_functions_7": {
+      "$comment": "扩展功能槽位 7。",
+      "left": 362,
+      "top": 199,
       "width": 20,
       "height": 17
     },

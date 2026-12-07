@@ -222,8 +222,17 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         boolean craftMissing = Screen.hasControlDown();
         ModNetworking.sendToServer(new WcwtPullRecipeInputsPacket(maxTransfer, craftMissing,
                 requestedIngredients, menu.getManualWorkspaceMode().ordinal(), true));
-        if (mode == EncodingMode.STONECUTTING && recipe.getBackingRecipe() != null) {
-            menu.selectManualStonecuttingRecipe(recipe.getBackingRecipe().getId());
+        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+            ItemStack firstInput = requestedIngredients.isEmpty() || requestedIngredients.get(0).alternatives().isEmpty()
+                    ? ItemStack.EMPTY
+                    : requestedIngredients.get(0).alternatives().get(0);
+            ItemStack firstOutput = recipe.getOutputs().isEmpty()
+                    ? ItemStack.EMPTY
+                    : recipe.getOutputs().get(0).getItemStack();
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            var stonecutterRecipeId = WcwtManualWorkspaceRecipeSwitch.resolveStonecutterRecipeId(
+                    level, recipe.getBackingRecipe(), recipe.getId(), firstInput, firstOutput);
+            WcwtManualWorkspaceRecipeSwitch.selectManualStonecutterRecipe(menu, stonecutterRecipeId);
         }
         return true;
     }

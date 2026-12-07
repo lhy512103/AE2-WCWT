@@ -76,10 +76,25 @@ public class WcwtRecipeTransferHandler
         }
         var transferError = WcwtPullRecipeTransfer.transfer(menu, recipe, recipeSlots, player, false, doTransfer,
                 transferHelper, mode != EncodingMode.CRAFTING, true);
-        if (doTransfer && transferError == null && mode == EncodingMode.STONECUTTING && minecraftRecipe != null) {
-            menu.selectManualStonecuttingRecipe(minecraftRecipe.getId());
+        if (doTransfer && transferError == null
+                && menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+            ItemStack firstInput = firstDisplayedItemStack(recipeSlots.getSlotViews(RecipeIngredientRole.INPUT));
+            ItemStack firstOutput = firstDisplayedItemStack(recipeSlots.getSlotViews(RecipeIngredientRole.OUTPUT));
+            var stonecutterRecipeId = WcwtManualWorkspaceRecipeSwitch.resolveStonecutterRecipeId(
+                    player.level(), recipe, null, firstInput, firstOutput);
+            WcwtManualWorkspaceRecipeSwitch.selectManualStonecutterRecipe(menu, stonecutterRecipeId);
         }
         return transferError;
+    }
+
+    private static ItemStack firstDisplayedItemStack(List<IRecipeSlotView> slotViews) {
+        for (IRecipeSlotView slotView : slotViews) {
+            var displayed = slotView.getDisplayedItemStack();
+            if (displayed.isPresent() && !displayed.get().isEmpty()) {
+                return displayed.get().copy();
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     @Override
