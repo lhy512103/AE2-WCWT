@@ -2,6 +2,7 @@ package com.lhy.wcwt.client;
 
 import com.google.common.collect.Maps;
 import com.extendedae_plus.client.screen.ProviderSelectScreen;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.OpenEaepProviderSelectScreenPacket;
 import com.lhy.wcwt.network.PatternProviderFocusPacket;
 import com.lhy.wcwt.network.PatternProviderListPacket;
@@ -20,8 +21,32 @@ public final class WcwtClientNetworkHandler {
     }
 
     public static void handlePatternProviderList(PatternProviderListPacket packet) {
-        if (Minecraft.getInstance().screen instanceof WirelessComprehensiveWorkTerminalScreen screen) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.player == null
+                || !(minecraft.player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu)
+                || menu.containerId != packet.containerId()) {
+            return;
+        }
+        if (minecraft.screen instanceof WirelessComprehensiveWorkTerminalScreen screen && screen.getMenu() == menu) {
+            menu.deferClientPatternProviders(null);
             screen.updatePatternProviders(packet.entries());
+        } else {
+            menu.deferClientPatternProviders(packet);
+        }
+    }
+
+    public static void handleDriveList(com.lhy.wcwt.network.DriveListPacket packet) {
+        var screen = Minecraft.getInstance().screen;
+        if (screen instanceof WirelessComprehensiveWorkTerminalScreen terminal) {
+            terminal.updateDriveList(packet.drives());
+        } else if (screen instanceof com.lhy.wcwt.client.gui.WcwtDrivePrioritySubScreen sub) {
+            sub.getParent().updateDriveList(packet.drives());
+        }
+    }
+
+    public static void handleDriveCellDetail(com.lhy.wcwt.network.DriveCellDetailPacket packet) {
+        if (Minecraft.getInstance().screen instanceof WirelessComprehensiveWorkTerminalScreen screen) {
+            screen.updateDriveCellDetail(packet);
         }
     }
 

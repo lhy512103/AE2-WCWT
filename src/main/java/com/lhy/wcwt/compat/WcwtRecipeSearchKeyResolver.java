@@ -1,6 +1,9 @@
 package com.lhy.wcwt.compat;
 
 import appeng.parts.encoding.EncodingMode;
+import com.lhy.wcwt.config.WcwtClientConfig;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -27,6 +30,11 @@ public final class WcwtRecipeSearchKeyResolver {
         String name = resolveProcessingSearchKey(recipeBase, recipe);
         if (name != null && !name.isBlank()) {
             invokeStatic("setLastProcessingName", new Class<?>[] { String.class }, name);
+            var player = Minecraft.getInstance().player;
+            if (player != null && player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu
+                    && WcwtClientConfig.AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER.get()) {
+                menu.setTransferredProviderSearch(name);
+            }
         }
     }
 

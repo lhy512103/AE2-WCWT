@@ -12,6 +12,7 @@ import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IJeiRuntime;
+import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.client.renderer.Rect2i;
@@ -47,6 +48,7 @@ public class WcwtJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        WcwtJeiPullItemsButton.helper = registration.getTransferHelper();
         registration.addRecipeTransferHandler(
                 new WcwtCraftingRecipeTransferHandler(registration.getTransferHelper()),
                 mezz.jei.api.recipe.RecipeType.create("minecraft", "crafting", CraftingRecipe.class));
@@ -55,13 +57,33 @@ public class WcwtJeiPlugin implements IModPlugin {
     }
 
     @Override
+    public void registerAdvanced(IAdvancedRegistration registration) {
+        // 配方页额外按钮 API 自 JEI 15.38 起提供；更旧的 JEI 或 TMRV 等 API 实现没有该类时跳过，只是不显示锤子按钮。
+        if (hasRecipeButtonApi()) {
+            registration.addRecipeButtonFactory(new WcwtJeiPullItemsButton());
+        }
+    }
+
+    private static boolean hasRecipeButtonApi() {
+        try {
+            Class.forName("mezz.jei.api.recipe.advanced.IRecipeButtonControllerFactory", false,
+                    WcwtJeiPlugin.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
+    }
+
+    @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         WcwtJeiBookmarkKeys.setRuntime(jeiRuntime);
+        WcwtJeiBookmarkOrder.setRuntime(jeiRuntime);
     }
 
     @Override
     public void onRuntimeUnavailable() {
         WcwtJeiBookmarkKeys.setRuntime(null);
+        WcwtJeiBookmarkOrder.setRuntime(null);
     }
 
     private static class CellConfigGhostHandler
@@ -71,19 +93,26 @@ public class WcwtJeiPlugin implements IModPlugin {
         public <I> List<Target<I>> getTargetsTyped(WirelessComprehensiveWorkTerminalScreen screen,
                                                    ITypedIngredient<I> ingredient,
                                                    boolean doStart) {
-            var panel = screen.getAdvancedCodingPanel();
-            if (panel == null || !panel.isVisible()) {
-                return List.of();
-            }
-
             // 把 JEI 的 ITypedIngredient 转换成 AEKey（同时支持物品/流体）。
-            // 以前只接 getItemStack() → 流体被忽略。改用通用 toAEKey()。
             AEKey key = toAEKey(ingredient);
             if (key == null) {
                 return List.of();
             }
 
             var targets = new ArrayList<Target<I>>();
+            var drivePanel = screen.getDrivePanel();
+            if (drivePanel != null && drivePanel.isDrawerInteractive()) {
+                for (var drop : drivePanel.getConfigDropTargets()) {
+                    int slotIdx = drop.slotIndex();
+                    targets.add(new CellConfigTarget<>(drop.area(),
+                            accepted -> drivePanel.setConfigSlotFromKey(slotIdx, key)));
+                }
+            }
+
+            var panel = screen.getAdvancedCodingPanel();
+            if (panel == null || !panel.isVisible()) {
+                return targets;
+            }
             targets.add(new CellConfigTarget<>(panel.getReplaceInputArea(),
                     accepted -> panel.setReplaceInputFromKey(key)));
             targets.add(new CellConfigTarget<>(panel.getReplaceOutputArea(),

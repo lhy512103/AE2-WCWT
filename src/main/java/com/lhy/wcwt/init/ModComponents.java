@@ -18,12 +18,13 @@ public final class ModComponents {
     public static final String RESONATING_PATTERN_CACHE_INV = "resonating_pattern_cache_inv";
     public static final String MANUAL_SMITHING_INV = "manual_smithing_inv";
     public static final String MANUAL_ANVIL_INV = "manual_anvil_inv";
+    public static final String MANUAL_STONECUTTER_INV = "manual_stonecutter_inv";
 
-    public static final String CRAFTING_GRID_LOCKED = "crafting_grid_locked";
     public static final String MANUAL_WORKSPACE_MODE = "manual_workspace_mode";
     public static final String MANUAL_CRAFTING_ITEM_SUBSTITUTION = "manual_crafting_item_substitution";
     public static final String MANUAL_CRAFTING_FLUID_SUBSTITUTION = "manual_crafting_fluid_substitution";
     public static final String MANUAL_ANVIL_NAME = "manual_anvil_name";
+    public static final String TERMINAL_COLLAPSED = "terminal_collapsed";
     public static final String PATTERN_MANAGEMENT_UPLOAD_ENABLED = "pattern_management_upload_enabled";
     public static final String PATTERN_MANAGEMENT_DISPLAY_MODE = "pattern_management_display_mode";
     public static final String PATTERN_MANAGEMENT_SHOW_SLOTS = "pattern_management_show_slots";

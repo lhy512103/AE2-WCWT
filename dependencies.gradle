@@ -23,7 +23,7 @@ dependencies {
     compileOnly "io.github.llamalad7:mixinextras-neoforge:${v.mixinextras.get()}"
     compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${v.curios.get()}:api")
     compileOnly "mezz.jei:jei-1.20.1-forge:${v.jei.get()}"
-    compileOnly "dev.emi:emi-forge:${v.emi.get()}:api"
+    compileOnly fg.deobf("dev.emi:emi-forge:${v.emi.get()}:api")
     compileOnly fg.deobf("maven.modrinth:xr109llC:${v.extendedae.plus.runtime.get()}")
     compileOnly fg.deobf(libs.neoecoae)
     compileOnly fg.deobf("org.appliedenergistics:guideme:${v.guideme.get()}")
@@ -64,6 +64,8 @@ dependencies {
     runtimeOnly fg.deobf("maven.modrinth:3WjjSM5O:${v.configuration.get()}")
     runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:${v.curios.get()}")
     runtimeOnly fg.deobf("mezz.jei:jei-1.20.1-forge:${v.jei.get()}")
+    // JEI 15.74+ 依赖 MezzConfig；POM 里是 runtime 作用域，fg.deobf 不会带上传递依赖，需显式声明。
+    runtimeOnly fg.deobf("net.mezzdev.config:mezz_config-1.20.1-forge:${v.mezz.config.get()}")
     runtimeOnly fg.deobf("curse.maven:cosmetic-armor-reworked-237307:${v.cosmetic.armor.get()}")
     runtimeOnly fg.deobf(libs.modern.ui)
     runtimeOnly fg.deobf("curse.maven:allthecompressed-514045:4938351")

@@ -1,5 +1,6 @@
 package com.lhy.wcwt.client.gui.widgets;
 
+import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.ITooltip;
 import com.lhy.wcwt.menu.PatternMultiplierType;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,59 +13,164 @@ import java.util.List;
 
 /**
  * 样板倍增/除法按钮
- * 用于调整样板编码中的数量
+ * 用于调整样板编码中的数量；支持常规 17x16 与折叠模式紧凑 8x8 两种尺寸。
  */
 public class PatternMultiplierButton extends Button implements ITooltip {
-    private static final ResourceLocation TEXTURE = 
+    private static final ResourceLocation TEXTURE =
         com.lhy.wcwt.util.ResourceLocationCompat.id("ae2", "textures/guis/wcwt/wcwt_states.png");
-    
+
     private final PatternMultiplierType type;
-    
+
     public PatternMultiplierButton(PatternMultiplierType type, OnPress onPress) {
-        super(0, 0, 17, 16, Component.empty(), onPress, Button.DEFAULT_NARRATION);
+        this(type, 17, 16, onPress);
+    }
+
+    public PatternMultiplierButton(PatternMultiplierType type, int width, int height, OnPress onPress) {
+        super(0, 0, width, height, Component.empty(), onPress, Button.DEFAULT_NARRATION);
         this.type = type;
     }
-    
+
     @Override
     public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partial) {
         if (!visible) return;
         boolean pressedLook = isHovered();
-        
-        // 选择底图纹理（17x16）
-        int bgSrcX = pressedLook ? 224 : 192;
-        int bgSrcY = 160;
-        
-        // 渲染底图（纹理区域17x16，与按钮尺寸匹配）
-        guiGraphics.blit(TEXTURE, getX(), getY(), bgSrcX, bgSrcY, 17, 16, 256, 256);
-        
-        // 在按钮上绘制文本
-        var font = net.minecraft.client.Minecraft.getInstance().font;
-        var text = type.getDisplay();
-        int textColor = pressedLook ? 0xA0A0A0 : 0xFFFFFF;
-        
-        // 居中绘制文本
-        int textX = getX() + (17 - font.width(text)) / 2;
-        int textY = getY() + (16 - font.lineHeight) / 2 + (pressedLook ? 1 : 0);
-        guiGraphics.drawString(font, text, textX, textY, textColor);
+        int w = getWidth();
+        int h = getHeight();
+
+        if (w == 17 && h == 16) {
+            // 选择底图纹理（17x16）
+            int bgSrcX = pressedLook ? 224 : 192;
+            int bgSrcY = 160;
+            guiGraphics.blit(TEXTURE, getX(), getY(), bgSrcX, bgSrcY, 17, 16, 256, 256);
+
+            var font = net.minecraft.client.Minecraft.getInstance().font;
+            var text = type.getDisplay();
+            int textColor = pressedLook ? 0xA0A0A0 : 0xFFFFFF;
+            int textX = getX() + (17 - font.width(text)) / 2;
+            int textY = getY() + (16 - font.lineHeight) / 2 + (pressedLook ? 1 : 0);
+            guiGraphics.drawString(font, text, textX, textY, textColor);
+            return;
+        }
+
+        // 折叠模式紧凑按钮：沿用 AE2 工具栏按钮底图，悬停时叠加高光。
+        Icon.TOOLBAR_BUTTON_BACKGROUND.getBlitter().dest(getX(), getY(), w, h).blit(guiGraphics);
+        if (pressedLook) {
+            guiGraphics.fill(getX() + 1, getY() + 1, getX() + w - 1, getY() + h - 1, 0x40FFFFFF);
+        }
+
+        renderMiniGlyph(guiGraphics, getX(), getY(), w, h, pressedLook);
     }
-    
+
+    private void renderMiniGlyph(GuiGraphics g, int x, int y, int w, int h, boolean hovered) {
+        String[] glyph = miniGlyphPattern(type);
+        int glyphH = glyph.length;
+        int glyphW = glyph[0].length();
+        int color = hovered ? 0xFFF2F6FF : 0xFFFFFFFF;
+        int shadow = 0xAA2A2E3D;
+        var pose = g.pose();
+        pose.pushPose();
+        // Draw at 0.5x GUI scale inside the 6x6 inner region -> 12x12 sub-pixel canvas for razor-sharp symbols.
+        float drawX = x + (w - glyphW * 0.5F) * 0.5F;
+        float drawY = y + (h - glyphH * 0.5F) * 0.5F;
+        pose.translate(drawX, drawY, 0);
+        pose.scale(0.5F, 0.5F, 1.0F);
+        for (int row = 0; row < glyphH; row++) {
+            String line = glyph[row];
+            for (int col = 0; col < glyphW; col++) {
+                if (line.charAt(col) == '#') {
+                    g.fill(col + 1, row + 1, col + 2, row + 2, shadow);
+                }
+            }
+        }
+        for (int row = 0; row < glyphH; row++) {
+            String line = glyph[row];
+            for (int col = 0; col < glyphW; col++) {
+                if (line.charAt(col) == '#') {
+                    g.fill(col, row, col + 1, row + 1, color);
+                }
+            }
+        }
+        pose.popPose();
+    }
+
+    private static String[] miniGlyphPattern(PatternMultiplierType type) {
+        return switch (type) {
+            case EQUALS_1 -> new String[] {
+                    "......#..",
+                    "####.##..",
+                    "......#..",
+                    "####..#..",
+                    ".....###."
+            };
+            case SWAP -> new String[] {
+                    ".....#...",
+                    "#######..",
+                    ".....#...",
+                    "..#......",
+                    ".#######.",
+                    "..#......"
+            };
+            case TIMES_2 -> new String[] {
+                    "......###",
+                    "#...#...#",
+                    ".#.#..###",
+                    "..#...#..",
+                    ".#.#..###"
+            };
+            case TIMES_3 -> new String[] {
+                    "......###",
+                    "#...#...#",
+                    ".#.#..###",
+                    "..#.....#",
+                    ".#.#..###"
+            };
+            case TIMES_5 -> new String[] {
+                    "......###",
+                    "#...#.#..",
+                    ".#.#..###",
+                    "..#.....#",
+                    ".#.#..###"
+            };
+            case DIVIDE_2 -> new String[] {
+                    "..#...###",
+                    "........#",
+                    "#####.###",
+                    "......#..",
+                    "..#...###"
+            };
+            case DIVIDE_3 -> new String[] {
+                    "..#...###",
+                    "........#",
+                    "#####.###",
+                    "........#",
+                    "..#...###"
+            };
+            case DIVIDE_5 -> new String[] {
+                    "..#...###",
+                    "......#..",
+                    "#####.###",
+                    "........#",
+                    "..#...###"
+            };
+        };
+    }
+
     @Override
     public List<Component> getTooltipMessage() {
         return List.of(Component.translatable(type.getTranslationKey()));
     }
-    
+
     @Override
     public Rect2i getTooltipArea() {
-        return new Rect2i(getX(), getY(), 17, 16);
+        return new Rect2i(getX(), getY(), getWidth(), getHeight());
     }
-    
+
     @Override
     public boolean isTooltipAreaVisible() {
         return visible;
     }
-    
+
     public PatternMultiplierType getType() {
         return type;
     }
 }
-

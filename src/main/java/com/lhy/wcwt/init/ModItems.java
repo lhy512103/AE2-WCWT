@@ -22,6 +22,7 @@ public class ModItems {
     public static final RegistryObject<Item> TOOLKIT_CARD = registerUpgradeCard("toolkit_card");
     public static final RegistryObject<Item> RESONATING_LIGHTNING_PATTERN_CODING_CARD =
             registerUpgradeCard("resonating_lightning_pattern_coding_card");
+    public static final RegistryObject<Item> DRIVE_CARD = registerUpgradeCard("drive_card");
 
     private static RegistryObject<Item> registerUpgradeCard(String id) {
         return ITEMS.register(id, () -> Upgrades.createUpgradeCardItem(new Item.Properties().stacksTo(1)));

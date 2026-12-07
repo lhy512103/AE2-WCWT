@@ -11,6 +11,7 @@ public final class WcwtClientConfig {
     public static final ForgeConfigSpec SPEC;
 
     public static final ForgeConfigSpec.BooleanValue PATTERN_UPLOAD_FAIL_FALLBACK_TO_EDITOR;
+    public static final ForgeConfigSpec.BooleanValue AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER;
     public static final ForgeConfigSpec.BooleanValue ENABLE_RECIPE_PULL_TRANSFER;
     public static final ForgeConfigSpec.BooleanValue FILTER_GTCEU_NON_CONSUMABLE_PATTERN_INPUTS;
     public static final ForgeConfigSpec.BooleanValue KEEP_GTCEU_PROGRAMMED_CIRCUIT_WHEN_FILTERING_NON_CONSUMABLES;
@@ -38,6 +39,10 @@ public final class WcwtClientConfig {
                 .comment("If true: failed pattern uploads fall back to the pattern edit slot first. If false: fall back to the pattern cache first.")
                 .translation("wcwt.config.patternUploadFailFallbackToEditor")
                 .define("patternUploadFailFallbackToEditor", false);
+        AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER = BUILDER
+                .comment("Fill Provider Search as soon as a processing recipe is transferred into the pattern encoder.")
+                .translation("wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer")
+                .define("autoFillPatternProviderSearchOnRecipeTransfer", false);
         ENABLE_RECIPE_PULL_TRANSFER = BUILDER
                 .comment("If false: disable WCWT JEI/EMI recipe pull and encoding transfer handling, including preview highlights.")
                 .translation("wcwt.config.enableRecipePullTransfer")
@@ -169,7 +174,7 @@ public final class WcwtClientConfig {
     }
 
     public static boolean showToolkitHotbars() {
-        return SHOW_TOOLKIT_HOTBARS.get();
+        return SPEC.isLoaded() && SHOW_TOOLKIT_HOTBARS.get();
     }
 
     public static void setShowToolkitHotbars(boolean enabled) {

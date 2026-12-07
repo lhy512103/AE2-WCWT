@@ -44,8 +44,9 @@ architectury    = "9.1.12"
 curios          = "5.14.1+1.20.1"
 configuration   = "h7CBg2Oe"           # Modrinth: 3WjjSM5O
 # ---- Recipe viewers ----
-jei             = "15.20.0.106"
-emi             = "1.1.22+1.20.1"
+jei             = "15.75.0.244"
+emi             = "1.1.24+1.20.1"
+mezz-config     = "0.7.1"               # JEI 15.74+ 的必需前置（net.mezzdev.config）
 # ---- Mixin & annotation ----
 mixin           = "0.8.5"
 mixinextras     = "0.4.1"

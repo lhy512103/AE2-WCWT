@@ -10,8 +10,6 @@ public class WcwtPackets {
 
         ModNetworking.registerServerbound(id++, ExtendedUIPacket.class, ExtendedUIPacket.TYPE,
                 ExtendedUIPacket.STREAM_CODEC, ExtendedUIPacket::handle);
-        ModNetworking.registerServerbound(id++, CraftingLockPacket.class, CraftingLockPacket.TYPE,
-                CraftingLockPacket.STREAM_CODEC, CraftingLockPacket::handle);
         ModNetworking.registerServerbound(id++, PatternSelectionPacket.class, PatternSelectionPacket.TYPE,
                 PatternSelectionPacket.STREAM_CODEC, PatternSelectionPacket::handle);
         ModNetworking.registerServerbound(id++, PatternMultiplierPacket.class, PatternMultiplierPacket.TYPE,
@@ -94,5 +92,19 @@ public class WcwtPackets {
         ModNetworking.registerServerbound(id++, ResonatingLightningPatternActionPacket.class,
                 ResonatingLightningPatternActionPacket.TYPE, ResonatingLightningPatternActionPacket.STREAM_CODEC,
                 ResonatingLightningPatternActionPacket::handle);
+        ModNetworking.registerServerbound(id++, TerminalCollapsePacket.class, TerminalCollapsePacket.TYPE,
+                TerminalCollapsePacket.STREAM_CODEC, TerminalCollapsePacket::handle);
+        ModNetworking.registerServerbound(id++, DriveActionPacket.class, DriveActionPacket.TYPE,
+                DriveActionPacket.STREAM_CODEC, DriveActionPacket::handle);
+        ModNetworking.registerServerbound(id++, DriveImportBookmarksPacket.class, DriveImportBookmarksPacket.TYPE,
+                DriveImportBookmarksPacket.STREAM_CODEC, DriveImportBookmarksPacket::handle);
+        ModNetworking.registerServerbound(id++, DriveVisibleOrderPacket.class, DriveVisibleOrderPacket.TYPE,
+                DriveVisibleOrderPacket.STREAM_CODEC, DriveVisibleOrderPacket::handle);
+        ModNetworking.registerClientbound(id++, DriveListPacket.class, DriveListPacket.TYPE,
+                DriveListPacket.STREAM_CODEC, DriveListPacket::handle);
+        ModNetworking.registerClientbound(id++, DriveCellDetailPacket.class, DriveCellDetailPacket.TYPE,
+                DriveCellDetailPacket.STREAM_CODEC, DriveCellDetailPacket::handle);
+        ModNetworking.registerServerbound(id++, ManualStonecutterRecipePacket.class, ManualStonecutterRecipePacket.TYPE,
+                ManualStonecutterRecipePacket.STREAM_CODEC, ManualStonecutterRecipePacket::handle);
     }
 }

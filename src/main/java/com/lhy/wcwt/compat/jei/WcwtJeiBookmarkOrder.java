@@ -5,123 +5,83 @@ import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.helpers.WcwtWirelessFeatures;
 import com.lhy.wcwt.network.ModNetworking;
 import com.lhy.wcwt.network.WcwtJeiBookmarkOrderPacket;
+import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.forge.ForgeTypes;
 import mezz.jei.api.ingredients.ITypedIngredient;
-import mezz.jei.common.input.IInternalKeyMappings;
-import mezz.jei.gui.input.CombinedRecipeFocusSource;
-import mezz.jei.gui.input.IClickableIngredientInternal;
-import mezz.jei.gui.input.IUserInputHandler;
-import mezz.jei.gui.input.UserInput;
-import mezz.jei.gui.input.handlers.BookmarkInputHandler;
-import mezz.jei.gui.input.handlers.SameElementInputHandler;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraftforge.client.event.ScreenEvent;
+import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Field;
 import java.util.Optional;
 
-/** Full-JEI bookmark input handling; references JEI internal GUI classes. */
+/**
+ * 在 JEI 物品列表、书签栏或配方界面上用鼠标中键（选取方块键）点击材料时，打开 WCWT 的自动合成下单界面。
+ *
+ * <p>只使用 JEI 公开的运行时 API（各覆盖层的 {@code getIngredientUnderMouse}），通过 Forge 屏幕鼠标事件触发，
+ * 不再依赖 JEI 内部输入处理类，JEI 内部重构时不会失效。</p>
+ */
 public final class WcwtJeiBookmarkOrder {
-    private static Field focusSourceField;
     private static final boolean DEBUG = Boolean.getBoolean("wcwt.debug.jeiBookmark");
+    private static @Nullable IJeiRuntime runtime;
 
     private WcwtJeiBookmarkOrder() {
     }
 
-    public static void handleBookmarkMiddleClick(BookmarkInputHandler handler, Screen screen, UserInput input,
-                                                 IInternalKeyMappings keyBindings,
-                                                 CallbackInfoReturnable<Optional<IUserInputHandler>> cir) {
+    static void setRuntime(@Nullable IJeiRuntime jeiRuntime) {
+        runtime = jeiRuntime;
+    }
+
+    public static void onMouseButtonPre(ScreenEvent.MouseButtonPressed.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null
-                || minecraft.options == null
-                || !input.is(minecraft.options.keyPickItem)
-                || input.is(keyBindings.getBookmark())) {
+        if (runtime == null || minecraft.player == null || minecraft.options == null
+                || !minecraft.options.keyPickItem.matchesMouse(event.getButton())) {
             return;
         }
-        boolean hasTerminal = WcwtWirelessFeatures.hasAnyTerminal(minecraft.player);
-        WcwtMod.LOGGER.warn("[WCWT-DBG] JEI recipe ingredient middle-click: hasAnyTerminal={}", hasTerminal);
-        if (!hasTerminal) {
-            debug("JEI bookmark handler skipped: no WCWT terminal, screen={}, mouse={},{}",
-                    screen == null ? null : screen.getClass().getName(), input.getMouseX(), input.getMouseY());
+        if (!WcwtWirelessFeatures.hasAnyTerminal(minecraft.player)) {
             return;
         }
-
-        try {
-            CombinedRecipeFocusSource focusSource = getFocusSource(handler);
-            WcwtMod.LOGGER.warn("[WCWT-DBG] JEI recipe ingredient: focusSource={}", focusSource == null ? "null" : "found");
-            if (focusSource == null) {
-                debug("JEI bookmark handler skipped: no focusSource field on {}", handler.getClass().getName());
-                return;
-            }
-            Optional<IClickableIngredientInternal<?>> clickedOptional =
-                    focusSource.getIngredientUnderMouse(input, keyBindings).findFirst();
-            WcwtMod.LOGGER.warn("[WCWT-DBG] JEI recipe ingredient: clickedOptional present={}", clickedOptional.isPresent());
-            if (clickedOptional.isEmpty()) {
-                return;
-            }
-
-            IClickableIngredientInternal<?> clicked = clickedOptional.get();
-            ITypedIngredient<?> typedIngredient = clicked.getTypedIngredient();
-            GenericStack stack = WcwtRecipeTransferHandler.toGenericStackForBookmark(
-                    typedIngredient);
-            WcwtMod.LOGGER.warn("[WCWT-DBG] JEI recipe ingredient: toGenericStack={}", stack);
-            if (stack == null || stack.what() == null) {
-                return;
-            }
-
-            if (!input.isSimulate()) {
-                WcwtMod.LOGGER.warn("[WCWT-DBG] JEI recipe ingredient: sending OPEN_CRAFT packet, stack={}", stack);
-                debug("JEI bookmark handler sending WCWT craft packet stack={}", stack);
-                ModNetworking.sendToServer(
-                        new WcwtJeiBookmarkOrderPacket(stack, WcwtJeiBookmarkOrderPacket.Action.OPEN_CRAFT));
-            }
-
-            IUserInputHandler sameElement = new SameElementInputHandler(handler, clicked::isMouseOver);
-            cir.setReturnValue(Optional.of(sameElement));
-        } catch (RuntimeException | LinkageError e) {
-            WcwtMod.LOGGER.warn("[WCWT-DBG] JEI recipe ingredient: exception={}", e.toString());
+        ITypedIngredient<?> ingredient = findIngredientUnderMouse(runtime).orElse(null);
+        if (ingredient == null) {
+            return;
         }
+        GenericStack stack = WcwtRecipeTransferHandler.toGenericStackForBookmark(ingredient);
+        if (stack == null || stack.what() == null) {
+            return;
+        }
+        debug("JEI middle-click order stack={}", stack);
+        ModNetworking.sendToServer(new WcwtJeiBookmarkOrderPacket(stack, WcwtJeiBookmarkOrderPacket.Action.OPEN_CRAFT));
+        event.setCanceled(true);
+    }
+
+    private static Optional<ITypedIngredient<?>> findIngredientUnderMouse(IJeiRuntime jeiRuntime) {
+        Optional<ITypedIngredient<?>> hovered = recipesGuiIngredient(jeiRuntime);
+        if (hovered.isEmpty()) {
+            hovered = jeiRuntime.getBookmarkOverlay().getIngredientUnderMouse();
+        }
+        if (hovered.isEmpty()) {
+            hovered = jeiRuntime.getIngredientListOverlay().getIngredientUnderMouse();
+        }
+        return hovered;
+    }
+
+    private static Optional<ITypedIngredient<?>> recipesGuiIngredient(IJeiRuntime jeiRuntime) {
+        var gui = jeiRuntime.getRecipesGui();
+        var manager = jeiRuntime.getIngredientManager();
+        Optional<ITypedIngredient<?>> item = gui.getIngredientUnderMouse(VanillaTypes.ITEM_STACK)
+                .flatMap(stack -> manager.createTypedIngredient(VanillaTypes.ITEM_STACK, stack))
+                .map(typed -> typed);
+        if (item.isPresent()) {
+            return item;
+        }
+        return gui.getIngredientUnderMouse(ForgeTypes.FLUID_STACK)
+                .flatMap(stack -> manager.createTypedIngredient(ForgeTypes.FLUID_STACK, stack))
+                .map(typed -> typed);
     }
 
     private static void debug(String message, Object... args) {
         if (DEBUG) {
             WcwtMod.LOGGER.info("WCWT JEI bookmark debug: " + message, args);
         }
-    }
-
-    private static CombinedRecipeFocusSource getFocusSource(BookmarkInputHandler handler) {
-        try {
-            Field field = focusSourceField;
-            if (field == null) {
-                field = findField(BookmarkInputHandler.class, "focusSource", CombinedRecipeFocusSource.class);
-                if (field == null) {
-                    return null;
-                }
-                focusSourceField = field;
-            }
-            Object value = field.get(handler);
-            return value instanceof CombinedRecipeFocusSource focusSource ? focusSource : null;
-        } catch (ReflectiveOperationException ignored) {
-            return null;
-        }
-    }
-
-    private static Field findField(Class<?> owner, String preferredName, Class<?> expectedType) {
-        try {
-            Field field = owner.getDeclaredField(preferredName);
-            if (expectedType.isAssignableFrom(field.getType())) {
-                field.setAccessible(true);
-                return field;
-            }
-        } catch (NoSuchFieldException ignored) {
-        }
-
-        for (Field field : owner.getDeclaredFields()) {
-            if (expectedType.isAssignableFrom(field.getType())) {
-                field.setAccessible(true);
-                return field;
-            }
-        }
-        return null;
     }
 }

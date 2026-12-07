@@ -69,8 +69,7 @@ public class WcwtCraftingRecipeTransferHandler
             return transferHelper.createUserErrorWithTooltip(ItemModText.RECIPE_TOO_LARGE.text());
         }
 
-        boolean craftingToManualGrid = menu.getMenuHost() != null && menu.getMenuHost().isCraftingGridLocked();
-        if (!craftingToManualGrid) {
+        {
             if (doTransfer) {
                 WcwtManualWorkspaceRecipeSwitch.switchForTransfer(menu, EncodingMode.CRAFTING);
                 WcwtRecipeTransferHandler.updateEaepProviderSearchKey(recipe, recipe, EncodingMode.CRAFTING);
@@ -86,22 +85,6 @@ public class WcwtCraftingRecipeTransferHandler
             }
             return null;
         }
-
-        if (doTransfer) {
-            forceManualCraftingWorkspace(menu);
-        }
-
-        return WcwtPullRecipeTransfer.transfer(menu, recipe, recipeSlots, player, maxTransfer, doTransfer,
-                transferHelper, false, true);
-    }
-
-    private static void forceManualCraftingWorkspace(WirelessComprehensiveWorkTerminalMenu menu) {
-        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
-            return;
-        }
-        menu.setManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING);
-        ModNetworking.sendToServer(new ManualWorkspaceModePacket(
-                WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING.ordinal()));
     }
 
 }

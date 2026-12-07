@@ -195,6 +195,16 @@ public final class WcwtPullRecipeTransfer {
                 .toList();
     }
 
+    /** 配方是否有可从网络/背包拉取的输入（用于决定是否显示锤子按钮）。 */
+    public static boolean hasPullableInputs(IRecipeSlotsView recipeSlots) {
+        return hasAnyInput(recipeSlots);
+    }
+
+    /** 预览结果里至少有一个输入能拿到（库存、背包或可合成）时，锤子按钮才可点击。 */
+    public static boolean canActivate(@org.jetbrains.annotations.Nullable IRecipeTransferError error) {
+        return error instanceof TerminalPullTransferError pull && pull.preview.anyResolved();
+    }
+
     private static boolean hasAnyInput(IRecipeSlotsView recipeSlots) {
         return recipeSlots.getSlotViews(RecipeIngredientRole.INPUT).stream()
                 .anyMatch(WcwtPullRecipeTransfer::hasItemStack);

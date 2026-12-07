@@ -4,7 +4,7 @@ AE2 WCWT adds a **Wireless Comprehensive Work Terminal** for **Applied Energisti
 
 It is not just another wireless crafting terminal. It gathers storage access, pattern encoding, manual crafting, pattern provider management, toolkit slots, and several AE2 add-on workflows into one wireless terminal screen.
 
-Current version: `20.0.0.2`
+Current version: `1.20.1.12`
 
 ## Feature Overview
 
@@ -12,11 +12,13 @@ Current version: `20.0.0.2`
 - AE2 terminal sorting, view cells, pinned rows, active crafting indicators, and display filters.
 - Top display filters for items, fluids, and other AE key types.
 - Favorite network items with optional priority for ambiguous pattern ingredients.
-- Locked manual crafting grid for JEI/EMI recipe transfer into the 3x3 manual crafting area.
+- A hammer button on JEI/EMI recipe pages pulls the ingredients from ME storage or the inventory into the manual workspace; the + button always fills the pattern encoder.
 - Recipe pull handling that can clear incompatible manual-grid contents back into the ME network before inserting new ingredients.
+- Four manual workspace tabs for crafting, smithing, anvil work, and stonecutting. Select a recipe in the stonecutter, or pull it from JEI or EMI with the hammer button.
 - Pattern encoding for crafting, processing, smithing, and stonecutting patterns.
 - Batch pattern tools, including multipliers, item/fluid substitution, processing input merging, and output cycling.
 - Pattern provider management with search, mappings, upload, machine UI opening, provider highlighting, display modes, and optional active refresh.
+- A filter for providers that already contain patterns, with grouped providers and directly usable compacted empty slots.
 - Extra panels for advanced coding, cell editing, Curios, card/tool boxes, toolkit slots, cosmetic armor, and resonating/overload pattern coding.
 - Wireless settings, magnet/trash actions, restock helpers, and hotkeys for common terminal actions.
 - Optional built-in 1.21-style resource pack with matching UI textures and animated terminal item texture.
@@ -67,6 +69,7 @@ Notable options:
 
 - Enable or disable WCWT JEI/EMI recipe pull and encoding transfer handling.
 - Auto-switch the manual workspace when transferring recipes.
+- Optionally fill Provider Search when transferring a processing recipe with an ExtendedAE Plus mapping. Disabled by default.
 - Prefer JEI bookmarks when pattern encoding has multiple item candidates.
 - Prefer WCWT favorites when pattern encoding has multiple item candidates. Disabled by default.
 - Apply pattern multipliers to the current processing pattern editor.
@@ -125,6 +128,11 @@ libs/extendedae_plus-1.20.1-1.5.4-dev.jar
 - UI design, JSON layouts, and textures: **xiaoleng5261**
 - Applied Energistics 2 and AE2WTLib provide the foundation this terminal builds on.
 
+## License
+
+- Code and documentation are licensed under the [MIT License](LICENSE).
+- Textures are licensed under [CC BY-NC-SA 3.0](LICENSE-CC-BY-NC-SA-3.0.txt). See [asset scope and attribution](LICENSE-ASSETS.md).
+
 ## Repository
 
 GitHub: <https://github.com/lhy512103/AE2-WCWT>
@@ -145,7 +153,7 @@ AE2 WCWT 为 **Minecraft Forge 1.20.1** 的 **Applied Energistics 2** 添加了�
 - 支持 AE2 终端排序、元件面板、置顶行、正在合成指示和类型显示过滤。
 - 顶部提供物品、流体、其他 AE Key 类型显示过滤。
 - 网络物品收藏，可优先显示，也可作为样板编码多候选材料时的可选优先来源。
-- 支持锁定手动合成区，锁定时 JEI/EMI 合成配方会转移到手动 3x3 合成区。
+- JEI/EMI 配方页的锤子按钮可从 ME 网络或背包把材料拉进手动工作区；「+」按钮始终写入样板编码区。
 - 支持 JEI/EMI 配方拉取，可在插入新材料前把不匹配的手动合成区物品放回 ME 网络。
 - 支持合成样板、处理样板、锻造台样板、切石机样板编码。
 - 支持批量样板工具，包括样板倍增、物品/流体替换、处理输入合并和输出轮换。
@@ -257,6 +265,11 @@ libs/extendedae_plus-1.20.1-1.5.4-dev.jar
 
 - 界面 UI、JSON 布局与材质提供：**xiaoleng5261**
 - 感谢 Applied Energistics 2 与 AE2WTLib 提供本终端构建所依赖的基础能力。
+
+## 许可证
+
+- 代码和文档采用 [MIT 许可证](LICENSE)。
+- 材质采用 [CC BY-NC-SA 3.0 许可证](LICENSE-CC-BY-NC-SA-3.0.txt)，适用范围和署名见[材质许可说明](LICENSE-ASSETS.md)。
 
 ## 仓库
 

@@ -91,7 +91,10 @@ repositories {
 
     maven {
         url = 'https://maven.blamejared.com/'
-        content { includeGroup 'mezz.jei' }
+        content {
+            includeGroup 'mezz.jei'
+            includeGroup 'net.mezzdev.config'
+        }
     }
 
     maven {
@@ -145,6 +148,7 @@ tasks.named('processResources', ProcessResources).configure {
 
 // ── JAR manifest ──────────────────────────────────────────────
 tasks.named('jar', Jar).configure {
+    from(rootProject.file('LICENSE'), rootProject.file('LICENSE-ASSETS.md'), rootProject.file('LICENSE-CC-BY-NC-SA-3.0.txt'))
     manifest {
         attributes([
                 'Specification-Title'     : mod_id,
@@ -172,9 +176,15 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 // Pure-Java regression checks; no Minecraft bootstrap or additional test dependencies needed.
+sourceSets {
+    patternManagementTest {
+        compileClasspath += sourceSets.main.output
+    }
+}
 tasks.register('patternManagementRegressionTest', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
+    dependsOn tasks.named('patternManagementTestClasses')
+    classpath = sourceSets.patternManagementTest.output + sourceSets.main.output
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
     mainClass = 'com.lhy.wcwt.client.PatternManagementLayoutTest'
 }
 tasks.named('check').configure {

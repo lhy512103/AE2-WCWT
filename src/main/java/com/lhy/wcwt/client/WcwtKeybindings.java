@@ -23,7 +23,6 @@ public final class WcwtKeybindings {
     public static final KeyMapping TOGGLE_FAVORITE_ITEM = create("toggle_favorite_item", KeyConflictContext.IN_GAME);
     public static final KeyMapping TOOLKIT_BAR_LEFT = create("toolkit_bar_left", GLFW.GLFW_KEY_LEFT);
     public static final KeyMapping TOOLKIT_BAR_RIGHT = create("toolkit_bar_right", GLFW.GLFW_KEY_RIGHT);
-    public static final KeyMapping TOGGLE_CRAFTING_LOCK = create("toggle_crafting_lock", KeyConflictContext.GUI);
     public static final KeyMapping FILL_RECIPE_VIEWER_SEARCH =
             create("fill_recipe_viewer_search", KeyConflictContext.GUI, GLFW.GLFW_KEY_F);
 

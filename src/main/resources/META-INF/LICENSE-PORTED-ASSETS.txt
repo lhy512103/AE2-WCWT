@@ -1,0 +1,10 @@
+The following provider filter icons were cropped from AE2 WCWT v1.4.0 textures:
+
+assets/ae2/textures/guis/wcwt/wcwt_providers_with_patterns.png
+resourcepacks/wcwt_1_21_style/assets/ae2/textures/guis/wcwt/wcwt_providers_with_patterns.png
+
+Textures and UI design by xiaoleng5261. Dark AE-UI resource pack by fish_dan_.
+Assets based on Applied Energistics 2 artwork retain AE2's original attribution.
+
+Source: https://github.com/lhy512103/AE2-WCWT/tree/v1.4.0
+License: https://creativecommons.org/licenses/by-nc-sa/3.0/

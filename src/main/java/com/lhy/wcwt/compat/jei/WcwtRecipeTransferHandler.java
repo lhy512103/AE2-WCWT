@@ -57,8 +57,44 @@ public class WcwtRecipeTransferHandler
         this.transferHelper = transferHelper;
     }
 
-    private static boolean isCraftingGridLocked(WirelessComprehensiveWorkTerminalMenu menu) {
-        return menu.getMenuHost() != null && menu.getMenuHost().isCraftingGridLocked();
+    /**
+     * JEI 配方页锤子按钮：从 ME 网络 / 背包把配方材料拉进手动工作区（工作台、锻造台、切石机）。
+     * 「+」按钮始终写入样板编码区。
+     */
+    public static @Nullable IRecipeTransferError pullToManualWorkspace(WirelessComprehensiveWorkTerminalMenu menu,
+                                                                       Object recipe, IRecipeSlotsView recipeSlots,
+                                                                       Player player, boolean doTransfer,
+                                                                       IRecipeTransferHandlerHelper transferHelper) {
+        if (!WcwtClientConfig.enableRecipePullTransfer() || shouldSkipTransferAnalysis(recipe)
+                || WcwtMultiblockTransferCompat.isSupportedRecipe(recipe, recipeSlots)) {
+            return null;
+        }
+        Recipe<?> minecraftRecipe = recipe instanceof Recipe<?> directRecipe ? directRecipe : null;
+        EncodingMode mode = getTransferMode(minecraftRecipe, recipeSlots);
+        if (doTransfer) {
+            WcwtManualWorkspaceRecipeSwitch.forceSwitchForTransfer(menu, mode);
+        }
+        var transferError = WcwtPullRecipeTransfer.transfer(menu, recipe, recipeSlots, player, false, doTransfer,
+                transferHelper, mode != EncodingMode.CRAFTING, true);
+        if (doTransfer && transferError == null
+                && menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+            ItemStack firstInput = firstDisplayedItemStack(recipeSlots.getSlotViews(RecipeIngredientRole.INPUT));
+            ItemStack firstOutput = firstDisplayedItemStack(recipeSlots.getSlotViews(RecipeIngredientRole.OUTPUT));
+            var stonecutterRecipeId = WcwtManualWorkspaceRecipeSwitch.resolveStonecutterRecipeId(
+                    player.level(), recipe, null, firstInput, firstOutput);
+            WcwtManualWorkspaceRecipeSwitch.selectManualStonecutterRecipe(menu, stonecutterRecipeId);
+        }
+        return transferError;
+    }
+
+    private static ItemStack firstDisplayedItemStack(List<IRecipeSlotView> slotViews) {
+        for (IRecipeSlotView slotView : slotViews) {
+            var displayed = slotView.getDisplayedItemStack();
+            if (displayed.isPresent() && !displayed.get().isEmpty()) {
+                return displayed.get().copy();
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     @Override
@@ -90,14 +126,6 @@ public class WcwtRecipeTransferHandler
                 : recipe instanceof Recipe<?> directRecipe ? directRecipe
                 : null;
         EncodingMode mode = getTransferMode(minecraftRecipe, recipeSlots);
-
-        if (isCraftingGridLocked(menu)) {
-            if (doTransfer) {
-                WcwtManualWorkspaceRecipeSwitch.switchForTransfer(menu, mode);
-            }
-            return WcwtPullRecipeTransfer.transfer(menu, recipe, recipeSlots, player, maxTransfer, doTransfer,
-                    transferHelper, mode != EncodingMode.CRAFTING, true);
-        }
 
         boolean encodingRecipe = mode != EncodingMode.PROCESSING;
 
@@ -133,9 +161,6 @@ public class WcwtRecipeTransferHandler
                                                            Object recipe,
                                                            IRecipeSlotsView recipeSlots,
                                                            boolean doTransfer) {
-        if (isCraftingGridLocked(menu)) {
-            return transferHelper.createInternalError();
-        }
         var transfer = WcwtMultiblockTransferCompat.buildTransferData(menu, recipe, recipeSlots);
         if (transfer == null) {
             return transferHelper.createInternalError();

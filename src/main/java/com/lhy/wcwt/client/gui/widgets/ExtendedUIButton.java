@@ -113,6 +113,7 @@ public class ExtendedUIButton extends Button implements ITooltip {
             case TOOL_SLOTS_BOX  -> 224;                    // 卡槽箱图标
             case TOOLKIT         -> 32;                     // 工具包图标
             case RESONATING_LIGHTNING_PATTERN_CODING -> 240;
+            case DRIVE           -> 144;                    // 驱动器图标（wcwt_states.png 144,48）
             default              -> 0;
         };
     }
@@ -122,6 +123,7 @@ public class ExtendedUIButton extends Button implements ITooltip {
         return switch (uiType) {
             case TOOLKIT -> 16;
             case RESONATING_LIGHTNING_PATTERN_CODING -> 0;
+            case DRIVE -> 48;
             default -> 0;
         };
     }
@@ -151,6 +153,7 @@ public class ExtendedUIButton extends Button implements ITooltip {
             case TOOL_SLOTS_BOX  -> "gui.wcwt.extended_ui.tool_slots_box";
             case TOOLKIT         -> "gui.wcwt.extended_ui.toolkit";
             case RESONATING_LIGHTNING_PATTERN_CODING -> "gui.wcwt.extended_ui.resonating_lightning_pattern_coding";
+            case DRIVE           -> "gui.wcwt.extended_ui.drive";
             default              -> "gui.wcwt.extended_ui.none";
         };
         return List.of(Component.translatable(key));

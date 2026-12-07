@@ -28,7 +28,6 @@ import appeng.util.ConfigInventory;
 import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import appeng.util.inv.SupplierInternalInventory;
-import com.lhy.wcwt.api.ICraftingLockHost;
 import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.api.IPatternCachingHost;
 import com.lhy.wcwt.item.WirelessComprehensiveWorkTerminalItem;
@@ -53,7 +52,7 @@ import de.mari_023.ae2wtlib.api.TextConstants;
 import de.mari_023.ae2wtlib.terminal.WTMenuHost;
 import appeng.core.localization.PlayerMessages;
 public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
-        implements IViewCellStorage, IExtendedUIHost, IPatternCachingHost, ICraftingLockHost, IConfigInvHost,
+        implements IViewCellStorage, IExtendedUIHost, IPatternCachingHost, IConfigInvHost,
         IPatternTerminalMenuHost, IPatternTerminalLogicHost {
     private static CompoundTag getOrCreateRootTag(ItemStack stack) {
         CompoundTag stackTag = stack.getOrCreateTag();
@@ -172,6 +171,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     public static final ResourceLocation INV_RESONATING_PATTERN_CACHE = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "resonating_pattern_cache");
     public static final ResourceLocation INV_MANUAL_SMITHING = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "manual_smithing");
     public static final ResourceLocation INV_MANUAL_ANVIL = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "manual_anvil");
+    public static final ResourceLocation INV_MANUAL_STONECUTTER = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "manual_stonecutter");
     public static final ResourceLocation INV_TRASH = com.lhy.wcwt.util.ResourceLocationCompat.id(WcwtMod.MOD_ID, "trash");
     /** 缠绕态奇点槽位库存标识（与 ae2wtlib 保持一致，复用其 ResourceLocation） */
     public static final ResourceLocation INV_SINGULARITY = com.lhy.wcwt.util.ResourceLocationCompat.id("ae2wtlib", "singularity");
@@ -217,6 +217,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private final SupplierInternalInventory manualSmithingInv;
     // 左上手动铁砧工作区 - 2个槽位
     private final SupplierInternalInventory manualAnvilInv;
+    private final SupplierInternalInventory manualStonecutterInv;
     private final AppEngInternalInventory craftingGrid;
     private final AppEngInternalInventory trashInv = new AppEngInternalInventory(27);
     private final ConfigInventory magnetPickupConfig = ConfigInventory.configTypes(AEItemKey.filter(), 27,
@@ -240,7 +241,6 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private int selectedPatternIndex = -1;
     // 合成网格锁定状态
     /** 默认未锁定：JEI 工作台类配方先进入样板编码区；锁定后再进手动合成 3×3，并由 AE2 配方包从 ME/背包取料 */
-    private boolean craftingGridLocked;
     /** 样板管理区“启用上传样板功能”开关，持久化到终端物品自身。 */
     private boolean patternManagementUploadEnabled;
     /** 样板管理区显示模式，持久化到终端物品自身。 */
@@ -257,6 +257,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private boolean manualCraftingFluidSubstitution;
     /** 左上铁砧工作区当前命名文本。 */
     private String manualAnvilName;
+    /** 终端界面是否折叠，持久化到终端物品自身。 */
+    private boolean terminalCollapsed;
     
     public WirelessComprehensiveWorkTerminalMenuHost(Player player, @Nullable Integer inventorySlot,
                                                       ItemStack itemStack,
@@ -315,13 +317,14 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
 
         this.manualAnvilInv = new SupplierInternalInventory(
                 memoize(() -> createInventory(player, getItemStack(), "manual_anvil", 2)));
+        this.manualStonecutterInv = new SupplierInternalInventory(
+                memoize(() -> createInventory(player, getItemStack(), "manual_stonecutter", 1)));
 
         this.craftingGrid = new AppEngInternalInventory(this, 9);
         this.craftingGrid.readFromNBT(getItemStack().getOrCreateTag(), CRAFTING_GRID_TAG);
         patternEncodingLogic.readFromNBT(getOrCreateDataTag(PATTERN_ENCODING_LOGIC_TAG));
         magnetPickupConfig.readFromChildTag(getOrCreateDataTag(PICKUP_CONFIG_TAG), "");
         magnetInsertConfig.readFromChildTag(getOrCreateDataTag(INSERT_CONFIG_TAG), "");
-        this.craftingGridLocked = getDataBoolean(ModComponents.CRAFTING_GRID_LOCKED, false);
         this.patternManagementUploadEnabled = getDataBoolean(ModComponents.PATTERN_MANAGEMENT_UPLOAD_ENABLED, true);
         this.patternManagementDisplayMode = getDataInt(ModComponents.PATTERN_MANAGEMENT_DISPLAY_MODE, 1);
         this.patternManagementShowSlots = getDataBoolean(ModComponents.PATTERN_MANAGEMENT_SHOW_SLOTS, true);
@@ -330,6 +333,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         this.manualCraftingItemSubstitution = getDataBoolean(ModComponents.MANUAL_CRAFTING_ITEM_SUBSTITUTION, false);
         this.manualCraftingFluidSubstitution = getDataBoolean(ModComponents.MANUAL_CRAFTING_FLUID_SUBSTITUTION, false);
         this.manualAnvilName = getDataString(ModComponents.MANUAL_ANVIL_NAME, "");
+        this.terminalCollapsed = getDataBoolean(ModComponents.TERMINAL_COLLAPSED, true);
         this.currentExtendedUI = normalizeExtendedUI(consumePendingExtendedUi(player));
         if (DEBUG_TOOLKIT) {
             WcwtMod.LOGGER.info("WCWT toolkit debug: host init player={}, consumedPendingUi={}, locator={}",
@@ -1005,18 +1009,6 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         this.selectedPatternIndex = index;
     }
     
-    // 实现ICraftingLockHost接口
-    @Override
-    public boolean isCraftingGridLocked() {
-        return craftingGridLocked;
-    }
-    
-    @Override
-    public void setCraftingGridLocked(boolean locked) {
-        this.craftingGridLocked = locked;
-        setDataBoolean(ModComponents.CRAFTING_GRID_LOCKED, locked);
-    }
-
     public boolean isPatternManagementUploadEnabled() {
         return patternManagementUploadEnabled;
     }
@@ -1087,6 +1079,15 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     public void setManualAnvilName(String name) {
         this.manualAnvilName = name == null ? "" : name;
         setDataString(ModComponents.MANUAL_ANVIL_NAME, this.manualAnvilName);
+    }
+
+    public boolean isTerminalCollapsed() {
+        return terminalCollapsed;
+    }
+
+    public void setTerminalCollapsed(boolean collapsed) {
+        this.terminalCollapsed = collapsed;
+        setDataBoolean(ModComponents.TERMINAL_COLLAPSED, collapsed);
     }
 
     private CompoundTag getOrCreateRootData() {
@@ -1184,6 +1185,8 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
             return manualSmithingInv;
         } else if (id.equals(INV_MANUAL_ANVIL)) {
             return manualAnvilInv;
+        } else if (id.equals(INV_MANUAL_STONECUTTER)) {
+            return manualStonecutterInv;
         } else if (id.equals(INV_TRASH)) {
             return trashInv;
         } else {
@@ -1500,6 +1503,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
             case "resonating_pattern_cache" -> ModComponents.RESONATING_PATTERN_CACHE_INV;
             case "manual_smithing" -> ModComponents.MANUAL_SMITHING_INV;
             case "manual_anvil" -> ModComponents.MANUAL_ANVIL_INV;
+            case "manual_stonecutter" -> ModComponents.MANUAL_STONECUTTER_INV;
             default -> throw new IllegalArgumentException("Unknown inventory name: " + inventoryName);
         };
         

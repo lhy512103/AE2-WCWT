@@ -107,7 +107,7 @@ public record PatternManagementActionPacket(Action action,
                         return;
                     }
                 }
-                ModNetworking.sendToPlayer(player, PatternProviderListPacket.buildForPlayer(player));
+                menu.sendPatternProviderList(player, true);
             }
         });
     }
@@ -228,15 +228,20 @@ public record PatternManagementActionPacket(Action action,
         if (host == null) {
             return;
         }
-        var patternCache = host.getPatternCacheInventory();
-        if (patternCache == null) {
-            return;
-        }
-
         var providers = listProviders(player);
         var provider = getProviderByOrdinal(providers, providerId);
         if (provider == null) {
             player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.provider_missing"), true);
+            return;
+        }
+
+        if (menu.isTerminalCollapsed()) {
+            uploadEncodedSlotPattern(player, menu, providers, provider);
+            return;
+        }
+
+        var patternCache = host.getPatternCacheInventory();
+        if (patternCache == null) {
             return;
         }
         int insertedTotal = 0;
@@ -275,6 +280,39 @@ public record PatternManagementActionPacket(Action action,
         if (!foundPattern) {
             player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.no_pattern"), true);
         } else if (insertedTotal > 0) {
+            player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.uploaded"), true);
+        } else {
+            player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.upload_failed"), true);
+        }
+    }
+
+    /** 折叠模式没有样板缓存区，上传按钮改为上传编码输出槽中的样板。 */
+    private static void uploadEncodedSlotPattern(ServerPlayer player, WirelessComprehensiveWorkTerminalMenu menu,
+                                                 List<PatternContainer> providers, PatternContainer provider) {
+        var encodedSlot = menu.getEncodedPatternSlot();
+        var pattern = encodedSlot == null ? ItemStack.EMPTY : encodedSlot.getItem();
+        if (pattern.isEmpty() || !appeng.api.crafting.PatternDetailsHelper.isEncodedPattern(pattern)) {
+            player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.no_pattern"), true);
+            return;
+        }
+        PatternContainer targetProvider = provider;
+        String patternSearchText = PatternUploadMetadata.getProviderSearchText(pattern);
+        if (patternSearchText != null) {
+            var matched = findMatchingProviderBySearchText(providers, patternSearchText);
+            if (matched != null) {
+                targetProvider = matched;
+            }
+        }
+        var inv = targetProvider.getTerminalPatternInventory();
+        int inserted = 0;
+        if (inv != null) {
+            inserted = insertEncodedPatternsOnePerSlot(inv, PatternUploadMetadata.copyWithoutUploadData(pattern));
+        }
+        if (inserted > 0) {
+            ItemStack remaining = pattern.copy();
+            remaining.shrink(inserted);
+            encodedSlot.set(remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+            menu.broadcastChanges();
             player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.uploaded"), true);
         } else {
             player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.upload_failed"), true);

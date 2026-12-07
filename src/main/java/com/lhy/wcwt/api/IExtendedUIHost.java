@@ -15,7 +15,8 @@ public interface IExtendedUIHost {
         CURIOS,            // 饰品
         TOOL_SLOTS_BOX,    // 卡槽箱（AE 升级卡 3x3）
         TOOLKIT,           // 工具包
-        RESONATING_LIGHTNING_PATTERN_CODING // 谐振过载编码器
+        RESONATING_LIGHTNING_PATTERN_CODING, // 谐振过载编码器
+        DRIVE              // 驱动器（网络驱动器与元件工作台）
     }
     
     /**
