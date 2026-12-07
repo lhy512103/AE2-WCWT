@@ -19,6 +19,11 @@
 15. Optimized: In collapsed mode the pattern management Cancel button becomes Reload Mapping.
 16. Fixed: The JEI ingredient list no longer disappears when the Toolbox panel is open on narrow screens.
 17. Fixed: The cell workbench drawer uses AE2 1.20 slots, faded disabled slots, the vanilla hover highlight and redrawn fuzzy mode icons.
+18. Changed: Manual workspace modes are page tabs under the workspace, aligned with the result slot, and the substitution and quick-move buttons share one row above them.
+19. Removed: The crafting grid lock button, hotkey and setting. JEI and EMI recipe pages get a hammer button that pulls ingredients into the manual workspace, and the + button always fills the pattern encoder.
+20. Added: An arrow between the manual crafting grid and its result slot.
+21. Fixed: The pattern management "slots not shown" tooltip follows the mouse cursor.
+22. Changed: JEI updated to 15.75.0.244 (requires MezzConfig) and EMI to 1.1.24; JEI middle-click ordering now uses the public JEI API.
 
 ### 中文
 
@@ -39,6 +44,11 @@
 15. 优化：折叠时样板管理区的取消按钮改为重载映射。
 16. 修复：窄屏打开卡槽箱面板时 JEI 物品列表消失。
 17. 修复：元件工作台抽屉改用 AE2 1.20 槽位、淡化的禁用槽、原版悬停高亮，并重绘模糊匹配图标。
+18. 更新：手动工作区模式改为工作区下沿的页签，右沿与产出槽对齐，替换和快捷按钮移到页签上方同一行。
+19. 移除：合成网格锁定按钮、快捷键和设置；JEI/EMI 配方页新增锤子按钮，把材料拉进手动工作区，「+」按钮始终写入样板编码区。
+20. 新增：手动合成网格与产出槽之间的箭头。
+21. 修复：样板管理区「槽位未显示」提示跟随鼠标显示。
+22. 更新：JEI 升级到 15.75.0.244（需要 MezzConfig），EMI 升级到 1.1.24；JEI 中键下单改用 JEI 公开 API。
 
 
 # 1.20.1.11

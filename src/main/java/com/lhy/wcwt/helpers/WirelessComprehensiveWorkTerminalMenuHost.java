@@ -28,7 +28,6 @@ import appeng.util.ConfigInventory;
 import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import appeng.util.inv.SupplierInternalInventory;
-import com.lhy.wcwt.api.ICraftingLockHost;
 import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.api.IPatternCachingHost;
 import com.lhy.wcwt.item.WirelessComprehensiveWorkTerminalItem;
@@ -53,7 +52,7 @@ import de.mari_023.ae2wtlib.api.TextConstants;
 import de.mari_023.ae2wtlib.terminal.WTMenuHost;
 import appeng.core.localization.PlayerMessages;
 public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
-        implements IViewCellStorage, IExtendedUIHost, IPatternCachingHost, ICraftingLockHost, IConfigInvHost,
+        implements IViewCellStorage, IExtendedUIHost, IPatternCachingHost, IConfigInvHost,
         IPatternTerminalMenuHost, IPatternTerminalLogicHost {
     private static CompoundTag getOrCreateRootTag(ItemStack stack) {
         CompoundTag stackTag = stack.getOrCreateTag();
@@ -242,7 +241,6 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private int selectedPatternIndex = -1;
     // 合成网格锁定状态
     /** 默认未锁定：JEI 工作台类配方先进入样板编码区；锁定后再进手动合成 3×3，并由 AE2 配方包从 ME/背包取料 */
-    private boolean craftingGridLocked;
     /** 样板管理区“启用上传样板功能”开关，持久化到终端物品自身。 */
     private boolean patternManagementUploadEnabled;
     /** 样板管理区显示模式，持久化到终端物品自身。 */
@@ -327,7 +325,6 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         patternEncodingLogic.readFromNBT(getOrCreateDataTag(PATTERN_ENCODING_LOGIC_TAG));
         magnetPickupConfig.readFromChildTag(getOrCreateDataTag(PICKUP_CONFIG_TAG), "");
         magnetInsertConfig.readFromChildTag(getOrCreateDataTag(INSERT_CONFIG_TAG), "");
-        this.craftingGridLocked = getDataBoolean(ModComponents.CRAFTING_GRID_LOCKED, false);
         this.patternManagementUploadEnabled = getDataBoolean(ModComponents.PATTERN_MANAGEMENT_UPLOAD_ENABLED, true);
         this.patternManagementDisplayMode = getDataInt(ModComponents.PATTERN_MANAGEMENT_DISPLAY_MODE, 1);
         this.patternManagementShowSlots = getDataBoolean(ModComponents.PATTERN_MANAGEMENT_SHOW_SLOTS, true);
@@ -1012,18 +1009,6 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         this.selectedPatternIndex = index;
     }
     
-    // 实现ICraftingLockHost接口
-    @Override
-    public boolean isCraftingGridLocked() {
-        return craftingGridLocked;
-    }
-    
-    @Override
-    public void setCraftingGridLocked(boolean locked) {
-        this.craftingGridLocked = locked;
-        setDataBoolean(ModComponents.CRAFTING_GRID_LOCKED, locked);
-    }
-
     public boolean isPatternManagementUploadEnabled() {
         return patternManagementUploadEnabled;
     }

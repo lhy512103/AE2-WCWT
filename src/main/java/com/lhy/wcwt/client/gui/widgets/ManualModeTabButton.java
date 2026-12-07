@@ -11,18 +11,22 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * 手动工作区模式切换按钮（工作台 / 锻造台 / 铁砧 / 切石机）。
+ * 手动工作区页签（工作台 / 锻造台 / 铁砧 / 切石机），挂在工作区下沿。
  *
- * <p>尺寸由界面 JSON 决定：高度 ≥ 16 时按 AE2 1.20 风格绘制凸起按钮 + 完整方块图标，
- * 选中时呈按下的凹槽样式；更小的尺寸（1.21 风格资源包）退回半尺寸图标的扁标签。</p>
+ * <p>高度 ≥ 14 时按 AE2 1.20 页签绘制：圆角下沿、未选中略暗并内缩 1px，选中页签与上方工作区同色并向上贯通；
+ * 图标按 12px 绘制，四周留白。更小的尺寸（1.21 风格资源包）退回扁标签。</p>
  */
 public final class ManualModeTabButton extends Button implements ITooltip {
-    public static final int WIDTH = 18;
-    public static final int HEIGHT = 18;
+    public static final int WIDTH = 17;
+    public static final int HEIGHT = 16;
 
     private static final int OUTLINE = 0xFF373737;
     private static final int LIGHT = 0xFFFFFFFF;
     private static final int SHADOW = 0xFF555555;
+    private static final int PANEL = 0xFFC6C6C6;
+    private static final int INACTIVE = 0xFFA9A9A9;
+    private static final int INACTIVE_HOVER = 0xFFB9B9B9;
+    private static final float ICON_SCALE = 0.75F;
 
     private final ItemStack icon;
     private final BooleanSupplier selected;
@@ -35,38 +39,45 @@ public final class ManualModeTabButton extends Button implements ITooltip {
 
     @Override
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (height >= 16) {
-            renderFullSize(graphics);
+        if (height >= 14) {
+            renderPageTab(graphics);
         } else {
             renderCompact(graphics);
         }
     }
 
-    private void renderFullSize(GuiGraphics graphics) {
+    private void renderPageTab(GuiGraphics g) {
         int x = getX();
-        int y = getY();
         int r = x + width;
-        int b = y + height;
-        boolean activeTab = selected.getAsBoolean();
-        graphics.fill(x, y, r, b, OUTLINE);
-        if (activeTab) {
-            // 按下：与槽位一致的凹陷（左上深、右下亮）。
-            graphics.fill(x + 1, y + 1, r - 1, b - 1, 0xFF8B8B8B);
-            graphics.fill(x + 1, y + 1, r - 1, y + 2, SHADOW);
-            graphics.fill(x + 1, y + 1, x + 2, b - 1, SHADOW);
-            graphics.fill(x + 2, b - 2, r - 1, b - 1, LIGHT);
-            graphics.fill(r - 2, y + 2, r - 1, b - 1, LIGHT);
-        } else {
-            int face = isHoveredOrFocused() ? 0xFFDADADA : 0xFFC6C6C6;
-            graphics.fill(x + 1, y + 1, r - 1, b - 1, face);
-            graphics.fill(x + 1, y + 1, r - 2, y + 2, LIGHT);
-            graphics.fill(x + 1, y + 1, x + 2, b - 2, LIGHT);
-            graphics.fill(x + 2, b - 2, r - 1, b - 1, SHADOW);
-            graphics.fill(r - 2, y + 2, r - 1, b - 1, SHADOW);
+        boolean active = selected.getAsBoolean();
+        // 未选中页签整体下移 1px、缩短 1px，看起来位于选中页签之后。
+        int y = getY() + (active ? 0 : 1);
+        int b = getY() + height;
+
+        // 外框：左、右、下（下沿两角切掉形成圆角）
+        g.fill(x, y, x + 1, b - 1, OUTLINE);
+        g.fill(r - 1, y, r, b - 1, OUTLINE);
+        g.fill(x + 1, b - 1, r - 1, b, OUTLINE);
+        int face = active ? PANEL : isHoveredOrFocused() ? INACTIVE_HOVER : INACTIVE;
+        g.fill(x + 1, y, r - 1, b - 1, face);
+        // 斜面：左亮、右下暗
+        g.fill(x + 1, y, x + 2, b - 2, LIGHT);
+        g.fill(r - 2, y + (active ? 0 : 1), r - 1, b - 1, SHADOW);
+        g.fill(x + 2, b - 2, r - 1, b - 1, SHADOW);
+        if (!active) {
+            // 未选中页签顶边是一道暗线，把它和上方工作区隔开。
+            g.fill(x, y, r, y + 1, OUTLINE);
         }
-        int iconX = x + (width - 16) / 2;
-        int iconY = y + (height - 16) / 2;
-        graphics.renderFakeItem(icon, iconX, iconY);
+
+        int size = Math.round(16 * ICON_SCALE);
+        float iconX = x + (width - size) / 2.0F;
+        float iconY = getY() + (height - size) / 2.0F + (active ? 0 : 1);
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(iconX, iconY, 0);
+        pose.scale(ICON_SCALE, ICON_SCALE, 1.0F);
+        g.renderFakeItem(icon, 0, 0);
+        pose.popPose();
     }
 
     private void renderCompact(GuiGraphics graphics) {

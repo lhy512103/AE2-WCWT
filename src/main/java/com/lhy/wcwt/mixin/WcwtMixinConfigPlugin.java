@@ -16,6 +16,7 @@ public final class WcwtMixinConfigPlugin implements IMixinConfigPlugin {
     private static final String COMPAT_PACKAGE = "com.lhy.wcwt.mixin.compat.";
     private static final String EAEP_COMPAT_PACKAGE = COMPAT_PACKAGE + "eaep.";
     private static final String JEI_COMPAT_PACKAGE = COMPAT_PACKAGE + "jei.";
+    private static final String EMI_COMPAT_PACKAGE = COMPAT_PACKAGE + "emi.";
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -38,6 +39,10 @@ public final class WcwtMixinConfigPlugin implements IMixinConfigPlugin {
             // JEI API providers such as TMRV claim the "jei" mod id without JEI's internal GUI classes.
             return shouldApplyCompatMixin("jei", targetClassName, mixinClassName)
                     && modFileHasClass("jei", targetClassName);
+        }
+        if (mixinClassName.startsWith(EMI_COMPAT_PACKAGE)) {
+            return shouldApplyCompatMixin("emi", targetClassName, mixinClassName)
+                    && modFileHasClass("emi", targetClassName);
         }
         return shouldApplyCompatMixin(null, targetClassName, mixinClassName);
     }

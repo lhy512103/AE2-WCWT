@@ -15,6 +15,11 @@ public final class WcwtManualWorkspaceRecipeSwitch {
         if (!WcwtClientConfig.autoSwitchManualWorkspaceOnRecipeTransfer()) {
             return;
         }
+        forceSwitchForTransfer(menu, encodingMode);
+    }
+
+    /** 拉取材料到手动工作区时必须切到对应工作区，不受「自动切换」设置影响。 */
+    public static void forceSwitchForTransfer(WirelessComprehensiveWorkTerminalMenu menu, EncodingMode encodingMode) {
         var target = targetMode(encodingMode);
         if (target == null || menu.getManualWorkspaceMode() == target) {
             return;

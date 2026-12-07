@@ -57,7 +57,6 @@ import com.lhy.wcwt.client.gui.widgets.ManualModeTabButton;
 import com.lhy.wcwt.client.gui.widgets.WcwtScrollingUpgradesPanel;
 import com.lhy.wcwt.menu.PatternMultiplierType;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
-import com.lhy.wcwt.network.CraftingLockPacket;
 import com.lhy.wcwt.network.EncodePatternPacket;
 import com.lhy.wcwt.network.ExtendedUIPacket;
 import com.lhy.wcwt.network.ManualAnvilNamePacket;
@@ -181,7 +180,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private EncodingMode lastSyncedPatternEncodingMode = EncodingMode.PROCESSING;
     
     // 合成锁定按钮
-    private CraftingLockButton craftingLockButton;
     private final List<ManualModeTabButton> manualWorkspaceTabs = new ArrayList<>();
     private Scrollbar manualStonecuttingScrollbar;
     private int lastManualStonecuttingSelection = -1;
@@ -568,14 +566,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         // 以下所有 widgets.add() 必须在构造函数中完成，确保 populateScreen() 在 init() 中运行时
         // compositeWidgets 已有内容，才能被正确定位显示。（AE2 的约定：composite widget 在构造函数注册）
-        if (host != null) {
-            craftingLockButton = new CraftingLockButton(host, btn -> {
-                host.toggleCraftingGridLock();
-                ModNetworking.sendToServer(new CraftingLockPacket(host.isCraftingGridLocked()));
-            });
-            widgets.add("CRAFTING_Locking", craftingLockButton);
-        }
-
         addManualWorkspaceTab(ManualWorkspaceMode.CRAFTING, Items.CRAFTING_TABLE);
         addManualWorkspaceTab(ManualWorkspaceMode.SMITHING, Items.SMITHING_TABLE);
         addManualWorkspaceTab(ManualWorkspaceMode.ANVIL, Items.ANVIL);
@@ -2450,7 +2440,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private void positionManualWorkspaceTabs() {
         for (int i = 0; i < manualWorkspaceTabs.size(); i++) {
             var rect = mainLayout.widget("manual_mode_tab" + i,
-                    new ExtendedPanelLayout.Rect(95 + i * 19, imageHeight - 169,
+                    new ExtendedPanelLayout.Rect(96 + i * 18, imageHeight - 168,
                             ManualModeTabButton.WIDTH, ManualModeTabButton.HEIGHT), imageWidth, imageHeight);
             var button = manualWorkspaceTabs.get(i);
             button.setX(leftPos + rect.left());
@@ -2461,17 +2451,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void updateManualCraftingControls(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
-        if (craftingLockButton != null) {
-            var lock = mode == ManualWorkspaceMode.STONECUTTER
-                    ? manualStonecuttingLockRect()
-                    : mainLayout.widget("CRAFTING_Locking",
-                            new ExtendedPanelLayout.Rect(128, imageHeight - 205, 16, 16), imageWidth, imageHeight);
-            craftingLockButton.setX(leftPos + lock.left());
-            craftingLockButton.setY(topPos + lock.top());
-            craftingLockButton.visible = true;
-            craftingLockButton.active = true;
-        }
-
         var clearGridRect = mainLayout.widget("clearCraftingGrid",
                 new ExtendedPanelLayout.Rect(134, imageHeight - 214, 8, 8), imageWidth, imageHeight);
         var clearToPlayerRect = mainLayout.widget("clearToPlayerInv",
@@ -2615,13 +2594,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return isClassicManualStonecutter()
                 ? new Point(area.left() + 1, area.top() + 2)
                 : new Point(area.left() + 2, area.top() + 2);
-    }
-
-    private ExtendedPanelLayout.Rect manualStonecuttingLockRect() {
-        var area = getManualStonecuttingArea();
-        return isClassicManualStonecutter()
-                ? new ExtendedPanelLayout.Rect(area.left() + 80, area.top() + 2, 16, 16)
-                : new ExtendedPanelLayout.Rect(162, area.top() + 21, 16, 16);
     }
 
     private void updateManualStonecuttingUi(boolean visible) {
@@ -4829,8 +4801,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                     && slot < 0 && row.hiddenSlotCount() > 0) {
                 patternManagementTooltip = Component.translatable("gui.wcwt.pattern_management.hidden_slots",
                         row.hiddenSlotCount());
-                patternManagementTooltipX = x + PATTERN_MANAGEMENT_SLOT_BG_SIZE + 4;
-                patternManagementTooltipY = y;
+                // 跟随鼠标指针显示，与普通物品提示一致。
+                patternManagementTooltipX = relMouseX;
+                patternManagementTooltipY = relMouseY;
             }
         }
     }

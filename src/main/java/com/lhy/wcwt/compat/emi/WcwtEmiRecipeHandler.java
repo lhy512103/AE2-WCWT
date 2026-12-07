@@ -109,10 +109,6 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
             return false;
         }
 
-        if (isCraftingGridLocked(menu)) {
-            return hasNonEmptyIngredients(recipe.getInputs(), Integer.MAX_VALUE);
-        }
-
         if (mode == EncodingMode.PROCESSING) {
             return hasNonEmptyIngredients(recipe.getInputs(), Integer.MAX_VALUE)
                     || hasNonEmptyIngredients(recipe.getOutputs(), Integer.MAX_VALUE);
@@ -135,18 +131,11 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         WirelessComprehensiveWorkTerminalMenu menu = context.getScreenHandler();
         List<Component> tooltip = null;
 
-        if (isCraftingGridLocked(menu)) {
-            PreviewResult preview = buildLockedGridPreview(menu, recipe);
-            if (preview.inputCount() > 0) {
-                tooltip = createLockedGridTooltip(preview, getTransferMode(recipe) != EncodingMode.CRAFTING);
-            }
-        } else {
-            Set<AEKey> availableNetworkKeys = collectAvailableNetworkKeys(menu);
-            boolean anyHighlighted = recipe.getInputs().stream()
-                    .anyMatch(ingredient -> isAvailableFromNetwork(availableNetworkKeys, ingredient));
-            if (anyHighlighted) {
-                tooltip = TransferHelper.createEncodingTooltip(true);
-            }
+        Set<AEKey> availableNetworkKeys = collectAvailableNetworkKeys(menu);
+        boolean anyHighlighted = recipe.getInputs().stream()
+                .anyMatch(ingredient -> isAvailableFromNetwork(availableNetworkKeys, ingredient));
+        if (anyHighlighted) {
+            tooltip = TransferHelper.createEncodingTooltip(true);
         }
 
         if (tooltip == null) {
@@ -176,13 +165,6 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
             return;
         }
 
-        if (isCraftingGridLocked(menu)) {
-            PreviewResult preview = buildLockedGridPreview(menu, recipe);
-            renderMissingAndCraftableSlotOverlays(
-                    inputSlots, draw, preview.missingSlots(), preview.craftableSlots());
-            return;
-        }
-
         Set<AEKey> availableNetworkKeys = collectAvailableNetworkKeys(menu);
         if (availableNetworkKeys.isEmpty()) {
             return;
@@ -205,28 +187,6 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
             return false;
         }
 
-        if (isCraftingGridLocked(menu)) {
-            EncodingMode mode = getTransferMode(recipe);
-            if (mode == EncodingMode.CRAFTING) {
-                forceManualCraftingWorkspace(menu);
-            } else {
-                WcwtManualWorkspaceRecipeSwitch.switchForTransfer(menu, mode);
-            }
-            List<RequestedIngredient> requestedIngredients = collectRequestedIngredients(menu, recipe);
-            if (requestedIngredients.isEmpty()) {
-                return false;
-            }
-            boolean allowShiftMaxTransfer = mode != EncodingMode.CRAFTING;
-            boolean maxTransfer = allowShiftMaxTransfer && (context.getAmount() > 1 || Screen.hasShiftDown());
-            boolean craftMissing = context.getDestination() != EmiCraftContext.Destination.NONE || Screen.hasControlDown();
-            ModNetworking.sendToServer(new WcwtPullRecipeInputsPacket(maxTransfer, craftMissing,
-                    requestedIngredients, menu.getManualWorkspaceMode().ordinal(), true));
-            if (mode == EncodingMode.STONECUTTING && recipe.getBackingRecipe() != null) {
-                menu.selectManualStonecuttingRecipe(recipe.getBackingRecipe().getId());
-            }
-            return true;
-        }
-
         EncodingMode mode = getTransferMode(recipe);
         WcwtManualWorkspaceRecipeSwitch.switchForTransfer(menu, mode);
         List<Widget> widgets = collectRecipeWidgets(recipe);
@@ -245,20 +205,30 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         return true;
     }
 
-    private static void forceManualCraftingWorkspace(WirelessComprehensiveWorkTerminalMenu menu) {
-        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
-            return;
+    /**
+     * EMI 配方页锤子按钮：从 ME 网络 / 背包把材料拉进手动工作区。「填充」按钮始终写入样板编码区。
+     */
+    static boolean pullToManualWorkspace(WirelessComprehensiveWorkTerminalMenu menu, EmiRecipe recipe) {
+        if (!WcwtClientConfig.enableRecipePullTransfer() || !new WcwtEmiRecipeHandler().supportsRecipe(recipe)) {
+            return false;
         }
-        menu.setManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING);
-        ModNetworking.sendToServer(new ManualWorkspaceModePacket(
-                WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING.ordinal()));
+        EncodingMode mode = getTransferMode(recipe);
+        WcwtManualWorkspaceRecipeSwitch.forceSwitchForTransfer(menu, mode);
+        List<RequestedIngredient> requestedIngredients = collectRequestedIngredients(menu, recipe);
+        if (requestedIngredients.isEmpty()) {
+            return false;
+        }
+        boolean maxTransfer = mode != EncodingMode.CRAFTING && Screen.hasShiftDown();
+        boolean craftMissing = Screen.hasControlDown();
+        ModNetworking.sendToServer(new WcwtPullRecipeInputsPacket(maxTransfer, craftMissing,
+                requestedIngredients, menu.getManualWorkspaceMode().ordinal(), true));
+        if (mode == EncodingMode.STONECUTTING && recipe.getBackingRecipe() != null) {
+            menu.selectManualStonecuttingRecipe(recipe.getBackingRecipe().getId());
+        }
+        return true;
     }
 
-    private static boolean isCraftingGridLocked(WirelessComprehensiveWorkTerminalMenu menu) {
-        return menu.getMenuHost() != null && menu.getMenuHost().isCraftingGridLocked();
-    }
-
-    private static PreviewResult buildLockedGridPreview(WirelessComprehensiveWorkTerminalMenu menu, EmiRecipe recipe) {
+    static PreviewResult buildLockedGridPreview(WirelessComprehensiveWorkTerminalMenu menu, EmiRecipe recipe) {
         var reservedTerminalAmounts = new Object2LongOpenHashMap<AEItemKey>();
         var playerItems = menu.getPlayerInventory().items;
         var reservedPlayerItems = new int[playerItems.size()];
@@ -305,7 +275,7 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         return new PreviewResult(missingSlots, craftableSlots, anyResolved, inputCount);
     }
 
-    private static List<Component> createLockedGridTooltip(PreviewResult preview, boolean allowShiftMaxTransfer) {
+    static List<Component> createLockedGridTooltip(PreviewResult preview, boolean allowShiftMaxTransfer) {
         List<Component> tooltip = new ArrayList<>();
         tooltip.add(ItemModText.MOVE_ITEMS.text());
 
@@ -339,7 +309,7 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         return false;
     }
 
-    private static EncodingMode getTransferMode(EmiRecipe recipe) {
+    static EncodingMode getTransferMode(EmiRecipe recipe) {
         if (recipe.getCategory() == VanillaEmiRecipeCategories.CRAFTING && recipe.supportsRecipeTree()) {
             return EncodingMode.CRAFTING;
         }
@@ -402,7 +372,7 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         return List.of();
     }
 
-    private static Map<Integer, SlotWidget> getRecipeInputSlots(EmiRecipe recipe, List<Widget> widgets) {
+    static Map<Integer, SlotWidget> getRecipeInputSlots(EmiRecipe recipe, List<Widget> widgets) {
         Map<Integer, SlotWidget> inputSlots = new IdentityHashMap<>();
         for (int i = 0; i < recipe.getInputs().size(); i++) {
             EmiIngredient ingredient = recipe.getInputs().get(i);
@@ -449,7 +419,7 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         poseStack.popPose();
     }
 
-    private static void renderMissingAndCraftableSlotOverlays(Map<Integer, SlotWidget> inputSlots,
+    static void renderMissingAndCraftableSlotOverlays(Map<Integer, SlotWidget> inputSlots,
                                                               GuiGraphics guiGraphics,
                                                               Set<Integer> missingSlots,
                                                               Set<Integer> craftableSlots) {
@@ -510,7 +480,7 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         return sparseInputs;
     }
 
-    private static List<Widget> collectRecipeWidgets(EmiRecipe recipe) {
+    static List<Widget> collectRecipeWidgets(EmiRecipe recipe) {
         SimpleWidgetCollector collector = new SimpleWidgetCollector(recipe.getDisplayWidth(), recipe.getDisplayHeight());
         recipe.addWidgets(collector);
         return collector.widgets();
@@ -794,7 +764,7 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         }
     }
 
-    private record PreviewResult(Set<Integer> missingSlots,
+    record PreviewResult(Set<Integer> missingSlots,
                                  Set<Integer> craftableSlots,
                                  boolean anyResolved,
                                  int inputCount) {

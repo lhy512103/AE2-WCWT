@@ -1,8 +1,4 @@
 {
-  "gui.wcwt.crafting_lock.locked": "Crafting Grid Locked",
-  "gui.wcwt.crafting_lock.locked.desc": "JEI recipes transfer to manual crafting 3x3",
-  "gui.wcwt.crafting_lock.unlocked": "Crafting Grid Unlocked",
-  "gui.wcwt.crafting_lock.unlocked.desc": "JEI recipes will be transferred to the pattern encoding grid",
 
   "gui.wcwt.processing_merge": "Merge inputs",
   "gui.wcwt.processing_merge.desc": "Combine identical inputs into one slot",
@@ -42,7 +38,6 @@
   "key.wcwt.toolkit_bar_right": "Select Right Toolkit Hotbar",
   "key.wcwt.open_resonating_lightning_pattern_coding": "Open Resonating Overload Encoder",
   "key.wcwt.toggle_favorite_item": "Toggle Favorite Network Item",
-  "key.wcwt.toggle_crafting_lock": "Toggle Crafting Grid Lock",
   "key.wcwt.fill_recipe_viewer_search": "Fill Search from JEI/EMI",
   "gui.wcwt.favorite_items_first.enabled": "Favorited items first: On",
   "gui.wcwt.favorite_items_first.disabled": "Favorited items first: Off",

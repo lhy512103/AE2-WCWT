@@ -6,7 +6,6 @@ import com.lhy.wcwt.compat.InventoryProfilesNextCompat;
 import com.lhy.wcwt.compat.WcwtPolymorphClientCompat;
 import com.lhy.wcwt.init.ModMenus;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
-import com.lhy.wcwt.network.CraftingLockPacket;
 import com.lhy.wcwt.network.ModNetworking;
 import com.lhy.wcwt.network.OpenTerminalHotkeyPacket;
 import com.lhy.wcwt.network.OpenToolkitHotkeyPacket;
@@ -75,7 +74,6 @@ public class ModClientSetup {
         event.register(WcwtKeybindings.TOGGLE_FAVORITE_ITEM);
         event.register(WcwtKeybindings.TOOLKIT_BAR_LEFT);
         event.register(WcwtKeybindings.TOOLKIT_BAR_RIGHT);
-        event.register(WcwtKeybindings.TOGGLE_CRAFTING_LOCK);
         event.register(WcwtKeybindings.FILL_RECIPE_VIEWER_SEARCH);
     }
 
@@ -86,15 +84,6 @@ public class ModClientSetup {
             return;
         }
         if (!(currentScreen instanceof WirelessComprehensiveWorkTerminalScreen screen)) {
-            if (WcwtKeybindings.TOGGLE_CRAFTING_LOCK.matches(event.getKeyCode(), event.getScanCode())
-                    && toggleCurrentWcwtCraftingLock()) {
-                event.setCanceled(true);
-            }
-            return;
-        }
-        if (WcwtKeybindings.TOGGLE_CRAFTING_LOCK.matches(event.getKeyCode(), event.getScanCode())
-                && toggleCurrentWcwtCraftingLock()) {
-            event.setCanceled(true);
             return;
         }
         if (screen.handleExtendedUiHotkey(event.getKeyCode(), event.getScanCode())) {
@@ -135,44 +124,12 @@ public class ModClientSetup {
                 || className.contains("numberentry");
     }
 
-    private static boolean toggleCurrentWcwtCraftingLock() {
-        var minecraft = Minecraft.getInstance();
-        if (minecraft.player == null
-                || !(minecraft.player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu)) {
-            return false;
+    /** JEI 物品列表 / 书签 / 配方界面中键下单；仅用 JEI 公开 API，优先于 EAEP 的同类处理。 */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScreenMouseButtonPre(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (ModList.get().isLoaded("jei")) {
+            com.lhy.wcwt.compat.jei.WcwtJeiBookmarkOrder.onMouseButtonPre(event);
         }
-        var host = menu.getMenuHost();
-        if (host == null) {
-            return false;
-        }
-
-        boolean locked = !host.isCraftingGridLocked();
-        host.setCraftingGridLocked(locked);
-        ModNetworking.sendToServer(new CraftingLockPacket(locked));
-        refreshCurrentEmiRecipePage(minecraft.screen);
-        return true;
-    }
-
-    private static void refreshCurrentEmiRecipePage(Object screen) {
-        if (screen == null || !ModList.get().isLoaded("emi")
-                || !"dev.emi.emi.screen.RecipeScreen".equals(screen.getClass().getName())) {
-            return;
-        }
-        try {
-            Class<?> screenClass = screen.getClass();
-            int tabPage = getPrivateInt(screenClass, screen, "tabPage");
-            int tab = getPrivateInt(screenClass, screen, "tab");
-            int page = getPrivateInt(screenClass, screen, "page");
-            Method setPage = screenClass.getMethod("setPage", int.class, int.class, int.class);
-            setPage.invoke(screen, tabPage, tab, page);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private static int getPrivateInt(Class<?> owner, Object target, String name) throws ReflectiveOperationException {
-        var field = owner.getDeclaredField(name);
-        field.setAccessible(true);
-        return field.getInt(target);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

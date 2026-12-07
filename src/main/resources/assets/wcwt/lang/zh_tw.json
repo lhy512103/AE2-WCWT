@@ -1,8 +1,4 @@
 {
-  "gui.wcwt.crafting_lock.locked": "合成網格已鎖定",
-  "gui.wcwt.crafting_lock.locked.desc": "JEI 配方將傳輸到手動合成 3x3",
-  "gui.wcwt.crafting_lock.unlocked": "合成網格未鎖定",
-  "gui.wcwt.crafting_lock.unlocked.desc": "JEI 配方將傳輸到樣板編碼網格",
 
   "gui.wcwt.processing_merge.on": "合併材料：開",
   "gui.wcwt.processing_merge.off": "合併材料：關",

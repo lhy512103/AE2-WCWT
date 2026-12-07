@@ -10,8 +10,6 @@ public class WcwtPackets {
 
         ModNetworking.registerServerbound(id++, ExtendedUIPacket.class, ExtendedUIPacket.TYPE,
                 ExtendedUIPacket.STREAM_CODEC, ExtendedUIPacket::handle);
-        ModNetworking.registerServerbound(id++, CraftingLockPacket.class, CraftingLockPacket.TYPE,
-                CraftingLockPacket.STREAM_CODEC, CraftingLockPacket::handle);
         ModNetworking.registerServerbound(id++, PatternSelectionPacket.class, PatternSelectionPacket.TYPE,
                 PatternSelectionPacket.STREAM_CODEC, PatternSelectionPacket::handle);
         ModNetworking.registerServerbound(id++, PatternMultiplierPacket.class, PatternMultiplierPacket.TYPE,

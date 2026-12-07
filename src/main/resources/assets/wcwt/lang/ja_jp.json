@@ -1,8 +1,4 @@
 {
-  "gui.wcwt.crafting_lock.locked": "クラフトグリッド固定",
-  "gui.wcwt.crafting_lock.locked.desc": "JEI レシピを手動 3x3 クラフトへ転送",
-  "gui.wcwt.crafting_lock.unlocked": "クラフトグリッド非固定",
-  "gui.wcwt.crafting_lock.unlocked.desc": "JEI レシピをパターンエンコード欄へ転送",
 
   "gui.wcwt.processing_merge": "入力を統合",
   "gui.wcwt.processing_merge.desc": "同一入力を 1 スロットにまとめる",

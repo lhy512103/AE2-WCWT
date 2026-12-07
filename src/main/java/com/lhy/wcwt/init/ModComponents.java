@@ -20,7 +20,6 @@ public final class ModComponents {
     public static final String MANUAL_ANVIL_INV = "manual_anvil_inv";
     public static final String MANUAL_STONECUTTER_INV = "manual_stonecutter_inv";
 
-    public static final String CRAFTING_GRID_LOCKED = "crafting_grid_locked";
     public static final String MANUAL_WORKSPACE_MODE = "manual_workspace_mode";
     public static final String MANUAL_CRAFTING_ITEM_SUBSTITUTION = "manual_crafting_item_substitution";
     public static final String MANUAL_CRAFTING_FLUID_SUBSTITUTION = "manual_crafting_fluid_substitution";
