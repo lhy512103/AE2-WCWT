@@ -576,10 +576,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         // 以下所有 widgets.add() 必须在构造函数中完成，确保 populateScreen() 在 init() 中运行时
         // compositeWidgets 已有内容，才能被正确定位显示。（AE2 的约定：composite widget 在构造函数注册）
-        addManualWorkspaceTab(ManualWorkspaceMode.CRAFTING, Items.CRAFTING_TABLE);
-        addManualWorkspaceTab(ManualWorkspaceMode.SMITHING, Items.SMITHING_TABLE);
-        addManualWorkspaceTab(ManualWorkspaceMode.ANVIL, Items.ANVIL);
-        addManualWorkspaceTab(ManualWorkspaceMode.STONECUTTER, Items.STONECUTTER);
+        addManualWorkspaceTab(ManualWorkspaceMode.CRAFTING, Items.CRAFTING_TABLE, 32, 48);
+        addManualWorkspaceTab(ManualWorkspaceMode.ANVIL, Items.ANVIL, 48, 48);
+        addManualWorkspaceTab(ManualWorkspaceMode.SMITHING, Items.SMITHING_TABLE, 64, 48);
+        addManualWorkspaceTab(ManualWorkspaceMode.STONECUTTER, Items.STONECUTTER, 80, 48);
         manualSmithingTemplateIcon = createManualSmithingSlotIcon(WcwtSlotSemantics.WCWT_MANUAL_SMITHING_TEMPLATE);
         manualSmithingBaseIcon = createManualSmithingSlotIcon(WcwtSlotSemantics.WCWT_MANUAL_SMITHING_BASE);
         manualSmithingAdditionIcon = createManualSmithingSlotIcon(WcwtSlotSemantics.WCWT_MANUAL_SMITHING_ADDITION);
@@ -2444,8 +2444,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         ModNetworking.sendToServer(new ManualWorkspaceModePacket(mode.ordinal()));
     }
 
-    private void addManualWorkspaceTab(ManualWorkspaceMode mode, net.minecraft.world.item.Item item) {
-        var button = new ManualModeTabButton(item.getDefaultInstance(),
+    private void addManualWorkspaceTab(ManualWorkspaceMode mode, net.minecraft.world.item.Item item,
+                                       int compactIconU, int compactIconV) {
+        var button = new ManualModeTabButton(item.getDefaultInstance(), compactIconU, compactIconV,
                 () -> menu.getManualWorkspaceMode() == mode, btn -> switchManualWorkspaceMode(mode));
         widgets.add("manual_mode_tab" + manualWorkspaceTabs.size(), button);
         manualWorkspaceTabs.add(button);

@@ -128,6 +128,11 @@ libs/extendedae_plus-1.20.1-1.5.4-dev.jar
 - UI design, JSON layouts, and textures: **xiaoleng5261**
 - Applied Energistics 2 and AE2WTLib provide the foundation this terminal builds on.
 
+## License
+
+- Code and documentation are licensed under the [MIT License](LICENSE).
+- Textures are licensed under [CC BY-NC-SA 3.0](LICENSE-CC-BY-NC-SA-3.0.txt). See [asset scope and attribution](LICENSE-ASSETS.md).
+
 ## Repository
 
 GitHub: <https://github.com/lhy512103/AE2-WCWT>
@@ -260,6 +265,11 @@ libs/extendedae_plus-1.20.1-1.5.4-dev.jar
 
 - 界面 UI、JSON 布局与材质提供：**xiaoleng5261**
 - 感谢 Applied Energistics 2 与 AE2WTLib 提供本终端构建所依赖的基础能力。
+
+## 许可证
+
+- 代码和文档采用 [MIT 许可证](LICENSE)。
+- 材质采用 [CC BY-NC-SA 3.0 许可证](LICENSE-CC-BY-NC-SA-3.0.txt)，适用范围和署名见[材质许可说明](LICENSE-ASSETS.md)。
 
 ## 仓库
 

@@ -379,12 +379,12 @@
     },
     "manual_clearCraftingGrid_anvil": {
       "$comment": "铁砧模式下的清空合成网格按钮位置。",
-      "left": 144,
+      "left": 153,
       "bottom": 135
     },
     "manual_clearToPlayerInv_anvil": {
       "$comment": "铁砧模式下把合成网格物品清回玩家背包按钮位置。",
-      "left": 153,
+      "left": 162,
       "bottom": 135
     },
     "manual_workspace_background": {

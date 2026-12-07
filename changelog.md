@@ -2,39 +2,33 @@
 
 ### English
 
-1. Fixed: pattern management groups providers by their full terminal group identity so different machines with the same display name remain separate.
-2. Fixed: clicking the compacted empty-slot summary inserts a pattern into a real empty provider slot and refreshes the remaining slot count.
-3. Added: Four manual workspace tabs and a stonecutter with scrolling recipe choices, JEI and EMI recipe transfer, and shift-click output.
+1. Fixed: Pattern management groups providers by their full terminal group identity so different machines with the same display name remain separate.
+2. Fixed: Clicking the compacted empty-slot summary inserts a pattern into an actual empty provider slot and refreshes the remaining empty-slot count.
+3. Added: Four manual workspace tabs and a stonecutter with scrolling recipe choices, ingredient transfer from recipe viewers, and bulk output collection.
 4. Added: A filter for providers that already contain patterns and an option to fill Provider Search when transferring a mapped processing recipe.
-5. Optimized: Provider search caches decoded item names and filters locally, and the terminal skips unchanged automatic snapshots and applies updates received in a subscreen.
+5. Optimized: Pattern search reuses decoded item names and filters locally, and the terminal only resends changed provider lists automatically and applies updates received in a subscreen when returning to the terminal.
 6. Fixed: Pattern clearing runs on the server, and the terminal reads the server-synced provider display and upload settings.
 7. Fixed: Toolkit hotbars wait for client settings to load before reading their visibility option.
-8. Fixed: Shift-clicking a manual result requires room for the whole stack, and pulled materials that cannot be returned to storage drop at the player's feet.
+8. Fixed: Bulk collection from the manual workspace requires room for the full output stack, and transferred ingredients that cannot be returned to the network drop at the player's feet.
 9. Changed: Multiplayer clients and servers must both use this release because the terminal slots and provider-list packets changed.
 10. Added: Terminal collapse mode that hides the pattern cache and multiplier area; the extended button column gets a collapse/expand toggle.
 11. Added: Compact processing multiplier buttons beside the output slots while the terminal is collapsed.
 12. Added: Drive Card and drive extension panel for browsing networked drives, moving cells, editing drive priority and configuring cells in a workbench drawer.
-13. Fixed: Manual workspace mode buttons now sit in the offhand row as 18×18 block buttons in both the expanded and collapsed layouts.
-14. Fixed: The manual stonecutter uses the AE2 encoding-terminal stonecutter look with a 3×3 recipe box, and its input, lock, result and quick-move buttons stay inside the workspace.
-15. Optimized: In collapsed mode the pattern management Cancel button becomes Reload Mapping.
-16. Fixed: The JEI ingredient list no longer disappears when the Toolbox panel is open on narrow screens.
-17. Fixed: The cell workbench drawer uses AE2 1.20 slots, faded disabled slots, the vanilla hover highlight and redrawn fuzzy mode icons.
-18. Changed: Manual workspace modes are page tabs under the workspace, aligned with the result slot, and the substitution and quick-move buttons share one row above them.
-19. Removed: The crafting grid lock button, hotkey and setting. JEI and EMI recipe pages get a hammer button that pulls ingredients into the manual workspace, and the + button always fills the pattern encoder.
-20. Added: An arrow between the manual crafting grid and its result slot.
-21. Fixed: The pattern management "slots not shown" tooltip follows the mouse cursor.
-22. Changed: JEI updated to 15.75.0.244 (requires MezzConfig) and EMI to 1.1.24; JEI middle-click ordering now uses the public JEI API.
-23. Added: Arrows on the manual anvil and smithing panels, and vanilla-matching cycling empty slot icons for the smithing table that update with the inserted template.
-24. Fixed: Manual stonecutter result slot supports right-clicking a full stack, Shift-clicking a stack into inventory, and holding Space to fill inventory (pulling additional input from ME storage); pulling a stonecutting recipe from JEI/EMI automatically selects that recipe.
-25. Changed: In the default 1.20 style, manual stonecutter input and output slots shift right by one slot with quick-move buttons above the input slot, expanding the recipe grid to 4×3.
-26. Updated: Built-in 1.21-style resource pack textures and layouts (expanded and collapsed) synced to match the current crafting arrows, page tabs, dynamic smithing slots, stonecutter background, and extended button column.
+13. Optimized: In collapsed mode, the pattern management Cancel button becomes Reload Mapping.
+14. Fixed: The JEI ingredient list no longer disappears when the Card Box panel is open on narrow screens.
+15. Removed: The crafting grid lock button, hotkey, and setting.
+16. Added: JEI and EMI recipe pages now have a hammer button that transfers ingredients to the manual workspace, while the `+` button always fills the pattern encoding area.
+17. Fixed: The pattern management "slots not shown" tooltip follows the mouse cursor.
+18. Fixed: Empty smithing table slots now cycle through placeholder icons like in vanilla.
+19. Updated: The built-in 1.21-style resource pack now matches the current expanded and collapsed layouts, including arrows, tab backgrounds, stonecutter textures, and extension button slots.
+20. Updated: The built-in 1.21-style resource pack now includes 1.21 textures for all seven upgrade cards.
 
 ### 中文
 
 1. 修复：样板管理按完整终端分组身份归类供应器，避免显示名称相同的不同机器被错误合并。
 2. 修复：点击压缩空槽汇总可将样板放入供应器真实空槽，并更新剩余空槽数量。
 3. 新增：手动工作区的四个切换标签和切石机，可滚动选配方、从配方查看器拉料和批量取出产物。
-4. 新增：已有样板供应器筛选与拉取已映射处理配方时自动填写供应器搜索词的开关。
+4. 新增：已有样板的供应器筛选，以及拉取已映射处理配方时自动填写供应器搜索词的开关。
 5. 优化：样板搜索复用已解码的物品名称并在本地筛选，供应器列表有变化时才自动重发，返回终端后应用子界面期间收到的列表。
 6. 修复：样板清除由服务端执行，客户端正确使用服务端同步的供应器显示与上传设置。
 7. 修复：工具包快捷栏等待客户端配置加载后再读取显示设置。
@@ -43,20 +37,14 @@
 10. 新增：终端折叠模式，可隐藏样板缓存区与倍增区，扩展按钮列首位提供折叠/展开开关。
 11. 新增：折叠时在输出槽两侧显示紧凑的处理样板倍增按钮。
 12. 新增：驱动器卡与驱动器扩展界面，可浏览网络中的驱动器、取放元件、修改优先级并在抽屉中配置元件。
-13. 修复：手动工作区模式按钮改为与副手槽同一行的 18×18 方块按钮，折叠与展开布局一致。
-14. 修复：手动切石机改用 AE2 编码终端切石机风格的 3×3 配方框，输入槽、锁定按钮、产出槽和快捷按钮都收回工作区内。
-15. 优化：折叠时样板管理区的取消按钮改为重载映射。
-16. 修复：窄屏打开卡槽箱面板时 JEI 物品列表消失。
-17. 修复：元件工作台抽屉改用 AE2 1.20 槽位、淡化的禁用槽、原版悬停高亮，并重绘模糊匹配图标。
-18. 更新：手动工作区模式改为工作区下沿的页签，右沿与产出槽对齐，替换和快捷按钮移到页签上方同一行。
-19. 移除：合成网格锁定按钮、快捷键和设置；JEI/EMI 配方页新增锤子按钮，把材料拉进手动工作区，「+」按钮始终写入样板编码区。
-20. 新增：手动合成网格与产出槽之间的箭头。
-21. 修复：样板管理区「槽位未显示」提示跟随鼠标显示。
-22. 更新：JEI 升级到 15.75.0.244（需要 MezzConfig），EMI 升级到 1.1.24；JEI 中键下单改用 JEI 公开 API。
-23. 新增：手动铁砧与锻造台补全产出箭头，锻造台空槽灰色底图改为对齐原版的动态轮播图标（随放入的锻造模板变化）。
-24. 修复：手动切石机产出槽支持右键拿取一组、Shift 拿取一组进背包、按住空格塞满背包（不足时自动从 ME 网络补料），从 JEI/EMI 拉取切石机配方时自动选中对应配方。
-25. 调整：1.20 默认风格手动切石机输入/产出槽右移一格并将放入/取走按钮移到输入槽上方，配方候选列表扩展为 4×3。
-26. 更新：内置 1.21 风格资源包（展开与折叠布局及贴图）同步至最新布局，补齐箭头、页签托槽、切石机贴图与扩展按钮槽位。
+13. 优化：折叠时样板管理区的取消按钮改为重载映射。
+14. 修复：窄屏打开卡槽箱面板时 JEI 物品列表消失。
+15. 移除：合成网格锁定按钮、快捷键和设置。
+16. 新增：JEI/EMI 配方页的锤子按钮可把材料拉进手动工作区，「+」按钮始终写入样板编码区。
+17. 修复：样板管理区「槽位未显示」提示跟随鼠标显示。
+18. 修复：锻造台空槽灰色底图改为与原版一致的轮播图标。
+19. 更新：内置 1.21 风格资源包同步到当前展开与折叠布局，补齐箭头、页签托槽、切石机贴图与扩展按钮槽位。
+20. 更新：为内置 1.21 风格资源包补齐全部 7 张升级卡的 1.21 风格贴图。
 
 
 # 1.20.1.11
