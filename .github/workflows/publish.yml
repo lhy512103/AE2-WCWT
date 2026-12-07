@@ -1,0 +1,53 @@
+name: Build and Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: startsWith(github.event.release.tag_name, 'v1.20.1.')
+    name: Publish Forge to ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [CurseForge, Modrinth]
+
+    steps:
+      - name: Download verified GitHub Release artifact
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          [[ "$version" =~ ^1\.20\.1\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]
+          artifact="wcwt-${version}.jar"
+          gh release download "$RELEASE_TAG" --pattern "$artifact"
+          gh release view "$RELEASE_TAG" --json body --jq .body > release-notes.md
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Forge release
+        uses: Kir-Antipov/mc-publish@v3
+        with:
+          modrinth-id: ${{ matrix.platform == 'Modrinth' && vars.MODRINTH_PROJECT_ID || '' }}
+          modrinth-token: ${{ matrix.platform == 'Modrinth' && secrets.MODRINTH_TOKEN || '' }}
+          curseforge-id: ${{ matrix.platform == 'CurseForge' && vars.CURSEFORGE_PROJECT_ID || '' }}
+          curseforge-token: ${{ matrix.platform == 'CurseForge' && secrets.CURSEFORGE_TOKEN || '' }}
+          files: ${{ steps.release.outputs.artifact }}
+          name: AE2 WCWT ${{ steps.release.outputs.version }}
+          version: ${{ steps.release.outputs.version }}
+          version-type: release
+          loaders: forge
+          game-versions: '1.20.1'
+          changelog-file: release-notes.md
+          dependencies: |
+            applied-energistics-2(required){modrinth:XxWD5pD3}{curseforge:223794}
+            applied-energistics-2-wireless-terminals(required){modrinth:pNabrMMw}{curseforge:459929}
