@@ -2270,7 +2270,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return;
         }
         if (PlusPresence.available() && Screen.hasShiftDown()) {
-            PlusMappingClient.requestReturnLastPattern();
+            sendPatternManagementAction(PatternManagementActionPacket.Action.UNDO_LAST_UPLOAD, -1L, -1);
             if (encodePatternButton != null) {
                 encodePatternButton.setFocused(false);
             }
