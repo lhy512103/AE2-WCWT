@@ -2,7 +2,6 @@ package com.lhy.wcwt.compat;
 
 import appeng.api.networking.IGrid;
 import appeng.helpers.patternprovider.PatternContainer;
-import cn.dancingsnow.neoecoae.api.ECOPatternInsertionResult;
 import cn.dancingsnow.neoecoae.api.IECOPatternStorage;
 import cn.dancingsnow.neoecoae.api.IECOPatternStorageService;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +22,7 @@ public final class NeoEcoApiCompat {
             return false;
         }
         IECOPatternStorage storage = service.getPatternStorage();
-        return storage != null && storage.insertPattern(pattern) == ECOPatternInsertionResult.INSERTED;
+        return storage != null && storage.insertPattern(pattern);
     }
 
     public static boolean isEcoPatternProvider(PatternContainer provider) {
