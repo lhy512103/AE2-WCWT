@@ -25,7 +25,4 @@ public final class PlusMappingClient {
         return new RecipeTypeMappingScreen(parent);
     }
 
-    public static void requestReturnLastPattern() {
-        PlusEncodingUpload.requestReturnLastPattern();
-    }
 }

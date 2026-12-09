@@ -8,7 +8,9 @@ import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.compat.ExtendedAePlusMatrixUploadCompat;
 import com.lhy.wcwt.compat.LightningTechCraftingUploadCompat;
 import com.lhy.wcwt.compat.NeoEcoApiCompat;
+import com.lhy.wcwt.compat.PatternDiskUploadCompat;
 import com.lhy.wcwt.compat.plus.PlusEncodingUpload;
+import com.lhy.wcwt.compat.plus.PlusPatternUploadApi;
 import com.lhy.wcwt.compat.plus.PlusPresence;
 import com.lhy.wcwt.config.WcwtServerConfig;
 import com.lhy.wcwt.network.PatternProviderListPacket;
@@ -48,6 +50,8 @@ final class WcwtPatternUploadTargets {
      * sorting needs every provider's terminal group, so the sorted view is only built once something asks for
      * it, and slot lookups go through an id map instead.
      */
+    private DiskUpload lastDiskUpload;
+
     private long cachedScanTick = Long.MIN_VALUE;
     @Nullable
     private List<PatternContainer> cachedScan;
@@ -166,12 +170,20 @@ final class WcwtPatternUploadTargets {
             return MatrixUploadResult.FAILURE;
         }
 
-        WcwtAutoUploadSystems systems = craftingUploadSystems(currentGrid, uploadStack, serverPlayer);
-        return systems.uploadIfUnique(() -> uploadToOnlyCraftingSystem(uploadStack, serverPlayer, currentGrid),
+        var diskMatrices = new ArrayList<PatternContainer>();
+        WcwtAutoUploadSystems systems = craftingUploadSystems(currentGrid, uploadStack, serverPlayer, diskMatrices);
+        DiskUpload previous = lastDiskUpload;
+        MatrixUploadResult result = systems.uploadIfUnique(
+                () -> uploadToOnlyCraftingSystem(uploadStack, serverPlayer, currentGrid, diskMatrices),
                 MatrixUploadResult.FAILURE, MatrixUploadResult.AMBIGUOUS);
+        if (result.state() == MatrixUploadState.UPLOADED && lastDiskUpload == previous) {
+            lastDiskUpload = null;
+        }
+        return result;
     }
 
-    private WcwtAutoUploadSystems craftingUploadSystems(IGrid currentGrid, ItemStack pattern, ServerPlayer player) {
+    private WcwtAutoUploadSystems craftingUploadSystems(IGrid currentGrid, ItemStack pattern, ServerPlayer player,
+                                                       List<PatternContainer> diskMatrices) {
         var systems = new WcwtAutoUploadSystems();
         boolean tianshuCrafting = false;
         try {
@@ -192,7 +204,7 @@ final class WcwtPatternUploadTargets {
                         continue;
                     }
                     var inventory = provider.getTerminalPatternInventory();
-                    if (inventory == null || inventory.size() == 0) {
+                    if (inventory == null || (inventory.size() == 0 && !PatternDiskUploadCompat.supports(inventory))) {
                         continue;
                     }
                     if (tianshuCrafting && activeProviders.contains(provider)) {
@@ -223,7 +235,15 @@ final class WcwtPatternUploadTargets {
                         systems.markUncertain();
                     }
                     try {
-                        systems.add(ExtendedAePlusMatrixUploadCompat.assemblerMatrixSystem(provider));
+                        Object matrix = ExtendedAePlusMatrixUploadCompat.assemblerMatrixSystem(provider);
+                        if (matrix != null && PatternDiskUploadCompat.supports(inventory)) {
+                            if (activeProviders.contains(provider)) {
+                                diskMatrices.add(provider);
+                                systems.add(matrix);
+                            }
+                        } else {
+                            systems.add(matrix);
+                        }
                     } catch (Throwable ignored) {
                         systems.markUncertain();
                     }
@@ -236,7 +256,7 @@ final class WcwtPatternUploadTargets {
     }
 
     private MatrixUploadResult uploadToOnlyCraftingSystem(ItemStack uploadStack, ServerPlayer serverPlayer,
-                                                          IGrid currentGrid) {
+                                                          IGrid currentGrid, List<PatternContainer> diskMatrices) {
         try {
             MatrixUploadResult tianshuUpload = uploadToTianshuCraftingArray(uploadStack, serverPlayer);
             if (tianshuUpload.state() != MatrixUploadState.FAILURE) {
@@ -255,6 +275,21 @@ final class WcwtPatternUploadTargets {
                 return findEcoUploadResult(uploadStack);
             }
         } catch (Throwable ignored) {
+        }
+        for (var provider : diskMatrices) {
+            var inventory = provider.getTerminalPatternInventory();
+            if (findMatchingPatternSlot(provider, uploadStack) >= 0) {
+                serverPlayer.sendSystemMessage(Component.translatable("extendedae_plus.message.matrix.duplicate"));
+                return duplicateResult(uploadStack);
+            }
+            if (PatternDiskUploadCompat.insert(inventory, uploadStack).isEmpty()) {
+                int slot = findMatchingPatternSlot(provider, uploadStack);
+                rememberDiskUpload(serverPlayer, provider, slot);
+                return MatrixUploadResult.uploaded(PatternProviderIds.idOf(provider), slot);
+            }
+        }
+        if (!diskMatrices.isEmpty()) {
+            return MatrixUploadResult.FAILURE;
         }
         try {
             if (assemblerMatrixContainsPattern(uploadStack)) {
@@ -283,19 +318,64 @@ final class WcwtPatternUploadTargets {
         }
         ItemStack uploadStack = PatternUploadMetadata.copyWithoutUploadData(encodedPattern);
         PlusEncodingUpload.UniqueUploadResult result = PlusEncodingUpload.uploadUniqueMatch(
-                serverPlayer, grid.get(), uploadStack, searchText, localizedProviderMatches);
+                serverPlayer, grid.get(), uploadStack, searchText, localizedProviderMatches, providers());
         if (DEBUG_PATTERN_UPLOAD) {
             WcwtMod.LOGGER.info("WCWT pattern upload debug: server unique upload query={}, status={}, providerName={}",
                     searchText, result.status(), result.providerName());
         }
         long providerId = -1L;
         int slot = -1;
-        if (result.uploaded()) {
+        if (result.diskProvider() != null) {
+            rememberDiskUpload(serverPlayer, result.diskProvider(), result.slot());
+            providerId = PatternProviderIds.idOf(result.diskProvider());
+            slot = result.slot();
+        } else if (result.uploaded()) {
+            lastDiskUpload = null;
             MatrixUploadResult located = findMatrixUploadResult(uploadStack);
             providerId = located.providerId();
             slot = result.slot() >= 0 ? result.slot() : located.slot();
         }
         return new UploadAttemptResult(result.status(), result.providerName(), providerId, slot);
+    }
+
+    private void rememberDiskUpload(ServerPlayer player, PatternContainer provider, int slot) {
+        var inventory = provider.getTerminalPatternInventory();
+        ItemStack pattern = inventory != null && slot >= 0 && slot < inventory.size()
+                ? inventory.getStackInSlot(slot).copy() : ItemStack.EMPTY;
+        lastDiskUpload = new DiskUpload(provider, inventory, slot, pattern);
+        // 作废旧的 EAE+ 撤回记录。盘行会移动，不能把它写成普通供应器的槽位记录。
+        try {
+            PlusPatternUploadApi.recordProviderUpload(player, Long.MIN_VALUE, provider, Integer.MAX_VALUE);
+        } catch (RuntimeException | LinkageError error) {
+            WcwtMod.LOGGER.debug("Could not clear the previous ExtendedAE Plus upload record", error);
+        }
+    }
+
+    boolean undoDiskUpload(ServerPlayer player) {
+        DiskUpload upload = lastDiskUpload;
+        if (upload == null) {
+            return false;
+        }
+        var provider = upload.provider();
+        var currentGrid = grid.get();
+        if (currentGrid != null && currentGrid.getActiveMachines(provider.getClass()).contains(provider)
+                && upload.inventory() != null && upload.slot() >= 0
+                && provider.getTerminalPatternInventory() == upload.inventory()
+                && !upload.pattern().isEmpty()
+                && upload.slot() < upload.inventory().size()
+                && ItemStack.matches(upload.inventory().getStackInSlot(upload.slot()), upload.pattern())) {
+            ItemStack extracted = upload.inventory().extractItem(upload.slot(), 1, false);
+            if (!extracted.isEmpty()) {
+                lastDiskUpload = null;
+                player.getInventory().placeItemBackInInventory(extracted, false);
+                return true;
+            }
+        }
+        player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.upload_failed"), true);
+        return true;
+    }
+
+    private record DiskUpload(PatternContainer provider, @Nullable InternalInventory inventory, int slot, ItemStack pattern) {
     }
 
     private List<PatternContainer> scanProviders() {
@@ -313,10 +393,11 @@ final class WcwtPatternUploadTargets {
             Class<? extends PatternContainer> containerClass = (Class<? extends PatternContainer>) machineClass;
             for (var container : currentGrid.getActiveMachines(containerClass)) {
                 if (container != null
-                        && container.isVisibleInTerminal()
-                        && container.getTerminalPatternInventory() != null
-                        && container.getTerminalPatternInventory().size() > 0) {
-                    providers.add(container);
+                        && container.isVisibleInTerminal()) {
+                    var inventory = container.getTerminalPatternInventory();
+                    if (inventory != null && (inventory.size() > 0 || PatternDiskUploadCompat.supports(inventory))) {
+                        providers.add(container);
+                    }
                 }
             }
         }

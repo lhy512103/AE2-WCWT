@@ -1150,7 +1150,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return active
                     && !stack.isEmpty()
                     && appeng.api.crafting.PatternDetailsHelper.isEncodedPattern(stack)
-                    && (isClientSide() || resolveInventory() != null);
+                    && (isClientSide() || canPlaceInProviderRow());
+        }
+
+        private boolean canPlaceInProviderRow() {
+            var inventory = resolveInventory();
+            return inventory != null && !com.lhy.wcwt.compat.PatternDiskUploadCompat.isDiskRow(inventory, providerSlot);
         }
 
         @Override
@@ -2392,6 +2397,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     /** Visible pattern providers in terminal order, scanned at most once per server tick. */
+    public boolean undoDiskPatternUpload(ServerPlayer player) {
+        return uploadTargets.undoDiskUpload(player);
+    }
+
     public List<PatternContainer> getPatternProviders() {
         return uploadTargets.providers();
     }

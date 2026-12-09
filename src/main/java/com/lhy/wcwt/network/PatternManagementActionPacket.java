@@ -6,6 +6,7 @@ import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import appeng.util.inv.FilteredInternalInventory;
 import appeng.util.inv.filter.IAEItemFilter;
 import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.compat.PatternDiskUploadCompat;
 import com.lhy.wcwt.compat.JecSearchCompat;
 import com.lhy.wcwt.helpers.WcwtRemoteMenuAccess;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
@@ -118,6 +119,11 @@ public record PatternManagementActionPacket(Action action,
                             quickInsertEncodedPattern(player, packet.providerId, packet.cacheSlot, packet.searchText);
                         }
                     }
+                    case UNDO_LAST_UPLOAD -> {
+                        if (!menu.undoDiskPatternUpload(player)) {
+                            com.lhy.wcwt.compat.plus.PlusEncodingUpload.handleReturnLastPattern(context);
+                        }
+                    }
                     case ADD_MAPPING, RELOAD_MAPPING, DELETE_MAPPING -> {
                         return;
                     }
@@ -164,6 +170,12 @@ public record PatternManagementActionPacket(Action action,
 
         ItemStack toPlace = carried.copy();
         toPlace.setCount(1);
+        if (PatternDiskUploadCompat.isDiskRow(inv, providerSlot)) {
+            if (slotStack.isEmpty() && PatternDiskUploadCompat.insert(inv, toPlace).isEmpty()) {
+                player.containerMenu.setCarried(carried.copyWithCount(carried.getCount() - 1));
+            }
+            return;
+        }
         if (slotStack.isEmpty()) {
             inv.setItemDirect(providerSlot, toPlace);
             carried.shrink(1);
@@ -522,6 +534,9 @@ public record PatternManagementActionPacket(Action action,
         if (inv == null || pattern.isEmpty()) {
             return pattern;
         }
+        if (PatternDiskUploadCompat.supports(inv)) {
+            return PatternDiskUploadCompat.insert(inv, pattern);
+        }
         var filtered = new FilteredInternalInventory(inv, new EncodedPatternFilter());
         return filtered.addItems(pattern.copy());
     }
@@ -628,7 +643,8 @@ public record PatternManagementActionPacket(Action action,
         QUICK_INSERT_FIRST_PROVIDER,
         ADD_MAPPING,
         RELOAD_MAPPING,
-        DELETE_MAPPING
+        DELETE_MAPPING,
+        UNDO_LAST_UPLOAD
     }
 
     private static class EncodedPatternFilter implements IAEItemFilter {

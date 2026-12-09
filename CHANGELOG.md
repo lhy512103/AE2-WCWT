@@ -7,12 +7,14 @@
 1. Fixed: Reopening the terminal with Amount sorting no longer crashes on Neo ECO AE Extension versions that use Computatio amounts.
 2. Fixed: Encoded patterns can be taken from and placed back into pattern provider slots in the pattern management panel.
 3. Updated: The Drive Card item texture has been updated.
+4. Added: Pattern upload support for AE2 Pattern Disk providers.
 
 ### 中文
 
 1. 修复：使用 Computatio 数量接口的 Neo ECO AE Extension 版本中，按数量排序时重开终端会崩溃。
 2. 修复：恢复样板管理区供应器槽的编码样板存取。
 3. 更新：驱动器卡物品贴图。
+4. 新增：支持向 AE2 Pattern Disk 的磁盘供应器上传样板。
 
 ## v1.4.0
 

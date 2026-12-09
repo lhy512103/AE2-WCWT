@@ -4,6 +4,7 @@ import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.inventories.InternalInventory;
 import appeng.helpers.patternprovider.PatternContainer;
 import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.compat.PatternDiskUploadCompat;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
 import com.lhy.wcwt.config.WcwtServerConfig;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
@@ -282,7 +283,7 @@ public record PatternProviderListPacket(List<Entry> entries, String resolvedSear
                     continue;
                 }
                 InternalInventory inv = container.getTerminalPatternInventory();
-                if (inv == null || inv.size() <= 0) {
+                if (inv == null || (inv.size() == 0 && !PatternDiskUploadCompat.supports(inv))) {
                     continue;
                 }
                 if (container.getTerminalGroup() == null) {
