@@ -2,15 +2,21 @@ package com.lhy.wcwt.gametest.client;
 
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
+import appeng.client.gui.me.common.MEStorageScreen;
 import appeng.core.definitions.AEItems;
 import appeng.items.tools.powered.WirelessTerminalItem;
+import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
+import com.lhy.wcwt.config.WcwtClientConfig;
 import com.lhy.wcwt.gametest.TestNetwork;
 import com.lhy.wcwt.gametest.TestPlayer;
 import com.lhy.wcwt.gametest.WcwtGameTestMod;
 import com.lhy.wcwt.helpers.WirelessComprehensiveWorkTerminalMenuHost;
 import com.lhy.wcwt.init.ModComponents;
 import com.lhy.wcwt.init.ModItems;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
+import com.lhy.wcwt.menu.WcwtSlotSemantics;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.mojang.logging.LogUtils;
 import com.sun.management.ThreadMXBean;
 import net.minecraft.client.Minecraft;
@@ -24,6 +30,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
@@ -41,6 +48,7 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -53,6 +61,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -68,7 +77,13 @@ public final class ClientBenchmark {
     private static final int MEASURE_TICKS = 100;
     private static final BlockPos ORIGIN = new BlockPos(0, 80, 0);
 
-    private record Scene(String name, Consumer<ServerPlayer> prepare) {
+    /** @param arrange changes the open terminal on the server before it is measured */
+    private record Scene(String name, Consumer<ServerPlayer> prepare,
+                         Consumer<WirelessComprehensiveWorkTerminalMenu> arrange) {
+        private Scene(String name, Consumer<ServerPlayer> prepare) {
+            this(name, prepare, menu -> {
+            });
+        }
     }
 
     private static final List<Scene> SCENES = List.of(
@@ -77,10 +92,39 @@ public final class ClientBenchmark {
             new Scene("collapsed", player -> terminal(player, true, ExtendedUIType.NONE)),
             new Scene("expanded", player -> terminal(player, false, ExtendedUIType.NONE)),
             new Scene("expanded-drive", player -> terminal(player, false, ExtendedUIType.DRIVE)),
-            new Scene("expanded-toolkit", player -> terminal(player, false, ExtendedUIType.TOOLKIT)),
+            new Scene("expanded-toolkit", player -> terminal(player, false, ExtendedUIType.TOOLKIT), menu -> {
+                var toolkit = menu.getSlots(WcwtSlotSemantics.WCWT_TOOLKIT);
+                for (int i = 0; i < toolkit.size(); i += 3) {
+                    toolkit.get(i).set(new ItemStack(Items.IRON_PICKAXE));
+                    menu.setToolkitMemorySlot(i, i % 2 == 0);
+                }
+                for (int i = 0; i < toolkit.size(); i += 12) {
+                    toolkit.get(i).set(ItemStack.EMPTY);
+                }
+            }),
+            new Scene("expanded-toolkit-area", player -> terminal(player, false, ExtendedUIType.TOOLKIT),
+                    menu -> WcwtClientConfig.EXPAND_TOOLKIT_IN_MANAGEMENT_AREA.set(true)),
+            new Scene("expanded-toolbox", player -> {
+                terminal(player, false, ExtendedUIType.TOOL_SLOTS_BOX);
+                player.getInventory().setItem(10, AEItems.NETWORK_TOOL.stack());
+            }, menu -> WcwtClientConfig.EXPAND_TOOLKIT_IN_MANAGEMENT_AREA.set(false)),
             new Scene("expanded-curios", player -> terminal(player, false, ExtendedUIType.CURIOS)),
             new Scene("expanded-cosmetic", player -> terminal(player, false, ExtendedUIType.COSMETIC_ARMOR)),
             new Scene("expanded-advanced", player -> terminal(player, false, ExtendedUIType.ADVANCED_CODING)),
+            new Scene("processing", player -> terminal(player, true, ExtendedUIType.NONE), menu -> {
+                menu.setPatternEncodingMode(EncodingMode.PROCESSING);
+                menu.setManualWorkspaceMode(ManualWorkspaceMode.ANVIL);
+            }),
+            new Scene("smithing", player -> terminal(player, true, ExtendedUIType.NONE), menu -> {
+                menu.setPatternEncodingMode(EncodingMode.SMITHING_TABLE);
+                menu.setManualWorkspaceMode(ManualWorkspaceMode.SMITHING);
+            }),
+            new Scene("stonecutting", player -> terminal(player, false, ExtendedUIType.NONE), menu -> {
+                menu.setPatternEncodingMode(EncodingMode.STONECUTTING);
+                menu.setManualWorkspaceMode(ManualWorkspaceMode.STONECUTTER);
+                menu.getSlots(WcwtSlotSemantics.WCWT_PATTERN_STONECUTTING_INPUT).getFirst().set(new ItemStack(Items.STONE));
+                menu.getSlots(WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT).getFirst().set(new ItemStack(Items.STONE));
+            }),
             // Every way an item can be drawn, to compare the item grids of both terminals pixel by pixel.
             new Scene("variety-ae2", player -> {
                 addSpecialItems(player);
@@ -184,7 +228,7 @@ public final class ClientBenchmark {
         var built = TestNetwork.build(level, ORIGIN, (ITEM_TYPES + 629) / 630, 300);
         built.fillPatterns(built.fillWithDistinctItems(ITEM_TYPES));
         network = built;
-        level.getServer().tell(new net.minecraft.server.TickTask(level.getServer().getTickCount() + 60,
+        level.getServer().tell(new TickTask(level.getServer().getTickCount() + 60,
                 () -> ready = true));
     }
 
@@ -215,6 +259,12 @@ public final class ClientBenchmark {
             if (open) {
                 opened = true;
                 sceneTicks = 0;
+                if (mc.player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu) {
+                    var arrange = SCENES.get(scene).arrange();
+                    mc.getSingleplayerServer().execute(() -> arrange.accept(
+                            (WirelessComprehensiveWorkTerminalMenu) mc.getSingleplayerServer().getPlayerList()
+                                    .getPlayer(mc.player.getUUID()).containerMenu));
+                }
             } else if (++openAttempts % 20 == 10) {
                 if (openAttempts > 400) {
                     throw new IllegalStateException("Scene did not open: " + SCENES.get(scene).name());
@@ -233,7 +283,7 @@ public final class ClientBenchmark {
         }
     }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void beforeRender(ScreenEvent.Render.Pre event) {
         if (ENABLED) {
             frameStart = System.nanoTime();
@@ -250,7 +300,7 @@ public final class ClientBenchmark {
         }
     }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void afterRender(ScreenEvent.Render.Post event) {
         if (ENABLED && opened && sceneTicks >= SETTLE_TICKS && frames < samples.length) {
             samples[frames++] = System.nanoTime() - frameStart;
@@ -261,7 +311,7 @@ public final class ClientBenchmark {
             tracing = false;
             traced = true;
             DrawCalls.stopTrace().entrySet().stream()
-                    .sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(25)
+                    .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(25)
                     .forEach(entry -> LOGGER.info("DRAWCALLS {} {} {}", SCENES.get(scene).name(), entry.getValue(),
                             entry.getKey()));
         }
@@ -287,7 +337,7 @@ public final class ClientBenchmark {
             LOGGER.warn("Could not save the screenshot of {}", name, failure);
         }
         if (name.equals("ae2-crafting-terminal") || name.equals("collapsed")) {
-            RepoUpdates.run(name, (appeng.client.gui.me.common.MEStorageScreen<?>) mc.screen);
+            RepoUpdates.run(name, (MEStorageScreen<?>) mc.screen);
         }
     }
 
@@ -343,6 +393,17 @@ public final class ClientBenchmark {
         var terminal = TestPlayer.linked(item, network.accessPoint());
         terminal.set(ModComponents.TERMINAL_COLLAPSED.get(), collapsed);
         TestPlayer.install(terminal, new ItemStack(ModItems.DRIVE_CARD.get()));
+        var card = switch (panel) {
+            case ADVANCED_CODING -> ModItems.ADVANCED_CODING_CARD;
+            case COSMETIC_ARMOR -> ModItems.COSMETIC_ARMOR_CARD;
+            case CURIOS -> ModItems.CURIOS_CARD;
+            case TOOL_SLOTS_BOX -> ModItems.TOOL_SLOTS_BOX_CARD;
+            case TOOLKIT -> ModItems.TOOLKIT_CARD;
+            default -> null;
+        };
+        if (card != null) {
+            TestPlayer.install(terminal, new ItemStack(card.get()));
+        }
         give(player, terminal);
         WirelessComprehensiveWorkTerminalMenuHost.setPendingExtendedUi(player, panel);
     }
