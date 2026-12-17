@@ -8,12 +8,13 @@ import appeng.client.gui.me.common.Repo;
 import appeng.client.gui.widgets.ISortSource;
 import appeng.menu.me.common.GridInventoryEntry;
 import com.google.common.collect.BiMap;
+import com.lhy.wcwt.client.IncrementalRepoView;
+import com.lhy.wcwt.client.RepoChanges;
 import com.lhy.wcwt.client.WcwtFavorites;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
 import com.lhy.wcwt.compat.NeoEcoStorageSort;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,21 +25,31 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * AE2 filters and sorts the whole item list again for every update from the server, which is every tick in a busy
+ * network. In the terminal of this mod only the changed entries are moved.
+ */
 @Mixin(value = Repo.class, remap = false)
-public abstract class WcwtStorageRepoMixin {
+public abstract class WcwtStorageRepoMixin implements RepoChanges {
     @Shadow @Final private BiMap<Long, GridInventoryEntry> entries;
     @Shadow @Final private ArrayList<GridInventoryEntry> view;
     @Shadow @Final private ArrayList<GridInventoryEntry> pinnedRow;
     @Shadow @Final private ISortSource sortSrc;
+    @Shadow private Runnable updateViewListener;
 
     @Shadow
     private void handleUpdate(GridInventoryEntry entry) {
+        throw new AssertionError();
+    }
+
+    @Shadow
+    private void addEntriesToView(Collection<GridInventoryEntry> entries) {
         throw new AssertionError();
     }
 
@@ -47,16 +58,22 @@ public abstract class WcwtStorageRepoMixin {
         throw new AssertionError();
     }
 
-    @Unique private static final int WCWT_HIDDEN = -1;
-    @Unique private Long2IntOpenHashMap wcwt$positions;
+    @Unique private IncrementalRepoView wcwt$incrementalView;
     @Unique private Map<AEKey, Instant> wcwt$viewPins = Map.of();
     @Unique private int wcwt$viewRowSize;
+    @Unique private long wcwt$version;
+
+    @Override
+    public long wcwt$contentVersion() {
+        return wcwt$version;
+    }
 
     @Inject(method = {"updateView", "clear"}, at = @At("RETURN"), remap = false)
-    private void wcwt$invalidateViewPositions(CallbackInfo ci) {
+    private void wcwt$viewWasRebuilt(CallbackInfo ci) {
+        wcwt$version++;
         if (sortSrc instanceof WirelessComprehensiveWorkTerminalScreen) {
             // The update listener has already applied the favorite order.
-            wcwt$positions = null;
+            wcwt$incrementalView = null;
             wcwt$viewPins = wcwt$currentPins();
             wcwt$viewRowSize = ((Repo) (Object) this).getRowSize();
         }
@@ -82,115 +99,101 @@ public abstract class WcwtStorageRepoMixin {
     }
 
     @Inject(method = "handleUpdate(ZLjava/util/List;)V", at = @At("HEAD"), cancellable = true, remap = false)
-    private void wcwt$applyQuantityUpdates(boolean fullUpdate, List<GridInventoryEntry> changes, CallbackInfo ci) {
+    private void wcwt$moveChangedEntries(boolean fullUpdate, List<GridInventoryEntry> changes, CallbackInfo ci) {
+        wcwt$version++;
         Repo repo = (Repo) (Object) this;
         if (fullUpdate || !(sortSrc instanceof WirelessComprehensiveWorkTerminalScreen)
                 || repo.isPaused() || !repo.isEnabled() || repo.getRowSize() != wcwt$viewRowSize
+                // Sorting everything is cheaper when most of it changes.
+                || changes.size() > 64 + view.size() / 4
                 || !wcwt$viewPins.equals(wcwt$currentPins())) {
             return;
         }
+        boolean onlyAmounts = true;
         for (var change : changes) {
             var previous = entries.get(change.getSerial());
-            if (previous == null || change.getWhat() != null || !change.isMeaningful()
-                    || change.isCraftable() != previous.isCraftable()
-                    || (change.getStoredAmount() == 0) != (previous.getStoredAmount() == 0)) {
+            if (previous == null && change.getWhat() == null) {
                 return;
             }
+            onlyAmounts &= previous != null && change.getWhat() == null && change.isMeaningful()
+                    && change.isCraftable() == previous.isCraftable()
+                    && (change.getStoredAmount() == 0) == (previous.getStoredAmount() == 0);
+        }
+        if (!onlyAmounts && !wcwt$viewPins.isEmpty()) {
+            return;
         }
 
-        if (wcwt$positions == null) {
-            var positions = new Long2IntOpenHashMap(view.size() + pinnedRow.size());
-            positions.defaultReturnValue(WCWT_HIDDEN);
-            for (int i = 0; i < view.size(); i++) {
-                positions.put(view.get(i).getSerial(), i);
-            }
-            for (int i = 0; i < pinnedRow.size(); i++) {
-                positions.put(pinnedRow.get(i).getSerial(), -i - 2);
-            }
-            wcwt$positions = positions;
+        if (wcwt$incrementalView == null) {
+            wcwt$incrementalView = new IncrementalRepoView(view, entries.keySet());
         }
-
-        // Keep AE2's canonical entries and ingredient lookup in sync with the displayed rows.
+        var changed = new ArrayList<Long>(changes.size());
         for (var change : changes) {
+            // Keeps AE2's own entries and ingredient lookup in sync with the displayed rows.
             handleUpdate(change);
+            changed.add(change.getSerial());
         }
-        Comparator<GridInventoryEntry> amountOrder = null;
-        boolean resort = false;
-        if (sortSrc.getSortBy() == SortOrder.AMOUNT) {
-            amountOrder = wcwt$visibleAmountOrder();
-            resort = !wcwt$keepsAmountOrder(changes, amountOrder);
-        }
-        for (var change : changes) {
-            int index = wcwt$positions.get(change.getSerial());
-            if (index >= 0) {
-                view.set(index, entries.get(change.getSerial()));
-            } else if (index < WCWT_HIDDEN) {
-                pinnedRow.set(-index - 2, entries.get(change.getSerial()));
-            }
-        }
-        if (resort) {
-            // TimSort can reuse the already ordered runs; filters and the pinned row are still valid.
-            view.sort(amountOrder);
-            if (wcwt$hasAmountTies(changes, amountOrder)) {
-                // AE2 breaks ties in canonical entry order, which can differ from the old amount order.
-                repo.updateView();
-            }
-            wcwt$positions = null;
+        var visible = onlyAmounts ? wcwt$stillVisible(changed) : wcwt$filter(changed);
+        var sortOrder = sortSrc.getSortBy();
+        wcwt$incrementalView.update(changed, visible, wcwt$viewOrder(sortOrder),
+                sortOrder == SortOrder.NAME || sortOrder == SortOrder.MOD);
+        if (onlyAmounts) {
+            wcwt$updatePinnedRow();
+        } else if (updateViewListener != null) {
+            updateViewListener.run();
         }
         ci.cancel();
     }
 
+    /** Amounts that change do not show or hide anything, as long as they do not change from or to zero. */
     @Unique
-    private Comparator<GridInventoryEntry> wcwt$visibleAmountOrder() {
-        // This is also the comparator overridden by ECO for counts larger than a long.
+    private List<GridInventoryEntry> wcwt$stillVisible(List<Long> changed) {
+        var visible = new ArrayList<GridInventoryEntry>(changed.size());
+        for (var serial : changed) {
+            if (wcwt$incrementalView.isShown(serial)) {
+                visible.add(entries.get(serial));
+            }
+        }
+        return visible;
+    }
+
+    /** Lets AE2 apply its filters, which other mods may have extended. It appends what passes to the view. */
+    @Unique
+    private List<GridInventoryEntry> wcwt$filter(List<Long> changed) {
+        var present = new ArrayList<GridInventoryEntry>(changed.size());
+        for (var serial : changed) {
+            var entry = entries.get(serial);
+            if (entry != null) {
+                present.add(entry);
+            }
+        }
+        int size = view.size();
+        addEntriesToView(present);
+        var added = view.subList(size, view.size());
+        var visible = new ArrayList<>(added);
+        added.clear();
+        return visible;
+    }
+
+    @Unique
+    private void wcwt$updatePinnedRow() {
+        for (int i = 0; i < pinnedRow.size(); i++) {
+            var current = entries.get(pinnedRow.get(i).getSerial());
+            if (current != null) {
+                pinnedRow.set(i, current);
+            }
+        }
+    }
+
+    @Unique
+    private Comparator<? super GridInventoryEntry> wcwt$viewOrder(SortOrder sortOrder) {
         var direction = sortSrc.getSortDir();
-        var comparator = wcwt$amountComparator(SortOrder.AMOUNT, direction,
-                getComparator(SortOrder.AMOUNT, direction));
+        // This is also the comparator overridden by ECO for counts larger than a long.
+        var comparator = wcwt$amountComparator(sortOrder, direction, getComparator(sortOrder, direction));
         if (WcwtFavorites.isEnabled() && !WcwtFavorites.isEmpty()) {
             return Comparator.<GridInventoryEntry, Boolean>comparing(entry -> !WcwtFavorites.isFavorited(entry.getWhat()))
                     .thenComparing(comparator);
         }
-        return comparator::compare;
-    }
-
-    @Unique
-    private boolean wcwt$keepsAmountOrder(List<GridInventoryEntry> changes,
-            Comparator<GridInventoryEntry> comparator) {
-        for (var change : changes) {
-            int index = wcwt$positions.get(change.getSerial());
-            if (index < 0) {
-                continue;
-            }
-            var updated = entries.get(change.getSerial());
-            if (comparator.compare(view.get(index), updated) == 0) {
-                continue;
-            }
-            // Ties may require AE2's original stable order, so rebuild when a quantity enters one.
-            if (index > 0 && comparator.compare(entries.get(view.get(index - 1).getSerial()), updated) >= 0) {
-                return false;
-            }
-            if (index + 1 < view.size()
-                    && comparator.compare(updated, entries.get(view.get(index + 1).getSerial())) >= 0) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    @Unique
-    private boolean wcwt$hasAmountTies(List<GridInventoryEntry> changes, Comparator<GridInventoryEntry> comparator) {
-        for (var change : changes) {
-            if (wcwt$positions.get(change.getSerial()) < 0) {
-                continue;
-            }
-            var entry = entries.get(change.getSerial());
-            int index = Collections.binarySearch(view, entry, comparator);
-            if ((index > 0 && comparator.compare(view.get(index - 1), entry) == 0)
-                    || (index + 1 < view.size() && comparator.compare(view.get(index + 1), entry) == 0)) {
-                return true;
-            }
-        }
-        return false;
+        return comparator;
     }
 
     @Unique

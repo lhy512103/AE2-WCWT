@@ -19,6 +19,8 @@
 13. Fixed: The practice room can no longer be entered during a fight or rebuilt without a pause, and does not heal the player.
 14. Fixed: The server now checks that the terminal has the upgrade card for an extended panel before it opens the panel.
 15. Fixed: Manual crafting with substitution lost containers such as empty bottles in recipes smaller than 3x3.
+16. Optimized: Storage updates only move the changed entries of the item list instead of filtering and sorting all of it.
+17. Optimized: Recipe previews in JEI and EMI share one index of the stored items and no longer search the whole network.
 
 ### 中文
 
@@ -37,6 +39,8 @@
 13. 修复：战斗中可进入练习室脱战、练习室可被无间隔重建、离开后生命值被回满。
 14. 修复：未安装对应升级卡时，服务端仍会打开扩展面板。
 15. 修复：开启替代后手动合成小于 3x3 的配方时，空瓶等返还物品会丢失。
+16. 优化：仓库更新时只移动物品列表中变动的条目，不再整表过滤和排序。
+17. 优化：JEI 与 EMI 的配方预览共用一份库存索引，不再逐个遍历全网物品。
 
 ## v1.4.1
 

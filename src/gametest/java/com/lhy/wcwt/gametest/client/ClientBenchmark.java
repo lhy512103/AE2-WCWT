@@ -286,6 +286,9 @@ public final class ClientBenchmark {
         } catch (Exception failure) {
             LOGGER.warn("Could not save the screenshot of {}", name, failure);
         }
+        if (name.equals("ae2-crafting-terminal") || name.equals("collapsed")) {
+            RepoUpdates.run(name, (appeng.client.gui.me.common.MEStorageScreen<?>) mc.screen);
+        }
     }
 
     private static void finish(Minecraft mc) {

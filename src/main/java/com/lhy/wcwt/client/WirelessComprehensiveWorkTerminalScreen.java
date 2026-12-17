@@ -557,6 +557,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private @Nullable Slot lastAeNetworkToolkitDoubleClickSlot;
     private long lastAeNetworkToolkitDoubleClickMs;
     private final Set<AEKey> craftableIndicatorKeys = new HashSet<>();
+    private boolean craftableIndicatorsChanged = true;
     private ItemStack lastEncodedPatternForUploadSync = ItemStack.EMPTY;
     private @Nullable String lastEncodedPatternUploadSearchText;
     private boolean attemptedRestoreManagementToolkitOpenState;
@@ -668,7 +669,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         toolkitScrollbar.setCaptureMouseWheel(false);
         syncPatternManagementSettingsFromMenu();
         prewarmKeyTypeSelectionScreenHeight();
-        rebuildCraftableIndicatorCache();
+        craftableIndicatorsChanged = true;
 
         // 以下所有 widgets.add() 必须在构造函数中完成，确保 populateScreen() 在 init() 中运行时
         // compositeWidgets 已有内容，才能被正确定位显示。（AE2 的约定：composite widget 在构造函数注册）
@@ -1262,7 +1263,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         super.init();
         refreshPatternManagementLayout();
         relayoutPatternManagementTextFields();
-        rebuildCraftableIndicatorCache();
+        craftableIndicatorsChanged = true;
         syncRepoRowSize();
         clearCraftingGridButton = resolveWidgetById("clearCraftingGrid");
         clearToPlayerInvButton = resolveWidgetById("clearToPlayerInv");
@@ -1373,7 +1374,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         repo.setUpdateViewListener(() -> {
             rebuildFavoriteRepoView();
             invokeMeStorageUpdateScrollbar();
-            rebuildCraftableIndicatorCache();
+            craftableIndicatorsChanged = true;
         });
     }
 
@@ -1458,17 +1459,19 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 .ifPresent(method -> WcwtReflect.run(this, method));
     }
 
-    private void rebuildCraftableIndicatorCache() {
-        craftableIndicatorKeys.clear();
-        if (!repo.isEnabled()) {
-            return;
-        }
-
-        for (var entry : repo.getAllEntries()) {
-            if (entry.isCraftable()) {
-                craftableIndicatorKeys.add(entry.getWhat());
+    private Set<AEKey> craftableIndicatorKeys() {
+        if (craftableIndicatorsChanged) {
+            craftableIndicatorsChanged = false;
+            craftableIndicatorKeys.clear();
+            if (repo.isEnabled()) {
+                for (var entry : repo.getAllEntries()) {
+                    if (entry.isCraftable()) {
+                        craftableIndicatorKeys.add(entry.getWhat());
+                    }
+                }
             }
         }
+        return craftableIndicatorKeys;
     }
 
     /** 扩展UI按钮每次 init() 重新注册（因为 addRenderableWidget 会被 clearWidgets() 清空）。*/
@@ -1646,7 +1649,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (!repoEntries.isEmpty()) {
             this.repo.setEnabled(menu.getLinkStatus().connected());
             this.repo.handleUpdate(true, repoEntries);
-            rebuildCraftableIndicatorCache();
+            craftableIndicatorsChanged = true;
         }
         rebuildPatternManagementRows();
     }
@@ -4574,7 +4577,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private boolean shouldShowCraftableIndicatorForSlot(Slot slot) {
-        if (!slot.isActive() || craftableIndicatorKeys.isEmpty()) {
+        if (!slot.isActive() || craftableIndicatorKeys().isEmpty()) {
             return false;
         }
 
@@ -4589,7 +4592,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
 
         var slotContent = GenericStack.fromItemStack(slot.getItem());
-        return slotContent != null && craftableIndicatorKeys.contains(slotContent.what());
+        return slotContent != null && craftableIndicatorKeys().contains(slotContent.what());
     }
 
     private void renderResonatingStorageSlot(GuiGraphics guiGraphics, Slot slot) {
