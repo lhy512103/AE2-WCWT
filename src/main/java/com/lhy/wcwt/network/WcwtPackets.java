@@ -11,10 +11,15 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  */
 @EventBusSubscriber(modid = WcwtMod.MOD_ID)
 public class WcwtPackets {
-    
+    /**
+     * Has to change whenever the content of a packet changes. The game then refuses to connect a client and a server
+     * that do not understand each other, instead of disconnecting the player when the first such packet arrives.
+     */
+    private static final String PROTOCOL_VERSION = "2";
+
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar(WcwtMod.MOD_ID);
+        PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
         registrar.playToServer(WcwtPracticePacket.Request.TYPE, WcwtPracticePacket.Request.CODEC,
                 WcwtPracticePacket.Request::handle);
         registrar.playToClient(WcwtPracticePacket.State.TYPE, WcwtPracticePacket.State.CODEC,

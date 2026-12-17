@@ -49,6 +49,7 @@
 43. Added: All buttons of the extended panels show a tooltip, including the one that closes a panel.
 44. Optimized: Dragging an ingredient from JEI or EMI only highlights the cell filter slots that accept it.
 45. Fixed: Ignoring components could not be switched off again for an item of an overload pattern of AE2 Lightning Tech.
+46. Updated: Client and server both need v1.5.0 because the synchronization changed, and an older version on one side is now refused when connecting instead of failing in the terminal.
 
 ### 中文
 
@@ -97,6 +98,7 @@
 43. 新增：扩展面板的全部按钮显示提示文字，包括返回按钮。
 44. 优化：从 JEI 或 EMI 拖动材料时，只高亮可接受该材料的元件配置格。
 45. 修复：AE2 Lightning Tech 过载样板的忽略组件开启后无法关闭。
+46. 更新：同步格式有变，客户端和服务端都需要 v1.5.0，版本不一致时在连接阶段就会提示。
 
 ## v1.4.1
 
