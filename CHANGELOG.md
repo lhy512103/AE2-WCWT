@@ -6,11 +6,13 @@
 
 1. Optimized: The terminal compares the network inventory only when it has been rescanned, which removes most of the server time an open terminal costs on large networks.
 2. Draw the items and amounts of the network slots together, which more than halves the draw calls of the terminal.
+3. Draw the list of the drive panel layer by layer and read the state of each storage cell once per tick instead of several times per frame.
 
 ### 中文
 
 1. 优化：终端仓库同步，库存未变时不再逐 tick 整库复制与比对。
 2. 优化：网络物品区合批绘制，绘制调用减少一半以上
+3. 优化：驱动器面板分层合批绘制，存储元件状态每刻只读取一次
 
 ## v1.4.1
 
