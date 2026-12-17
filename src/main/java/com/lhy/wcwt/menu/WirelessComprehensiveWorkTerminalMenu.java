@@ -2237,9 +2237,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     private boolean isDrivePanelOpen() {
-        return menuHost != null
-                && menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.DRIVE
-                && menuHost.getUpgrades().isInstalled(com.lhy.wcwt.init.ModItems.DRIVE_CARD.get());
+        return menuHost != null && menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.DRIVE;
     }
 
     private boolean shouldRunInventorySync() {

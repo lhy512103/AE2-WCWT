@@ -1,8 +1,6 @@
 {
   "pack.wcwt.dark_ae_ui": "WCWT Dark AE-UI Textures (by fish_dan_)",
   "gui.wcwt.wireless_settings.other_settings_title": "Other Settings",
-  "gui.wcwt.processing_merge": "Merge inputs",
-  "gui.wcwt.processing_merge.desc": "Combine identical inputs into one slot",
   "gui.wcwt.processing_merge.on": "Merge: ON",
   "gui.wcwt.processing_merge.off": "Merge: OFF",
   "gui.wcwt.processing_merge.desc.on": "Combine identical inputs into one slot",

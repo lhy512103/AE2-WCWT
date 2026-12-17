@@ -1,8 +1,6 @@
 {
   "pack.wcwt.dark_ae_ui": "Тёмные текстуры AE-UI для WCWT (автор: fish_dan_)",
   "gui.wcwt.wireless_settings.other_settings_title": "Прочие настройки",
-  "gui.wcwt.processing_merge": "Объединять входы",
-  "gui.wcwt.processing_merge.desc": "Объединять одинаковые входы в один слот",
   "gui.wcwt.processing_merge.on": "Объединение: ВКЛ",
   "gui.wcwt.processing_merge.off": "Объединение: ВЫКЛ",
   "gui.wcwt.processing_merge.desc.on": "Объединять одинаковые входы в один слот",

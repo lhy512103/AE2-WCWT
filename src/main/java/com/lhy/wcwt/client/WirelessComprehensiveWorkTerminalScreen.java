@@ -3821,24 +3821,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private boolean isExtendedUiCardInstalledUncached(IExtendedUIHost.ExtendedUIType type) {
         var host = menu.getMenuHost();
-        if (host == null) {
-            return false;
-        }
-        var card = switch (type) {
-            case ADVANCED_CODING -> com.lhy.wcwt.init.ModItems.ADVANCED_CODING_CARD.get();
-            case COSMETIC_ARMOR -> com.lhy.wcwt.init.ModItems.COSMETIC_ARMOR_CARD.get();
-            case CURIOS -> com.lhy.wcwt.init.ModItems.CURIOS_CARD.get();
-            case TOOL_SLOTS_BOX -> com.lhy.wcwt.init.ModItems.TOOL_SLOTS_BOX_CARD.get();
-            case TOOLKIT -> com.lhy.wcwt.init.ModItems.TOOLKIT_CARD.get();
-            case RESONATING_LIGHTNING_PATTERN_CODING ->
-                    com.lhy.wcwt.init.ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD.get();
-            case DRIVE -> com.lhy.wcwt.init.ModItems.DRIVE_CARD.get();
-            case NONE -> null;
-        };
-        if (card == null) {
-            return false;
-        }
-        return host.getUpgrades().isInstalled(card);
+        return host != null && type != IExtendedUIHost.ExtendedUIType.NONE && host.isExtendedUiInstalled(type);
     }
 
     private List<PatternProviderSearchEntry> sortedPatternProviders() {

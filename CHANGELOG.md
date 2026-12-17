@@ -17,6 +17,7 @@
 11. Fixed: A pattern could end up both uploaded and in the terminal if an integration failed after the upload.
 12. Fixed: Items in Curios slots could be lost in the practice room or carried out of it.
 13. Fixed: The practice room can no longer be entered during a fight or rebuilt without a pause, and does not heal the player.
+14. Fixed: The server now checks that the terminal has the upgrade card for an extended panel before it opens the panel.
 
 ### 中文
 
@@ -33,6 +34,7 @@
 11. 修复：上传后联动出错时，样板可能既已上传又留在终端内。
 12. 修复：练习室中 Curios 饰品栏物品可能丢失或被带出。
 13. 修复：战斗中可进入练习室脱战、练习室可被无间隔重建、离开后生命值被回满。
+14. 修复：未安装对应升级卡时，服务端仍会打开扩展面板。
 
 ## v1.4.1
 

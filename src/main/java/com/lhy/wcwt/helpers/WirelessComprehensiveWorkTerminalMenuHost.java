@@ -52,6 +52,7 @@ import appeng.me.cluster.implementations.QuantumCluster;
 import appeng.me.storage.NullInventory;
 import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.init.ModComponents;
+import com.lhy.wcwt.init.ModItems;
 import de.mari_023.ae2wtlib.api.AE2wtlibAPI;
 import de.mari_023.ae2wtlib.api.results.ActionHostResult;
 import de.mari_023.ae2wtlib.api.results.LongResult;
@@ -645,7 +646,27 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
             pendingExtendedUiConsumed = true;
             currentExtendedUI = consumePendingExtendedUi(getPlayer());
         }
+        // The client follows the server here: its copy of the upgrades may arrive later than the open panel.
+        if (!getPlayer().level().isClientSide() && !isExtendedUiInstalled(currentExtendedUI)) {
+            currentExtendedUI = ExtendedUIType.NONE;
+            clearSelection();
+        }
         return currentExtendedUI;
+    }
+
+    /** Whether the terminal has the upgrade card for a panel. */
+    public boolean isExtendedUiInstalled(ExtendedUIType type) {
+        var card = switch (type) {
+            case ADVANCED_CODING -> ModItems.ADVANCED_CODING_CARD;
+            case COSMETIC_ARMOR -> ModItems.COSMETIC_ARMOR_CARD;
+            case CURIOS -> ModItems.CURIOS_CARD;
+            case TOOL_SLOTS_BOX -> ModItems.TOOL_SLOTS_BOX_CARD;
+            case TOOLKIT -> ModItems.TOOLKIT_CARD;
+            case RESONATING_LIGHTNING_PATTERN_CODING -> ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD;
+            case DRIVE -> ModItems.DRIVE_CARD;
+            case NONE -> null;
+        };
+        return card == null || getUpgrades().isInstalled(card.get());
     }
 
     @Override

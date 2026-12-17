@@ -1,8 +1,6 @@
 {
   "pack.wcwt.dark_ae_ui": "WCWT ダーク AE-UI テクスチャ（作者：fish_dan_）",
   "gui.wcwt.wireless_settings.other_settings_title": "その他の設定",
-  "gui.wcwt.processing_merge": "入力を統合",
-  "gui.wcwt.processing_merge.desc": "同一入力を 1 スロットにまとめる",
   "gui.wcwt.processing_merge.on": "統合: ON",
   "gui.wcwt.processing_merge.off": "統合: OFF",
   "gui.wcwt.processing_merge.desc.on": "同一入力を 1 スロットにまとめる",

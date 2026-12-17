@@ -1,8 +1,6 @@
 {
   "pack.wcwt.dark_ae_ui": "WCWT 暗色AE-UI扩展材质（作者：fish_dan_）",
   "gui.wcwt.wireless_settings.other_settings_title": "其他设置",
-  "gui.wcwt.processing_merge": "合并输入",
-  "gui.wcwt.processing_merge.desc": "将相同的输入合并到一个槽位",
   "gui.wcwt.processing_merge.on": "合并材料：开",
   "gui.wcwt.processing_merge.off": "合并材料：关",
   "gui.wcwt.processing_merge.desc.on": "相同输入合并为一格",
