@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.0
+
+### English
+
+### 中文
+
 ## v1.4.1
 
 ### English
