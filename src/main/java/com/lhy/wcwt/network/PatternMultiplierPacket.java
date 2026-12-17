@@ -1,8 +1,8 @@
 package com.lhy.wcwt.network;
 
 import com.lhy.wcwt.WcwtMod;
-import com.lhy.wcwt.client.gui.widgets.PatternMultiplierButton;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
+import com.lhy.wcwt.pattern.PatternMultiplier;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * 客户端 → 服务器：应用倍增/除法/交换操作
  */
 public record PatternMultiplierPacket(
-    PatternMultiplierButton.MultiplierType multiplierType,
+    PatternMultiplier multiplierType,
     boolean applyToEditorProcessing
 ) implements CustomPacketPayload {
     
@@ -25,7 +25,7 @@ public record PatternMultiplierPacket(
         );
     
     public static final StreamCodec<ByteBuf, PatternMultiplierPacket> STREAM_CODEC = StreamCodec.composite(
-        WcwtPacketLimits.enumCodec(PatternMultiplierButton.MultiplierType.values(), "pattern multiplier"),
+        WcwtPacketLimits.enumCodec(PatternMultiplier.values(), "pattern multiplier"),
         PatternMultiplierPacket::multiplierType,
         ByteBufCodecs.BOOL,
         PatternMultiplierPacket::applyToEditorProcessing,

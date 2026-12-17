@@ -40,7 +40,6 @@ import de.mari_023.ae2wtlib.api.gui.AE2wtlibSlotSemantics;
 import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.compat.CompatErrors;
-import com.lhy.wcwt.client.gui.widgets.PatternMultiplierButton;
 import com.lhy.wcwt.compat.AdvancedAePatternCompat;
 import com.lhy.wcwt.compat.CosmeticArmorReworkedBridge;
 import com.lhy.wcwt.compat.CuriosBridge;
@@ -63,6 +62,9 @@ import com.lhy.wcwt.network.PatternProviderListPacket;
 import com.lhy.wcwt.network.PatternProviderSlotSyncPacket;
 import com.lhy.wcwt.network.TopActionPacket;
 import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket.RequestedIngredient;
+import com.lhy.wcwt.pattern.EncodedPatternEdits;
+import com.lhy.wcwt.pattern.PatternMultiplier;
+import com.lhy.wcwt.pattern.ProcessingStacks;
 import com.lhy.wcwt.pull.WcwtIngredientPriorities;
 import com.lhy.wcwt.pull.WcwtMeIngredientExtraction;
 import com.lhy.wcwt.pull.WcwtStackMatching;
@@ -2055,30 +2057,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
+    /** Makes the next product the primary one, like AE2's terminal. */
     public void cycleProcessingOutput() {
-        if (isClientSide() || patternEncodingLogic == null || getPatternEncodingMode() != EncodingMode.PROCESSING) {
-            return;
+        if (!isClientSide()) {
+            editProcessingConfig(ProcessingStacks::withRotatedOutputs);
+            broadcastChanges();
         }
-
-        var outputInv = patternEncodingLogic.getEncodedOutputInv();
-        var newOutputs = new GenericStack[outputInv.size()];
-        for (int i = 0; i < outputInv.size(); i++) {
-            if (outputInv.getStack(i) == null) {
-                continue;
-            }
-
-            // Match AE2: rotate only populated output slots and skip empty gaps.
-            for (int j = 1; j < outputInv.size(); j++) {
-                var next = outputInv.getStack((i + j) % outputInv.size());
-                if (next != null) {
-                    newOutputs[i] = next;
-                    break;
-                }
-            }
-        }
-
-        writeConfigStacks(outputInv, newOutputs);
-        broadcastChanges();
     }
 
     public boolean canCycleProcessingOutputs() {
@@ -4947,177 +4931,49 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
-    /**
-     * 应用样板倍增器操作
-     * 基于ExtendedAE的ContainerPatternModifier.modify()实现
-     */
-    public void applyPatternMultiplier(PatternMultiplierButton.MultiplierType type, boolean applyToEditorProcessing) {
-        // 根据类型确定操作参数
-        int scale;
-        boolean divide;
-        
-        switch (type) {
-            case TIMES_2:
-                scale = 2;
-                divide = false;
-                break;
-            case TIMES_3:
-                scale = 3;
-                divide = false;
-                break;
-            case TIMES_5:
-                scale = 5;
-                divide = false;
-                break;
-            case DIVIDE_2:
-                scale = 2;
-                divide = true;
-                break;
-            case DIVIDE_3:
-                scale = 3;
-                divide = true;
-                break;
-            case DIVIDE_5:
-                scale = 5;
-                divide = true;
-                break;
-            case EQUALS_1:
-                restoreProcessingPatternRatio(applyToEditorProcessing);
-                return;
-            case SWAP:
-                rotateProcessingPatternOutputs(applyToEditorProcessing);
-                return;
-            default:
-                return;
-        }
-        
-        // 对所有样板槽位应用倍增/除法
-        modifyPatterns(scale, divide, applyToEditorProcessing);
-    }
-    
-    /**
-     * 倍增或除法样板
-     * 基于ExtendedAE的实现
-     */
-    private void modifyPatterns(int scale, boolean divide, boolean applyToEditorProcessing) {
-        if (scale <= 0) {
-            return;
-        }
-
+    /** Applies a change of amounts to the patterns in the terminal and, if asked, to what is being encoded. */
+    public void applyPatternMultiplier(PatternMultiplier multiplier, boolean applyToEditorProcessing) {
         if (applyToEditorProcessing) {
-            applyMultiplierToCurrentProcessingConfig(scale, divide);
+            editProcessingConfig(multiplier.edit());
         }
+        editStoredPatterns(pattern -> EncodedPatternEdits.editProcessing(pattern, getPlayer().level(),
+                multiplier.edit()));
+    }
 
-        var targetSlots = isTerminalCollapsed()
-                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
-                : getPatternCacheSlots();
-        for (var slot : targetSlots) {
-            var stack = slot.getItem();
-            var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
+    /** The patterns that batch edits apply to: the cache, or the encoded pattern while the cache is hidden. */
+    private List<Slot> getEditablePatternSlots() {
+        if (isTerminalCollapsed()) {
+            return encodedPatternSlot != null ? List.of(encodedPatternSlot) : List.of();
+        }
+        return getPatternCacheSlots();
+    }
 
-            var advView = AdvancedAePatternCompat.view(stack, getPlayer().level(), false);
-            if (advView != null) {
-                var input = advView.inputs().toArray(new GenericStack[0]);
-                var output = advView.outputs().toArray(new GenericStack[0]);
-                if (checkCanModify(input, scale, divide) && checkCanModify(output, scale, divide)) {
-                    var scaledInput = new GenericStack[input.length];
-                    var scaledOutput = new GenericStack[output.length];
-                    modifyStacks(input, scaledInput, scale, divide);
-                    modifyStacks(output, scaledOutput, scale, divide);
-                    slot.set(AdvancedAePatternCompat.encode(
-                            java.util.Arrays.asList(scaledInput),
-                            java.util.Arrays.asList(scaledOutput),
-                            advView.dirMap()));
-                }
-                continue;
-            }
-            
-            // 只处理加工样板
-            if (detail instanceof appeng.crafting.pattern.AEProcessingPattern process) {
-                var input = process.getSparseInputs().toArray(new GenericStack[0]);
-                var output = process.getOutputs().toArray(new GenericStack[0]);
-                
-                // 检查是否可以进行修改
-                if (checkCanModify(input, scale, divide) && checkCanModify(output, scale, divide)) {
-                    var modifiedInput = new GenericStack[input.length];
-                    var modifiedOutput = new GenericStack[output.length];
-                    
-                    modifyStacks(input, modifiedInput, scale, divide);
-                    modifyStacks(output, modifiedOutput, scale, divide);
-                    
-                    // 编码新样板
-                    var newPattern = PatternDetailsHelper.encodeProcessingPattern(
-                        java.util.Arrays.stream(modifiedInput).toList(),
-                        java.util.Arrays.stream(modifiedOutput).toList()
-                    );
-                    
-                    slot.set(newPattern);
-                }
+    private void editStoredPatterns(java.util.function.UnaryOperator<ItemStack> edit) {
+        for (var slot : getEditablePatternSlots()) {
+            var pattern = slot.getItem();
+            var edited = edit.apply(pattern);
+            if (edited != pattern) {
+                slot.set(edited);
             }
         }
         broadcastChanges();
     }
-    
-    /**
-     * 检查是否可以进行倍增/除法操作
-     */
-    private static boolean checkCanModify(GenericStack[] stacks, int scale, boolean divide) {
-        if (divide) {
-            // 除法：所有数量必须能被scale整除
-            for (var stack : stacks) {
-                if (stack != null && stack.amount() % scale != 0) {
-                    return false;
-                }
-            }
-        } else {
-            // 乘法：所有数量乘以scale后不能超过最大值
-            for (var stack : stacks) {
-                if (stack != null) {
-                    long maxAmount = 999999L * stack.what().getAmountPerUnit();
-                    // Divide instead of multiply: amount * scale could wrap around for absurd amounts.
-                    if (stack.amount() > maxAmount / scale) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
-    }
-    
-    /**
-     * 修改GenericStack数组的数量
-     */
-    private static void modifyStacks(GenericStack[] source, GenericStack[] destination, int scale, boolean divide) {
-        for (int i = 0; i < source.length; i++) {
-            if (source[i] != null) {
-                long newAmount = divide ? source[i].amount() / scale : source[i].amount() * scale;
-                destination[i] = new GenericStack(source[i].what(), newAmount);
-            }
-        }
-    }
 
-    private void applyMultiplierToCurrentProcessingConfig(int scale, boolean divide) {
+    /** Edits the processing recipe in the encoding area. */
+    private void editProcessingConfig(java.util.function.UnaryOperator<ProcessingStacks> edit) {
         if (patternEncodingLogic == null || getPatternEncodingMode() != EncodingMode.PROCESSING) {
             return;
         }
-
-        var inputInv = patternEncodingLogic.getEncodedInputInv();
-        var outputInv = patternEncodingLogic.getEncodedOutputInv();
-        var input = copyConfigStacks(inputInv);
-        var output = copyConfigStacks(outputInv);
-        if (!hasAnyStack(input) || !hasAnyStack(output)) {
+        var inputs = patternEncodingLogic.getEncodedInputInv();
+        var outputs = patternEncodingLogic.getEncodedOutputInv();
+        var stacks = new ProcessingStacks(Arrays.asList(copyConfigStacks(inputs)),
+                Arrays.asList(copyConfigStacks(outputs)));
+        var edited = edit.apply(stacks);
+        if (edited == stacks) {
             return;
         }
-        if (!checkCanModify(input, scale, divide) || !checkCanModify(output, scale, divide)) {
-            return;
-        }
-
-        var modifiedInput = new GenericStack[input.length];
-        var modifiedOutput = new GenericStack[output.length];
-        modifyStacks(input, modifiedInput, scale, divide);
-        modifyStacks(output, modifiedOutput, scale, divide);
-        writeConfigStacks(inputInv, modifiedInput);
-        writeConfigStacks(outputInv, modifiedOutput);
+        writeConfigStacks(inputs, edited.inputs().toArray(new GenericStack[0]));
+        writeConfigStacks(outputs, edited.outputs().toArray(new GenericStack[0]));
         updatePatternPreview(EncodingMode.PROCESSING);
     }
 
@@ -5128,15 +4984,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             result[i] = stack == null ? null : new GenericStack(stack.what(), stack.amount());
         }
         return result;
-    }
-
-    private static boolean hasAnyStack(GenericStack[] stacks) {
-        for (var stack : stacks) {
-            if (stack != null) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static void writeConfigStacks(appeng.util.ConfigInventory inventory, GenericStack[] stacks) {
@@ -5249,9 +5096,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 || host.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING) {
             return;
         }
-        var sourceSlots = isTerminalCollapsed()
-                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
-                : getPatternCacheSlots();
+        var sourceSlots = getEditablePatternSlots();
         int converted = 0;
         boolean storageFull = false;
         for (var cacheSlot : sourceSlots) {
@@ -5328,341 +5173,57 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return;
         }
 
-        selectedSlot.set(overload);
+        selectedSlot.set(overload.copyWithCount(source.getCount()));
         if (!sourceWasOverload) {
             notifyPlayer("message.wcwt.rlpc.overload_converted");
         }
         broadcastChanges();
     }
 
-    /**
-     * 收到客户端方向变更包后调用：
-     *   1. 解码当前选中的缓存样板（普通加工 / AAE 高级加工 都可）；
-     *   2. 把 (key,dir) 合并进 directionMap；
-     *   3. 通过 AdvPatternDetailsEncoder 重新编码出 AdvProcessingPattern，写回原缓存槽。
-     * 仅在装载 advanced_ae 模组时才生效；否则忽略（避免 NoClassDefFoundError）。
-     */
+    /** Sets from which side the selected pattern pushes an ingredient; this makes it an Advanced AE pattern. */
     public void updateCopyPatternDirection(AEKey key, @Nullable Direction dir) {
-        if (!AdvancedAePatternCompat.available()) {
-            logAdvanced("direction advanced_ae not loaded");
-            return;
-        }
         var host = getMenuHost();
-        if (host == null) {
-            logAdvanced("direction host is null");
-            return;
-        }
         var slot = getSelectedPatternCacheSlot();
-        if (slot == null) {
-            logAdvanced("direction invalid selection collapsed={} selectedIndex={}",
-                    isTerminalCollapsed(), host.getSelectedPatternIndex());
+        if (host == null || slot == null || !AdvancedAePatternCompat.available()) {
+            logAdvanced("direction has no target: slot={}", slot);
             return;
         }
-
-        var stack = slot.getItem();
-        if (stack.isEmpty()) {
-            logAdvanced("direction selected slot empty collapsed={}", isTerminalCollapsed());
+        var pattern = slot.getItem();
+        if (pattern.isEmpty()) {
             if (!isTerminalCollapsed()) {
                 host.clearSelection();
             }
             broadcastChanges();
             return;
         }
-
-        var advView = AdvancedAePatternCompat.view(stack, getPlayer().level(), true);
-        ItemStack newStack = ItemStack.EMPTY;
-        if (advView != null) {
-            advView.dirMap().put(key, dir);
-            newStack = AdvancedAePatternCompat.encode(advView.inputs(), advView.outputs(), advView.dirMap());
-        }
-        if (newStack != null && !newStack.isEmpty()) {
-            slot.set(newStack);
-            logAdvanced("direction updated collapsed={} key={} dir={} old={} new={}",
-                    isTerminalCollapsed(), key, dir, stack, newStack);
+        var edited = EncodedPatternEdits.setDirection(pattern, getPlayer().level(), key, dir);
+        logAdvanced("direction collapsed={} key={} dir={} old={} new={}", isTerminalCollapsed(), key, dir, pattern,
+                edited);
+        if (edited != pattern) {
+            slot.set(edited);
             broadcastChanges();
-        } else {
-            logAdvanced("direction applyDirection returned null/empty collapsed={} key={} dir={} stack={}",
-                    isTerminalCollapsed(), key, dir, stack);
         }
     }
 
-    /**
-     * 批量替换样板中的输入/输出。左侧 ghost 为空时不执行；右侧 ghost 为空表示删除匹配项。
-     */
+    /** Replaces an ingredient or product in the patterns in the terminal, or removes it if there is no replacement. */
     public void replaceInPatterns(@Nullable AEKey replaceWhat, @Nullable AEKey replaceWith) {
-        if (replaceWhat == null) {
-            return;
+        if (replaceWhat != null) {
+            editStoredPatterns(pattern -> EncodedPatternEdits.replace(pattern, getPlayer().level(), replaceWhat,
+                    replaceWith));
         }
-        
-        var targetSlots = isTerminalCollapsed()
-                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
-                : getPatternCacheSlots();
-        for (var slot : targetSlots) {
-            var stack = slot.getItem();
-            var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
-            if (detail == null) {
-                continue;
-            }
-
-            var advView = AdvancedAePatternCompat.view(stack, getPlayer().level(), false);
-            if (advView != null) {
-                var replacedInputs = replaceInStacks(advView.inputs(), replaceWhat, replaceWith);
-                var replacedOutputs = replaceInStacks(advView.outputs(), replaceWhat, replaceWith);
-                if (advView.dirMap().containsKey(replaceWhat)) {
-                    var dir = advView.dirMap().remove(replaceWhat);
-                    if (replaceWith != null) {
-                        advView.dirMap().put(replaceWith, dir);
-                    }
-                }
-                slot.set(AdvancedAePatternCompat.encode(replacedInputs, replacedOutputs, advView.dirMap()));
-                continue;
-            }
-
-            if (detail instanceof appeng.crafting.pattern.AEProcessingPattern process) {
-                var newPattern = replaceProcessingPattern(process, replaceWhat, replaceWith);
-                if (!newPattern.isEmpty()) {
-                    slot.set(newPattern);
-                }
-            } else if (detail instanceof appeng.crafting.pattern.AECraftingPattern craft) {
-                var newPattern = replaceCraftingPattern(craft, replaceWhat, replaceWith);
-                if (!newPattern.isEmpty()) {
-                    slot.set(newPattern);
-                }
-            }
-        }
-        broadcastChanges();
     }
 
     public void handlePatternMode(int mode, boolean value) {
         switch (mode) {
-            case PatternModePacket.MODE_PATTERN_ITEM_SUBSTITUTIONS,
-                    PatternModePacket.MODE_PATTERN_FLUID_SUBSTITUTIONS -> changePatternCacheSubstitutionMode(mode, value);
+            case PatternModePacket.MODE_PATTERN_ITEM_SUBSTITUTIONS -> editStoredPatterns(
+                    pattern -> EncodedPatternEdits.setSubstitutions(pattern, getPlayer().level(), value, null));
+            case PatternModePacket.MODE_PATTERN_FLUID_SUBSTITUTIONS -> editStoredPatterns(
+                    pattern -> EncodedPatternEdits.setSubstitutions(pattern, getPlayer().level(), null, value));
             case PatternModePacket.MODE_MANUAL_ITEM_SUBSTITUTION -> setManualCraftingItemSubstitution(value);
             case PatternModePacket.MODE_MANUAL_FLUID_SUBSTITUTION -> setManualCraftingFluidSubstitution(value);
             default -> {
             }
         }
-    }
-
-    private void changePatternCacheSubstitutionMode(int mode, boolean value) {
-        var targetSlots = isTerminalCollapsed()
-                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
-                : getPatternCacheSlots();
-        for (var slot : targetSlots) {
-            var stack = slot.getItem();
-            var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
-            if (detail instanceof appeng.crafting.pattern.AECraftingPattern craft) {
-                var input = craft.getSparseInputs().toArray(new GenericStack[0]);
-                var output = craft.getPrimaryOutput();
-                try {
-                    var newPattern = PatternDetailsHelper.encodeCraftingPattern(
-                            getCraftingRecipe(craft),
-                            itemize(java.util.Arrays.stream(input).toList()),
-                            itemize(output),
-                            mode == PatternModePacket.MODE_PATTERN_ITEM_SUBSTITUTIONS ? value : craft.canSubstitute(),
-                            mode == PatternModePacket.MODE_PATTERN_FLUID_SUBSTITUTIONS
-                                    ? value
-                                    : craft.canSubstituteFluids());
-                    slot.set(newPattern);
-                } catch (Exception e) {
-                    CompatErrors.report("change the substitutions of a crafting pattern", e);
-                }
-            }
-        }
-        broadcastChanges();
-    }
-
-    private void restoreProcessingPatternRatio(boolean applyToEditorProcessing) {
-        if (applyToEditorProcessing) {
-            restoreCurrentProcessingPatternRatio();
-        }
-
-        var targetSlots = isTerminalCollapsed()
-                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
-                : getPatternCacheSlots();
-        for (var slot : targetSlots) {
-            var stack = slot.getItem();
-            var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
-
-            var advView = AdvancedAePatternCompat.view(stack, getPlayer().level(), false);
-            if (advView != null) {
-                long gcd = computeSharedGcd(advView.inputs(), advView.outputs());
-                if (gcd > 1L) {
-                    slot.set(AdvancedAePatternCompat.encode(
-                            divideStacks(advView.inputs(), gcd),
-                            divideStacks(advView.outputs(), gcd),
-                            advView.dirMap()));
-                }
-                continue;
-            }
-
-            if (detail instanceof appeng.crafting.pattern.AEProcessingPattern process) {
-                long gcd = computeSharedGcd(process.getSparseInputs(), process.getSparseOutputs());
-                if (gcd <= 1L) {
-                    continue;
-                }
-                slot.set(PatternDetailsHelper.encodeProcessingPattern(
-                        divideStacks(process.getSparseInputs(), gcd),
-                        divideStacks(process.getSparseOutputs(), gcd)));
-            }
-        }
-        broadcastChanges();
-    }
-
-    private void restoreCurrentProcessingPatternRatio() {
-        if (patternEncodingLogic == null || getPatternEncodingMode() != EncodingMode.PROCESSING) {
-            return;
-        }
-
-        var inputInv = patternEncodingLogic.getEncodedInputInv();
-        var outputInv = patternEncodingLogic.getEncodedOutputInv();
-        var input = java.util.Arrays.stream(copyConfigStacks(inputInv))
-                .filter(Objects::nonNull)
-                .toList();
-        var output = java.util.Arrays.stream(copyConfigStacks(outputInv))
-                .filter(Objects::nonNull)
-                .toList();
-        if (input.isEmpty() || output.isEmpty()) {
-            return;
-        }
-
-        long gcd = computeSharedGcd(input, output);
-        if (gcd <= 1L) {
-            return;
-        }
-
-        writeConfigStacks(inputInv, densifyStacks(divideStacks(input, gcd), inputInv.size()));
-        writeConfigStacks(outputInv, densifyStacks(divideStacks(output, gcd), outputInv.size()));
-        updatePatternPreview(EncodingMode.PROCESSING);
-    }
-
-    private static long computeSharedGcd(List<GenericStack> inputs, List<GenericStack> outputs) {
-        long gcd = 0L;
-        gcd = updateGcd(gcd, inputs);
-        gcd = updateGcd(gcd, outputs);
-        return gcd;
-    }
-
-    private static long updateGcd(long currentGcd, List<GenericStack> stacks) {
-        long gcd = currentGcd;
-        for (var stack : stacks) {
-            if (stack == null || stack.amount() <= 0L) {
-                continue;
-            }
-            gcd = gcd == 0L ? stack.amount() : gcd(gcd, stack.amount());
-            if (gcd == 1L) {
-                return 1L;
-            }
-        }
-        return gcd;
-    }
-
-    private static long gcd(long a, long b) {
-        long left = Math.abs(a);
-        long right = Math.abs(b);
-        while (right != 0L) {
-            long temp = left % right;
-            left = right;
-            right = temp;
-        }
-        return left;
-    }
-
-    private static List<GenericStack> divideStacks(List<GenericStack> stacks, long divisor) {
-        return stacks.stream()
-                .map(stack -> stack == null ? null : new GenericStack(stack.what(), stack.amount() / divisor))
-                .toList();
-    }
-
-    private void rotateProcessingPatternOutputs(boolean applyToEditorProcessing) {
-        if (applyToEditorProcessing) {
-            rotateCurrentProcessingPatternOutputs();
-        }
-
-        var targetSlots = isTerminalCollapsed()
-                ? (encodedPatternSlot != null ? List.<Slot>of(encodedPatternSlot) : List.<Slot>of())
-                : getPatternCacheSlots();
-        for (var slot : targetSlots) {
-            var stack = slot.getItem();
-            var detail = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
-
-            var advView = AdvancedAePatternCompat.view(stack, getPlayer().level(), false);
-            if (advView != null) {
-                slot.set(AdvancedAePatternCompat.encode(
-                        advView.inputs(),
-                        java.util.Arrays.stream(rotateOutputs(advView.outputs().toArray(new GenericStack[0]))).toList(),
-                        advView.dirMap()));
-                continue;
-            }
-
-            if (detail instanceof appeng.crafting.pattern.AEProcessingPattern process) {
-                slot.set(PatternDetailsHelper.encodeProcessingPattern(
-                        process.getSparseInputs(),
-                        java.util.Arrays.stream(rotateOutputs(process.getSparseOutputs().toArray(new GenericStack[0]))).toList()));
-            }
-        }
-        broadcastChanges();
-    }
-
-    private void rotateCurrentProcessingPatternOutputs() {
-        if (patternEncodingLogic == null || getPatternEncodingMode() != EncodingMode.PROCESSING) {
-            return;
-        }
-
-        var outputInv = patternEncodingLogic.getEncodedOutputInv();
-        var output = copyConfigStacks(outputInv);
-        if (!hasAtLeastTwoStacks(output)) {
-            return;
-        }
-
-        writeConfigStacks(outputInv, rotateOutputs(output));
-        updatePatternPreview(EncodingMode.PROCESSING);
-    }
-
-    private static boolean hasAtLeastTwoStacks(GenericStack[] stacks) {
-        int count = 0;
-        for (var stack : stacks) {
-            if (stack != null && ++count >= 2) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static GenericStack[] densifyStacks(List<GenericStack> sparse, int size) {
-        var dense = new GenericStack[size];
-        for (int i = 0; i < sparse.size() && i < size; i++) {
-            var stack = sparse.get(i);
-            dense[i] = stack == null ? null : new GenericStack(stack.what(), stack.amount());
-        }
-        return dense;
-    }
-
-    private static GenericStack[] rotateOutputs(GenericStack[] outputs) {
-        int nonEmptyCount = 0;
-        for (var output : outputs) {
-            if (output != null) {
-                nonEmptyCount++;
-            }
-        }
-        if (nonEmptyCount < 2) {
-            return outputs;
-        }
-
-        var rotated = java.util.Arrays.copyOf(outputs, outputs.length);
-        for (int i = 0; i < outputs.length; i++) {
-            if (outputs[i] == null) {
-                continue;
-            }
-            for (int j = 1; j < outputs.length; j++) {
-                var next = outputs[(i + j) % outputs.length];
-                if (next != null) {
-                    rotated[i] = new GenericStack(next.what(), next.amount());
-                    break;
-                }
-            }
-        }
-        return rotated;
     }
 
     private java.util.List<Slot> getPatternCacheSlots() {
@@ -5702,49 +5263,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
-    private ItemStack replaceProcessingPattern(appeng.crafting.pattern.AEProcessingPattern process,
-                                               AEKey replaceWhat, @Nullable AEKey replaceWith) {
-        var replacedInput = replaceInStacks(process.getSparseInputs(), replaceWhat, replaceWith);
-        var replacedOutput = replaceInStacks(process.getSparseOutputs(), replaceWhat, replaceWith);
-        try {
-            return PatternDetailsHelper.encodeProcessingPattern(replacedInput, replacedOutput);
-        } catch (Exception e) {
-            CompatErrors.report("replace an ingredient of a processing pattern", e);
-            return ItemStack.EMPTY;
-        }
-    }
-
-    private ItemStack replaceCraftingPattern(appeng.crafting.pattern.AECraftingPattern craft,
-                                             AEKey replaceWhat, @Nullable AEKey replaceWith) {
-        if (!(replaceWhat instanceof AEItemKey) || (replaceWith != null && !(replaceWith instanceof AEItemKey))) {
-            return ItemStack.EMPTY;
-        }
-        var recipe = getCraftingRecipe(craft);
-        if (recipe == null) {
-            return ItemStack.EMPTY;
-        }
-
-        var replacedInput = itemize(replaceInStacks(craft.getSparseInputs(), replaceWhat, replaceWith));
-        var output = craft.getPrimaryOutput();
-        if (output == null || !(output.what() instanceof AEItemKey outputKey)) {
-            return ItemStack.EMPTY;
-        }
-
-        try {
-            var newPattern = PatternDetailsHelper.encodeCraftingPattern(
-                    recipe,
-                    replacedInput,
-                    outputKey.toStack((int) output.amount()),
-                    craft.canSubstitute(),
-                    craft.canSubstituteFluids());
-            new appeng.crafting.pattern.AECraftingPattern(AEItemKey.of(newPattern), getPlayer().level());
-            return newPattern;
-        } catch (Exception ignored) {
-            // The recipe does not accept the replacement, so the pattern stays as it is.
-            return ItemStack.EMPTY;
-        }
-    }
-    
     // ─── 元件工作台操作 ─────────────────────────────────────────────
 
     /** 获取当前放入元件槽的 ItemStack（可能为 AIR）。 */
@@ -5850,54 +5368,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
             broadcastChanges();
         }
-    }
-
-    private static List<GenericStack> replaceInStacks(List<GenericStack> source,
-                                                      AEKey replaceWhat,
-                                                      @Nullable AEKey replaceWith) {
-        return source.stream()
-                .map(stack -> replaceStack(stack, replaceWhat, replaceWith))
-                .toList();
-    }
-
-    @Nullable
-    private static GenericStack replaceStack(@Nullable GenericStack source,
-                                             AEKey replaceWhat,
-                                             @Nullable AEKey replaceWith) {
-        if (source == null) {
-            return null;
-        }
-        if (!source.what().equals(replaceWhat)) {
-            return new GenericStack(source.what(), source.amount());
-        }
-        return replaceWith == null ? null : new GenericStack(replaceWith, source.amount());
-    }
-
-    private static ItemStack[] itemize(List<GenericStack> stacks) {
-        var items = new ItemStack[stacks.size()];
-        for (int i = 0; i < stacks.size(); i++) {
-            items[i] = itemize(stacks.get(i));
-        }
-        return items;
-    }
-
-    private static ItemStack itemize(@Nullable GenericStack stack) {
-        if (stack != null && stack.what() instanceof AEItemKey itemKey) {
-            return itemKey.toStack((int) stack.amount());
-        }
-        return ItemStack.EMPTY;
-    }
-
-    @SuppressWarnings("unchecked")
-    @Nullable
-    private static RecipeHolder<CraftingRecipe> getCraftingRecipe(appeng.crafting.pattern.AECraftingPattern craft) {
-        var value = WcwtReflect
-                .findDeclaredField(appeng.crafting.pattern.AECraftingPattern.class, "recipeHolder")
-                .flatMap(field -> WcwtReflect.readField(craft, field))
-                .orElse(null);
-        return value instanceof RecipeHolder<?> holder
-                ? (RecipeHolder<CraftingRecipe>) holder
-                : null;
     }
 
     private static void setCraftingTermCurrentRecipe(CraftingTermMenu menu,

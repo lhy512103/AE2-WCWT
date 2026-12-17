@@ -87,6 +87,7 @@ import com.lhy.wcwt.network.ToolkitMemorySlotPacket;
 import com.lhy.wcwt.network.CycleProcessingOutputPacket;
 import com.lhy.wcwt.network.WirelessSettingsPacket;
 import com.lhy.wcwt.network.WcwtPracticePacket;
+import com.lhy.wcwt.pattern.PatternMultiplier;
 import com.lhy.wcwt.practice.WcwtPractice;
 import com.lhy.wcwt.practice.WcwtPracticeStep;
 import com.lhy.wcwt.client.gui.WcwtPracticeGuideScreen;
@@ -826,7 +827,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         // 样板倍增按钮
         multiplierButtons = new PatternMultiplierButton[8];
-        var multiplierTypes = PatternMultiplierButton.MultiplierType.values();
+        var multiplierTypes = PatternMultiplier.values();
         for (int i = 0; i < multiplierButtons.length; i++) {
             int index = i;
             multiplierButtons[i] = new PatternMultiplierButton(
@@ -1302,15 +1303,15 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return;
         }
         // Left column: =1, /2, /3, /5; Right column: swap, x2, x3, x5 (EAEP-style, self-contained).
-        PatternMultiplierButton.MultiplierType[] types = {
-                PatternMultiplierButton.MultiplierType.EQUALS_1,
-                PatternMultiplierButton.MultiplierType.DIVIDE_2,
-                PatternMultiplierButton.MultiplierType.DIVIDE_3,
-                PatternMultiplierButton.MultiplierType.DIVIDE_5,
-                PatternMultiplierButton.MultiplierType.SWAP,
-                PatternMultiplierButton.MultiplierType.TIMES_2,
-                PatternMultiplierButton.MultiplierType.TIMES_3,
-                PatternMultiplierButton.MultiplierType.TIMES_5
+        PatternMultiplier[] types = {
+                PatternMultiplier.EQUALS_1,
+                PatternMultiplier.DIVIDE_2,
+                PatternMultiplier.DIVIDE_3,
+                PatternMultiplier.DIVIDE_5,
+                PatternMultiplier.SWAP,
+                PatternMultiplier.TIMES_2,
+                PatternMultiplier.TIMES_3,
+                PatternMultiplier.TIMES_5
         };
         collapsedMultiplierButtons = new PatternMultiplierButton[types.length];
         for (int i = 0; i < types.length; i++) {
@@ -2255,7 +2256,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return mapping.matches(keyCode, scanCode);
     }
     
-    private void onMultiplierButtonClick(PatternMultiplierButton.MultiplierType type) {
+    private void onMultiplierButtonClick(PatternMultiplier type) {
         // 发送样板倍增器数据包到服务端
         PacketDistributor.sendToServer(new PatternMultiplierPacket(
                 type,

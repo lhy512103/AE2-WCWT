@@ -23,6 +23,7 @@
 17. Optimized: Recipe previews in JEI and EMI share one index of the stored items and no longer search the whole network.
 18. Fixed: Editing the encoding area or the magnet filters could also change copies of the same terminal, and was not synced to the client.
 19. Optimized: Transferring a recipe saves the encoding area once instead of once per slot, and unchanged restock amounts are no longer sent.
+20. Fixed: Multiplying, swapping, replacing or converting a stack of encoded patterns left only a single pattern.
 
 ### 中文
 
@@ -45,6 +46,7 @@
 17. 优化：JEI 与 EMI 的配方预览共用一份库存索引，不再逐个遍历全网物品。
 18. 修复：编辑编码区或磁力过滤器会改到同一终端的副本，且不会同步到客户端。
 19. 优化：填入配方时编码区只保存一次，补货数量未变化时不再重复发送。
+20. 修复：对叠放的已编码样板进行倍增、换位、替换或转换后只剩一张。
 
 ## v1.4.1
 

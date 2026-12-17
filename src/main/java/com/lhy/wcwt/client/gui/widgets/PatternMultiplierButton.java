@@ -3,6 +3,7 @@ package com.lhy.wcwt.client.gui.widgets;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.ITooltip;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.pattern.PatternMultiplier;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.renderer.Rect2i;
@@ -19,40 +20,13 @@ public class PatternMultiplierButton extends Button implements ITooltip {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_states.png");
 
-    public enum MultiplierType {
-        SWAP("⇄", "gui.wcwt.multiplier.swap"),       // 主副切换
-        TIMES_2("×2", "gui.wcwt.multiplier.times2"), // x2
-        TIMES_3("×3", "gui.wcwt.multiplier.times3"), // x3
-        TIMES_5("×5", "gui.wcwt.multiplier.times5"), // x5
-        EQUALS_1("=1", "gui.wcwt.multiplier.equals1"), // =1
-        DIVIDE_2("÷2", "gui.wcwt.multiplier.divide2"), // /2
-        DIVIDE_3("÷3", "gui.wcwt.multiplier.divide3"), // /3
-        DIVIDE_5("÷5", "gui.wcwt.multiplier.divide5"); // /5
+    private final PatternMultiplier type;
 
-        private final String display;
-        private final String translationKey;
-
-        MultiplierType(String display, String translationKey) {
-            this.display = display;
-            this.translationKey = translationKey;
-        }
-
-        public String getDisplay() {
-            return display;
-        }
-
-        public String getTranslationKey() {
-            return translationKey;
-        }
-    }
-
-    private final MultiplierType type;
-
-    public PatternMultiplierButton(MultiplierType type, OnPress onPress) {
+    public PatternMultiplierButton(PatternMultiplier type, OnPress onPress) {
         this(type, 17, 16, onPress);
     }
 
-    public PatternMultiplierButton(MultiplierType type, int width, int height, OnPress onPress) {
+    public PatternMultiplierButton(PatternMultiplier type, int width, int height, OnPress onPress) {
         super(0, 0, width, height, Component.empty(), onPress, Button.DEFAULT_NARRATION);
         this.type = type;
     }
@@ -118,7 +92,7 @@ public class PatternMultiplierButton extends Button implements ITooltip {
         pose.popPose();
     }
 
-    private static String[] miniGlyphPattern(MultiplierType type) {
+    private static String[] miniGlyphPattern(PatternMultiplier type) {
         return switch (type) {
             case EQUALS_1 -> new String[] {
                     "......#..",
@@ -195,7 +169,7 @@ public class PatternMultiplierButton extends Button implements ITooltip {
         return visible;
     }
 
-    public MultiplierType getType() {
+    public PatternMultiplier getType() {
         return type;
     }
 }

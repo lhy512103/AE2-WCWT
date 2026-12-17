@@ -17,6 +17,7 @@ import com.lhy.wcwt.init.ModItems;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode;
+import com.lhy.wcwt.pattern.PatternMultiplier;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.inventory.Slot;
@@ -310,5 +311,49 @@ public final class TerminalActionTests {
             helper.assertTrue(before.equals(copy.save(registries)), "Editing the terminal changed a copy of it");
             helper.assertFalse(ItemStack.matches(copy, host.getItemStack()), "The change of the terminal is invisible");
         });
+    }
+
+    /** Encoded patterns stack, so an edit of a stack must not turn it into a single pattern. */
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void editingAStackOfPatternsKeepsAllOfThem(GameTestHelper helper) {
+        withTerminal(helper, (network, player) -> { }, session -> {
+            var menu = session.menu();
+            for (boolean collapsed : new boolean[]{true, false}) {
+                menu.setTerminalCollapsed(collapsed);
+                var slot = session.slot(collapsed ? SlotSemantics.ENCODED_PATTERN
+                        : WcwtSlotSemantics.WCWT_PATTERN_CACHE, 0);
+                var pattern = PatternDetailsHelper.encodeProcessingPattern(
+                        java.util.Arrays.asList(new GenericStack(AEItemKey.of(Items.IRON_ORE), 2), null,
+                                new GenericStack(AEItemKey.of(Items.COAL), 4)),
+                        java.util.List.of(new GenericStack(AEItemKey.of(Items.IRON_INGOT), 2),
+                                new GenericStack(AEItemKey.of(Items.IRON_NUGGET), 6)));
+                slot.set(pattern.copyWithCount(3));
+                menu.applyPatternMultiplier(PatternMultiplier.TIMES_5, false);
+                assertProcessing(session, slot, Items.IRON_ORE, 10, Items.IRON_INGOT, 10);
+                menu.applyPatternMultiplier(PatternMultiplier.SWAP, false);
+                assertProcessing(session, slot, Items.IRON_ORE, 10, Items.IRON_NUGGET, 30);
+                menu.applyPatternMultiplier(PatternMultiplier.EQUALS_1, false);
+                assertProcessing(session, slot, Items.IRON_ORE, 1, Items.IRON_NUGGET, 3);
+                menu.applyPatternMultiplier(PatternMultiplier.DIVIDE_2, false);
+                assertProcessing(session, slot, Items.IRON_ORE, 1, Items.IRON_NUGGET, 3);
+                menu.replaceInPatterns(AEItemKey.of(Items.IRON_ORE), AEItemKey.of(Items.GOLD_ORE));
+                assertProcessing(session, slot, Items.GOLD_ORE, 1, Items.IRON_NUGGET, 3);
+                // A pattern needs its primary product.
+                menu.replaceInPatterns(AEItemKey.of(Items.IRON_NUGGET), null);
+                assertProcessing(session, slot, Items.GOLD_ORE, 1, Items.IRON_NUGGET, 3);
+                slot.set(ItemStack.EMPTY);
+            }
+        });
+    }
+
+    private static void assertProcessing(Session session, Slot slot, Item input, long inputAmount, Item output,
+                                         long outputAmount) {
+        session.assertCount("Patterns", slot.getItem().getCount(), 3);
+        var details = (AEProcessingPattern) PatternDetailsHelper.decodePattern(slot.getItem(),
+                session.helper().getLevel());
+        session.helper().assertTrue(new GenericStack(AEItemKey.of(input), inputAmount)
+                .equals(details.getSparseInputs().getFirst()), "First ingredient: " + details.getSparseInputs());
+        session.helper().assertTrue(new GenericStack(AEItemKey.of(output), outputAmount)
+                .equals(details.getPrimaryOutput()), "Primary product: " + details.getPrimaryOutput());
     }
 }
