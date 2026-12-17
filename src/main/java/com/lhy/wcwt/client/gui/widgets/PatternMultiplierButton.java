@@ -62,34 +62,30 @@ public class PatternMultiplierButton extends Button implements ITooltip {
 
     private void renderMiniGlyph(GuiGraphics g, int x, int y, int w, int h, boolean hovered) {
         String[] glyph = miniGlyphPattern(type);
-        int glyphH = glyph.length;
-        int glyphW = glyph[0].length();
-        int color = hovered ? 0xFFF2F6FF : 0xFFFFFFFF;
-        int shadow = 0xAA2A2E3D;
+        // Two pixels of the glyph for each one of the interface make it small and still sharp.
+        float drawX = x + (w - glyph[0].length() * 0.5F) * 0.5F;
+        float drawY = y + (h - glyph.length * 0.5F) * 0.5F;
         var pose = g.pose();
         pose.pushPose();
-        // Draw at 0.5x GUI scale inside the 6x6 inner region -> 12x12 sub-pixel canvas for razor-sharp symbols.
-        float drawX = x + (w - glyphW * 0.5F) * 0.5F;
-        float drawY = y + (h - glyphH * 0.5F) * 0.5F;
         pose.translate(drawX, drawY, 0);
         pose.scale(0.5F, 0.5F, 1.0F);
-        for (int row = 0; row < glyphH; row++) {
-            String line = glyph[row];
-            for (int col = 0; col < glyphW; col++) {
-                if (line.charAt(col) == '#') {
-                    g.fill(col + 1, row + 1, col + 2, row + 2, shadow);
-                }
-            }
-        }
-        for (int row = 0; row < glyphH; row++) {
-            String line = glyph[row];
-            for (int col = 0; col < glyphW; col++) {
-                if (line.charAt(col) == '#') {
-                    g.fill(col, row, col + 1, row + 1, color);
-                }
-            }
-        }
+        g.drawManaged(() -> {
+            fillGlyph(g, glyph, 1, 0xAA2A2E3D);
+            fillGlyph(g, glyph, 0, hovered ? 0xFFF2F6FF : 0xFFFFFFFF);
+        });
         pose.popPose();
+    }
+
+    private static void fillGlyph(GuiGraphics g, String[] glyph, int offset, int color) {
+        for (int row = 0; row < glyph.length; row++) {
+            for (int col = 0; col < glyph[row].length(); col++) {
+                if (glyph[row].charAt(col) == '#') {
+                    int left = col + offset;
+                    int top = row + offset;
+                    g.fill(left, top, left + 1, top + 1, color);
+                }
+            }
+        }
     }
 
     private static String[] miniGlyphPattern(PatternMultiplier type) {

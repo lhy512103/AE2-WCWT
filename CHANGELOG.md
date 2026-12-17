@@ -37,6 +37,7 @@
 31. Fixed: The button that shows or hides provider slots had no readable tooltip.
 32. Fixed: After encoding a pattern the provider list could be filtered by a different text than the one in Provider Search.
 33. Fixed: The provider list and the toolkit in its place shared one scroll position.
+34. Optimized: The small multiplier buttons are drawn in one step, which halves the draw calls in processing mode.
 
 ### 中文
 
@@ -73,6 +74,7 @@
 31. 修复：显示或隐藏供应器槽位的按钮没有可读的提示文字。
 32. 修复：编码样板后，供应器列表的筛选词可能和供应器搜索框里的文字不一致。
 33. 修复：供应器列表和显示在同一位置的工具包共用一个滚动位置。
+34. 优化：小号倍率按钮一次绘制完成，处理样板模式的绘制调用减少一半。
 
 ## v1.4.1
 
