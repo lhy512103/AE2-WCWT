@@ -31,6 +31,7 @@
 25. Fixed: A terminal in the offhand could be taken out of its own offhand slot while open, which could corrupt empty slots in the whole game until a restart.
 26. Optimized: Split equipment slots, the toolkit, the cell workbench data, the magnet filters and the quantum connection out of the menu and its host.
 27. Removed: The perf, frameSync, slotHit, repo and providerUi debug switches.
+28. Optimized: The settings page, the amount page and the view cells of the terminal screen are classes of their own.
 
 ### 中文
 
@@ -61,6 +62,7 @@
 25. 修复：终端在副手时可从自身界面取出，可能导致整个游戏的空槽数据损坏直到重启。
 26. 优化：装备槽、工具包、元件工作台数据、磁力过滤和量子连接独立成类。
 27. 移除：perf、frameSync、slotHit、repo、providerUi 调试开关。
+28. 优化：界面的设置页、数量页和显示元件拆成独立的类。
 
 ## v1.4.1
 

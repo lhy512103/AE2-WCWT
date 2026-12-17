@@ -1,11 +1,7 @@
 package com.lhy.wcwt.client;
 
-import com.lhy.wcwt.compat.CompatErrors;
 import appeng.client.gui.Icon;
-import appeng.client.gui.ICompositeWidget;
-import appeng.client.gui.Tooltip;
 import appeng.client.gui.me.common.MEStorageScreen;
-import appeng.client.gui.me.common.ClientDisplaySlot;
 import appeng.client.gui.me.common.RepoSlot;
 import appeng.client.gui.me.common.StackSizeRenderer;
 import appeng.client.gui.me.items.CraftingTermScreen;
@@ -13,7 +9,6 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.core.network.ServerboundPacket;
-import appeng.client.gui.NumberEntryType;
 import appeng.core.network.serverbound.InventoryActionPacket;
 import appeng.helpers.InventoryAction;
 import appeng.menu.slot.AppEngSlot;
@@ -21,21 +16,15 @@ import appeng.client.gui.widgets.ActionButton;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.math.Axis;
 import appeng.client.gui.widgets.AETextField;
-import appeng.client.gui.widgets.AECheckbox;
 import appeng.client.gui.widgets.TabButton;
 import appeng.client.gui.widgets.ToggleButton;
-import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.StyleManager;
 import appeng.client.gui.widgets.Scrollbar;
-import appeng.client.gui.widgets.NumberEntryWidget;
 import appeng.client.Point;
 import appeng.core.localization.ButtonToolTips;
-import de.mari_023.ae2wtlib.api.AE2wtlibComponents;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.GridInventoryEntry;
 import appeng.api.stacks.AEKeyType;
@@ -48,13 +37,11 @@ import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.compat.CuriosBridge;
 import com.lhy.wcwt.compat.ExtendedAePlusUploadCompat;
 import com.lhy.wcwt.compat.JecSearchCompat;
-import com.lhy.wcwt.compat.jei.WcwtJeiBookmarkKeys;
 import com.lhy.wcwt.compat.extendedae.ExtendedAeHighlight;
 import com.lhy.wcwt.compat.extendedae.ExtendedAePresence;
 import com.lhy.wcwt.compat.plus.PlusMappingClient;
 import com.lhy.wcwt.compat.plus.PlusPresence;
 import com.lhy.wcwt.compat.WcwtOptionalFeatureGates;
-import com.lhy.wcwt.compat.reflect.WcwtMagnetReflect;
 import com.lhy.wcwt.compat.reflect.WcwtReflect;
 import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.config.WcwtClientConfig;
@@ -85,7 +72,6 @@ import com.lhy.wcwt.network.StonecuttingRecipeSelectionPacket;
 import com.lhy.wcwt.network.ToolkitNetworkToolDepositPacket;
 import com.lhy.wcwt.network.ToolkitMemorySlotPacket;
 import com.lhy.wcwt.network.CycleProcessingOutputPacket;
-import com.lhy.wcwt.network.WirelessSettingsPacket;
 import com.lhy.wcwt.network.WcwtPracticePacket;
 import com.lhy.wcwt.pattern.PatternMultiplier;
 import com.lhy.wcwt.practice.WcwtPractice;
@@ -118,7 +104,6 @@ import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.neoforged.fml.ModList;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -127,7 +112,6 @@ import appeng.parts.encoding.EncodingMode;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
 import org.anti_ad.mc.ipn.api.IPNButton;
 import org.anti_ad.mc.ipn.api.IPNGuiHint;
-import org.anti_ad.mc.ipn.api.IPNIgnore;
 import org.anti_ad.mc.ipn.api.IPNPlayerSideOnly;
 import org.anti_ad.mc.ipn.api.IPNSlotsIgnoreForInventoryTypes;
 import org.jetbrains.annotations.Nullable;
@@ -142,11 +126,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import com.google.common.primitives.Longs;
 
 /**
  * 无线综合工作终端界面
@@ -184,10 +166,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     // ─── 可选模组的反射目标（统一走 WcwtReflect，缺失时自动降级，不影响进游戏） ───
     private static final String ESM_SOUND_MUFFLER_COMMON =
             "com.leobeliik.extremesoundmuffler.SoundMufflerCommon";
-    private static final String EAEP_JEI_RUNTIME_COMPAT =
-            "com.extendedae_plus.compat.jei.JeiRuntimeCompat";
-    private static final String EAEP_JEI_RUNTIME_PROXY =
-            "com.extendedae_plus.integration.jei.JeiRuntimeProxy";
 
     private static final boolean DEBUG_PATTERN_UPLOAD = Boolean.getBoolean("wcwt.debug.patternUpload");
     private static final int JEI_TOP_NAVIGATION = 28;
@@ -215,10 +193,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private ExtendedUIButton resonatingLightningPatternCodingButton;
     private ExtendedUIButton driveButton;
     private FavoriteItemsButton favoriteItemsButton;
-    private ViewCellsToggleButton viewCellsToggleButton;
-    private boolean viewCellsVisible = WcwtClientConfig.lastViewCellsPanelVisible();
-    private @Nullable ViewCellsVisibilityWidget viewCellsVisibilityWidget;
-    private @Nullable Renderable viewCellsOverlayRenderable;
+    private final ViewCellsPanel viewCells = new ViewCellsPanel(this);
     private @Nullable Renderable toolkitMemoryOverlayRenderable;
 
     /** 4 个样板模式 tab 按钮中**最顶**的那个（modeTabButton3）。扩展按钮 Y 锚到它的顶部。*/
@@ -547,6 +522,14 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private boolean attemptedRestoreManagementToolkitOpenState;
     private boolean rebuildingFavoriteRepoView;
     
+    static void playClick() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    boolean isMouseOver(Slot slot, double mouseX, double mouseY) {
+        return isHovering(slot, mouseX, mouseY);
+    }
+
     private static boolean isWutHost(WirelessComprehensiveWorkTerminalMenu menu) {
         var host = menu.getMenuHost();
         return host != null && host.getItemStack().getItem() instanceof ItemWUT;
@@ -591,13 +574,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         hookRepoUpdateListener();
         favoriteItemsButton = addToLeftToolbar(new FavoriteItemsButton(WcwtFavorites::isEnabled,
                 btn -> toggleFavoritedItemsFirst()));
-        viewCellsToggleButton = addToLeftToolbar(new ViewCellsToggleButton(
-                () -> viewCellsVisible,
-                btn -> toggleViewCellsPanel()));
+        addToLeftToolbar(viewCells.button());
         if (isWutHost(menu)) {
             addToLeftToolbar(cycleTerminalButton());
         }
-        installViewCellsVisibilityWidget();
         widgets.add("player", new PlayerEntityWidget(Objects.requireNonNull(Minecraft.getInstance().player)));
 
         var host = menu.getMenuHost();
@@ -858,7 +838,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 btn -> menu.openWcwtTrashMenu());
         widgets.add("trashButton", trashButton);
 
-        installViewCellsVisibilityWidget();
+        viewCells.takeOver(widgets);
     }
 
     private ToggleButton createPatternSubstitutionButton() {
@@ -950,74 +930,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void openWirelessTerminalSettings() {
-        switchToScreen(new WcwtWirelessTerminalSettingsSubScreen(this));
-    }
-
-    private void toggleViewCellsPanel() {
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        viewCellsVisible = !viewCellsVisible;
-        WcwtClientConfig.setLastViewCellsPanelVisible(viewCellsVisible);
-        updateViewCellsPanelVisibility();
-    }
-
-    private void updateViewCellsPanelVisibility() {
-        if (viewCellsVisibilityWidget != null) {
-            viewCellsVisibilityWidget.setVisible(viewCellsVisible);
-        }
-        setSemanticSlotsHidden(SlotSemantics.VIEW_CELL, !viewCellsVisible);
-        if (viewCellsToggleButton != null) {
-            viewCellsToggleButton.setMessage(Component.translatable(viewCellsVisible
-                    ? "gui.wcwt.view_cells.visible"
-                    : "gui.wcwt.view_cells.hidden"));
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void installViewCellsVisibilityWidget() {
-        var fieldValue = WcwtReflect
-                .findDeclaredField(appeng.client.gui.WidgetContainer.class, "compositeWidgets")
-                .flatMap(field -> WcwtReflect.readField(widgets, field))
-                .orElse(null);
-        if (!(fieldValue instanceof Map<?, ?> rawMap)) {
-            hideViewCellsToggle();
-            return;
-        }
-        Map<String, ICompositeWidget> compositeWidgets = (Map<String, ICompositeWidget>) rawMap;
-        ICompositeWidget viewCells = compositeWidgets.get("viewCells");
-        if (viewCells == null) {
-            hideViewCellsToggle();
-            return;
-        }
-        if (!(viewCells instanceof ViewCellsVisibilityWidget)) {
-            viewCellsVisibilityWidget = new ViewCellsVisibilityWidget(viewCells, () -> viewCellsVisible);
-            compositeWidgets.put("viewCells", viewCellsVisibilityWidget);
-        } else {
-            viewCellsVisibilityWidget = (ViewCellsVisibilityWidget) viewCells;
-        }
-        moveCompositeWidgetToEnd(compositeWidgets, "viewCells");
-    }
-
-    private void hideViewCellsToggle() {
-        if (viewCellsToggleButton != null) {
-            viewCellsToggleButton.visible = false;
-            viewCellsToggleButton.active = false;
-        }
-    }
-
-    private static void moveCompositeWidgetToEnd(Map<String, ICompositeWidget> widgets, String id) {
-        ICompositeWidget widget = widgets.remove(id);
-        if (widget != null) {
-            widgets.put(id, widget);
-        }
-    }
-
-    private void installViewCellsOverlayRenderable() {
-        if (viewCellsOverlayRenderable != null) {
-            renderables.remove(viewCellsOverlayRenderable);
-        }
-        viewCellsOverlayRenderable = this::renderViewCellsOverlay;
-        renderables.add(viewCellsOverlayRenderable);
+        switchToScreen(new WirelessSettingsSubScreen(this));
     }
 
     private void installToolkitMemoryOverlayRenderable() {
@@ -1026,214 +939,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
         toolkitMemoryOverlayRenderable = this::renderToolkitMemoryOverlay;
         renderables.add(toolkitMemoryOverlayRenderable);
-    }
-
-    private void renderViewCellsOverlay(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        if (viewCellsVisibilityWidget == null || !viewCellsVisibilityWidget.isVisible()) {
-            return;
-        }
-
-        viewCellsVisibilityWidget.drawOverlay(guiGraphics, new Rect2i(leftPos, topPos, imageWidth, imageHeight),
-                new Point(mouseX - leftPos, mouseY - topPos));
-        var pose = guiGraphics.pose();
-        pose.pushPose();
-        pose.translate(leftPos, topPos, 0);
-        try {
-            for (Slot slot : menu.getSlots(SlotSemantics.VIEW_CELL)) {
-                if (!slot.isActive()) {
-                    continue;
-                }
-                renderSlot(guiGraphics, slot);
-                if (isHovering(slot, mouseX, mouseY)) {
-                    renderSlotHighlight(guiGraphics, slot, mouseX, mouseY, partialTick);
-                }
-            }
-        } finally {
-            pose.popPose();
-        }
-    }
-
-    private static class WcwtWirelessTerminalSettingsSubScreen
-            extends appeng.client.gui.AESubScreen<WirelessComprehensiveWorkTerminalMenu, WirelessComprehensiveWorkTerminalScreen> {
-        private static final int SETTINGS_WIDTH = 200;
-        private static final int SETTINGS_PAD_X = 10;
-        private static final int SETTINGS_CONTENT_TOP = 25;
-        private static final int SETTINGS_ROW_GAP = 2;
-        private static final int SETTINGS_SECTION_GAP = 6;
-        private static final int SETTINGS_HEADER_H = 12;
-        private static final int SETTINGS_BOTTOM_PAD = 8;
-        private static final int SETTINGS_CHECK_H = 14;
-
-        private final AECheckbox pickBlock = widgets.addCheckbox("pickBlock",
-                Component.translatable("gui.ae2wtlib.pick_block.text"), this::changeVisibility);
-        private final AECheckbox craftIfMissing = widgets.addCheckbox("craftIfMissing",
-                Component.translatable("gui.ae2wtlib.craft_if_missing.text"), this::save);
-        private final AECheckbox restock = widgets.addCheckbox("restock",
-                Component.translatable("gui.ae2wtlib.restock.text"), this::save);
-        private final AECheckbox magnet = widgets.addCheckbox("magnet",
-                Component.translatable("gui.ae2wtlib.magnet.text"), this::save);
-        private final AECheckbox pickupToME = widgets.addCheckbox("pickupToME",
-                Component.translatable("gui.ae2wtlib.pickup_to_me.text"), this::save);
-        private final AECheckbox patternUploadFailFallbackToEditor = widgets.addCheckbox(
-                "patternUploadFailFallbackToEditor",
-                Component.translatable("wcwt.config.patternUploadFailFallbackToEditor"),
-                this::saveClientSettings);
-        private final AECheckbox autoFillPatternProviderSearchOnRecipeTransfer = widgets.addCheckbox(
-                "autoFillPatternProviderSearchOnRecipeTransfer",
-                Component.translatable("wcwt.config.autoFillPatternProviderSearchOnRecipeTransfer"),
-                this::saveClientSettings);
-        private final AECheckbox patternMultiplierApplyToEditorProcessing = widgets.addCheckbox(
-                "patternMultiplierApplyToEditorProcessing",
-                Component.translatable("wcwt.config.patternMultiplierApplyToEditorProcessing"),
-                this::saveClientSettings);
-        private final AECheckbox autoSwitchManualWorkspaceOnRecipeTransfer = widgets.addCheckbox(
-                "autoSwitchManualWorkspaceOnRecipeTransfer",
-                Component.translatable("wcwt.config.autoSwitchManualWorkspaceOnRecipeTransfer"),
-                this::saveClientSettings);
-        private final AECheckbox expandToolkitInManagementArea = widgets.addCheckbox(
-                "expandToolkitInManagementArea",
-                Component.translatable("wcwt.config.expandToolkitInManagementArea"),
-                this::saveClientSettings);
-        private final AECheckbox showToolkitHotbars = widgets.addCheckbox(
-                "showToolkitHotbars",
-                Component.translatable("wcwt.config.showToolkitHotbars"),
-                this::saveClientSettings);
-        private int magnetTitleY = 73;
-        private int otherTitleY = 114;
-
-        WcwtWirelessTerminalSettingsSubScreen(WirelessComprehensiveWorkTerminalScreen parent) {
-            super(parent, "/screens/wcwt/wireless_terminal_settings.json");
-            widgets.add("back", new TabButton(Icon.BACK, getMenu().getHost().getMainMenuIcon().getHoverName(),
-                    btn -> returnToParent()));
-
-            ItemStack stack = stack();
-            pickBlock.setSelected(stack.getOrDefault(AE2wtlibComponents.PICK_BLOCK, false));
-            craftIfMissing.setSelected(stack.getOrDefault(AE2wtlibComponents.CRAFT_IF_MISSING, false));
-            craftIfMissing.active = pickBlock.isSelected();
-            restock.setSelected(stack.getOrDefault(AE2wtlibComponents.RESTOCK, false));
-            magnet.setSelected(readMagnetSetting(stack, "magnet"));
-            pickupToME.setSelected(readMagnetSetting(stack, "pickupToME"));
-            patternUploadFailFallbackToEditor.setSelected(WcwtClientConfig.patternUploadFailFallbackToEditor());
-            autoFillPatternProviderSearchOnRecipeTransfer
-                    .setSelected(WcwtClientConfig.autoFillPatternProviderSearchOnRecipeTransfer());
-            patternMultiplierApplyToEditorProcessing
-                    .setSelected(WcwtClientConfig.patternMultiplierApplyToEditorProcessing());
-            autoSwitchManualWorkspaceOnRecipeTransfer
-                    .setSelected(WcwtClientConfig.autoSwitchManualWorkspaceOnRecipeTransfer());
-            expandToolkitInManagementArea.setSelected(WcwtClientConfig.expandToolkitInManagementArea());
-            showToolkitHotbars.setSelected(WcwtClientConfig.showToolkitHotbars());
-            refreshMagnetSettingsAvailability(stack);
-        }
-
-        private void refreshMagnetSettingsAvailability(ItemStack terminal) {
-            boolean hasMagnetCard = !terminal.isEmpty() && WcwtWirelessFeatures.hasMagnetCardInstalled(terminal);
-            magnet.active = hasMagnetCard;
-            pickupToME.active = hasMagnetCard;
-        }
-
-        @Override
-        protected void init() {
-            resizeToContent();
-            super.init();
-            layoutSettings(true);
-            setSlotsHidden(SlotSemantics.TOOLBOX, true);
-            refreshMagnetSettingsAvailability(stack());
-        }
-
-        @Override
-        public void drawFG(GuiGraphics guiGraphics, int offsetX, int offsetY, int mouseX, int mouseY) {
-            int color = getStyle().getColor(PaletteColor.DEFAULT_TEXT_COLOR).toARGB();
-            guiGraphics.drawString(font, Component.translatable("gui.ae2wtlib.magnet_settings_title"),
-                    8, magnetTitleY, color, false);
-            guiGraphics.drawString(font, Component.translatable("gui.wcwt.wireless_settings.other_settings_title"),
-                    8, otherTitleY, color, false);
-        }
-
-        private void resizeToContent() {
-            int height = layoutSettings(false);
-            imageWidth = SETTINGS_WIDTH;
-            imageHeight = height;
-            var generated = getStyle().getGeneratedBackground();
-            if (generated != null) {
-                generated.setWidth(SETTINGS_WIDTH);
-                generated.setHeight(height);
-            }
-        }
-
-        private int layoutSettings(boolean apply) {
-            int checkWidth = SETTINGS_WIDTH - SETTINGS_PAD_X * 2;
-            int x = (apply ? leftPos : 0) + SETTINGS_PAD_X;
-            int y = SETTINGS_CONTENT_TOP;
-            y = placeCheckbox(pickBlock, x, y, checkWidth, apply);
-            y = placeCheckbox(craftIfMissing, x, y, checkWidth, apply);
-            y = placeCheckbox(restock, x, y, checkWidth, apply);
-            y += SETTINGS_SECTION_GAP;
-            magnetTitleY = y;
-            y += SETTINGS_HEADER_H;
-            y = placeCheckbox(magnet, x, y, checkWidth, apply);
-            y = placeCheckbox(pickupToME, x, y, checkWidth, apply);
-            y += SETTINGS_SECTION_GAP;
-            otherTitleY = y;
-            y += SETTINGS_HEADER_H;
-            y = placeCheckbox(patternUploadFailFallbackToEditor, x, y, checkWidth, apply);
-            y = placeCheckbox(autoFillPatternProviderSearchOnRecipeTransfer, x, y, checkWidth, apply);
-            y = placeCheckbox(patternMultiplierApplyToEditorProcessing, x, y, checkWidth, apply);
-            y = placeCheckbox(autoSwitchManualWorkspaceOnRecipeTransfer, x, y, checkWidth, apply);
-            y = placeCheckbox(expandToolkitInManagementArea, x, y, checkWidth, apply);
-            y = placeCheckbox(showToolkitHotbars, x, y, checkWidth, apply);
-            return y + SETTINGS_BOTTOM_PAD;
-        }
-
-        private int placeCheckbox(AECheckbox box, int x, int y, int width, boolean apply) {
-            int height = checkboxRowHeight(box, width);
-            if (apply) {
-                box.setX(x);
-                box.setY(topPos + y);
-                box.setWidth(width);
-                box.setHeight(height);
-            }
-            return y + height + SETTINGS_ROW_GAP;
-        }
-
-        private static int checkboxRowHeight(AECheckbox box, int width) {
-            int lines = Minecraft.getInstance().font.split(box.getMessage(), Math.max(1, width - 22)).size();
-            return lines <= 1 ? SETTINGS_CHECK_H : 2 + lines * 9;
-        }
-
-        private ItemStack stack() {
-            return getMenu().getMenuHost() == null ? ItemStack.EMPTY : getMenu().getMenuHost().getItemStack();
-        }
-
-        private void changeVisibility() {
-            craftIfMissing.active = pickBlock.isSelected();
-            save();
-        }
-
-        private void save() {
-            PacketDistributor.sendToServer(new WirelessSettingsPacket(
-                    pickBlock.isSelected(), restock.isSelected(), magnet.isSelected(), pickupToME.isSelected(),
-                    craftIfMissing.isSelected()));
-        }
-
-        private void saveClientSettings() {
-            WcwtClientConfig.PATTERN_UPLOAD_FAIL_FALLBACK_TO_EDITOR
-                    .set(patternUploadFailFallbackToEditor.isSelected());
-            WcwtClientConfig.AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER
-                    .set(autoFillPatternProviderSearchOnRecipeTransfer.isSelected());
-            WcwtClientConfig.PATTERN_MULTIPLIER_APPLY_TO_EDITOR_PROCESSING
-                    .set(patternMultiplierApplyToEditorProcessing.isSelected());
-            WcwtClientConfig.AUTO_SWITCH_MANUAL_WORKSPACE_ON_RECIPE_TRANSFER
-                    .set(autoSwitchManualWorkspaceOnRecipeTransfer.isSelected());
-            WcwtClientConfig.EXPAND_TOOLKIT_IN_MANAGEMENT_AREA
-                    .set(expandToolkitInManagementArea.isSelected());
-            WcwtClientConfig.SHOW_TOOLKIT_HOTBARS
-                    .set(showToolkitHotbars.isSelected());
-            WcwtClientConfig.SPEC.save();
-        }
-
-        private static boolean readMagnetSetting(ItemStack stack, String methodName) {
-            return WcwtMagnetReflect.readSetting(stack, methodName);
-        }
     }
 
     @Override
@@ -1249,8 +954,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         relayoutPatternManagementTextFields();
         craftableIndicatorsChanged = true;
         syncRepoRowSize();
-        clearCraftingGridButton = resolveWidgetById("clearCraftingGrid");
-        clearToPlayerInvButton = resolveWidgetById("clearToPlayerInv");
+        clearCraftingGridButton = WidgetLookup.widget(widgets, "clearCraftingGrid");
+        clearToPlayerInvButton = WidgetLookup.widget(widgets, "clearToPlayerInv");
         // 升级槽 maxRows 与终端风格联动（参考 WTLib WCT/WAT/WET 的标准做法）。
         // 切换"小/中/大终端"会让 ME 网格行数变化 → getVisibleRows() 变化 → 升级槽行数也跟着变。
         if (upgradesPanel != null) {
@@ -1263,9 +968,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         initExtendedUIButtons();
         initializePanels();
         markExtendedUiLayoutDirty();
-        installViewCellsVisibilityWidget();
-        updateViewCellsPanelVisibility();
-        installViewCellsOverlayRenderable();
+        viewCells.updateSlots();
+        renderables.add(viewCells);
         installToolkitMemoryOverlayRenderable();
         initCollapsedProcessingMultiplierButtons();
         updateManualWorkspaceUi();
@@ -1582,8 +1286,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void toggleTerminalCollapsed() {
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        playClick();
         boolean nextCollapsed = !menu.isTerminalCollapsed();
         menu.setTerminalCollapsed(nextCollapsed);
         PacketDistributor.sendToServer(new TerminalCollapsePacket(menu.containerId, nextCollapsed));
@@ -1607,7 +1310,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         this.selectedPatternProviderSlot = previous.selectedPatternProviderSlot;
         this.patternEncodingMode = previous.patternEncodingMode;
         this.lastSyncedPatternEncodingMode = previous.lastSyncedPatternEncodingMode;
-        this.viewCellsVisible = previous.viewCellsVisible;
+        this.viewCells.copyFrom(previous.viewCells);
         this.toolkitMemoryMode = previous.toolkitMemoryMode;
         this.batchItemSubstitutions = previous.batchItemSubstitutions;
         this.batchFluidSubstitutions = previous.batchFluidSubstitutions;
@@ -1831,8 +1534,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         addRelativeOverflowZone(zones, upgradesPanel != null ? upgradesPanel.getBounds() : null);
         addRelativeOverflowZone(zones, cellUpgradesPanel != null && cellUpgradesPanel.isVisible()
                 ? cellUpgradesPanel.getBounds() : null);
-        addRelativeOverflowZone(zones, viewCellsVisibilityWidget != null && viewCellsVisibilityWidget.isVisible()
-                ? viewCellsVisibilityWidget.getBounds() : null);
+        addRelativeOverflowZone(zones, viewCells.bounds());
         addScreenOverflowZone(zones, collapseToggleButton);
         addScreenOverflowZone(zones, advancedCodingButton);
         addScreenOverflowZone(zones, cosmeticArmorButton);
@@ -1907,125 +1609,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return width - JEI_RESERVED_COLUMNS_PX;
     }
 
-    private static final class ViewCellsVisibilityWidget implements ICompositeWidget {
-        private final ICompositeWidget delegate;
-        private final java.util.function.BooleanSupplier visible;
-
-        private ViewCellsVisibilityWidget(ICompositeWidget delegate, java.util.function.BooleanSupplier visible) {
-            this.delegate = delegate;
-            this.visible = visible;
-        }
-
-        @Override
-        public boolean isVisible() {
-            return visible.getAsBoolean() && delegate.isVisible();
-        }
-
-        private void setVisible(boolean ignored) {
-        }
-
-        @Override
-        public void setPosition(Point position) {
-            delegate.setPosition(position);
-        }
-
-        @Override
-        public void setSize(int width, int height) {
-            delegate.setSize(width, height);
-        }
-
-        @Override
-        public Rect2i getBounds() {
-            return isVisible() ? delegate.getBounds() : new Rect2i(0, 0, 0, 0);
-        }
-
-        @Override
-        public void addExclusionZones(List<Rect2i> exclusionZones, Rect2i screenBounds) {
-            if (isVisible()) {
-                delegate.addExclusionZones(exclusionZones, screenBounds);
-            }
-        }
-
-        @Override
-        public void populateScreen(java.util.function.Consumer<AbstractWidget> addWidget,
-                                   Rect2i bounds,
-                                   appeng.client.gui.AEBaseScreen<?> screen) {
-            delegate.populateScreen(addWidget, bounds, screen);
-        }
-
-        @Override
-        public void tick() {
-            if (isVisible()) {
-                delegate.tick();
-            }
-        }
-
-        @Override
-        public void updateBeforeRender() {
-            if (isVisible()) {
-                delegate.updateBeforeRender();
-            }
-        }
-
-        @Override
-        public void drawBackgroundLayer(GuiGraphics guiGraphics, Rect2i bounds, Point mouse) {
-        }
-
-        private void drawOverlay(GuiGraphics guiGraphics, Rect2i bounds, Point mouse) {
-            if (isVisible()) {
-                delegate.drawBackgroundLayer(guiGraphics, bounds, mouse);
-                delegate.drawForegroundLayer(guiGraphics, bounds, mouse);
-            }
-        }
-
-        @Override
-        public void drawForegroundLayer(GuiGraphics guiGraphics, Rect2i bounds, Point mouse) {
-        }
-
-        @Override
-        public boolean onMouseDown(Point mousePos, int button) {
-            return isVisible() && delegate.onMouseDown(mousePos, button);
-        }
-
-        @Override
-        public boolean wantsAllMouseDownEvents() {
-            return isVisible() && delegate.wantsAllMouseDownEvents();
-        }
-
-        @Override
-        public boolean onMouseUp(Point mousePos, int button) {
-            return isVisible() && delegate.onMouseUp(mousePos, button);
-        }
-
-        @Override
-        public boolean wantsAllMouseUpEvents() {
-            return isVisible() && delegate.wantsAllMouseUpEvents();
-        }
-
-        @Override
-        public boolean onMouseDrag(Point mousePos, int button) {
-            return isVisible() && delegate.onMouseDrag(mousePos, button);
-        }
-
-        @Override
-        public boolean onMouseWheel(Point mousePos, double delta) {
-            return isVisible() && delegate.onMouseWheel(mousePos, delta);
-        }
-
-        @Override
-        public boolean wantsAllMouseWheelEvents() {
-            return isVisible() && delegate.wantsAllMouseWheelEvents();
-        }
-
-        @Override
-        public @Nullable Tooltip getTooltip(int mouseX, int mouseY) {
-            return isVisible() ? delegate.getTooltip(mouseX, mouseY) : null;
-        }
-    }
-    
     private void toggleExtendedUI(IExtendedUIHost.ExtendedUIType type) {
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        playClick();
 
         var host = menu.getMenuHost();
         if (host == null) return;
@@ -2115,14 +1700,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (toolkitButton != null) {
             toolkitButton.visible = !hideExtendedButtons && isExtendedUIAvailable(IExtendedUIHost.ExtendedUIType.TOOLKIT);
             toolkitButton.active = toolkitButton.visible;
-        }
-        if (favoriteItemsButton != null) {
-            favoriteItemsButton.visible = true;
-            favoriteItemsButton.active = favoriteItemsButton.visible;
-        }
-        if (viewCellsToggleButton != null) {
-            viewCellsToggleButton.visible = viewCellsVisibilityWidget != null;
-            viewCellsToggleButton.active = viewCellsToggleButton.visible;
         }
         if (resonatingLightningPatternCodingButton != null) {
             resonatingLightningPatternCodingButton.visible = !hideExtendedButtons
@@ -2340,58 +1917,17 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
-    /**
-     * EA+ 风格：将 JEI 当前指向的配料/书签（含配方书签）名称写入 ME 终端搜索框，并同步样板管理搜索框。
-     * 快捷键由 {@link ModClientSetup} 在 {@code ScreenEvent.KeyPressed.Pre} 中监听，与 EA+「填充搜索」键位一致。
-     */
+    /** Puts the name of whatever the player points at into the search fields. */
     public boolean fillProviderSearchFromJeiIngredient() {
-        String name = resolveJeiHoveredSearchName();
-        if (name == null || name.isBlank()) {
-            name = resolveJeiRuntimeHoveredName();
-        }
-        if (name == null || name.isBlank()) {
-            name = resolveLocalHoveredSearchName();
-        }
-        if (name == null || name.isBlank()) {
+        String name = HoveredName.find(hoveredSlot);
+        if (name == null) {
             return false;
         }
         applyJeiNameToMeTerminalSearch(name);
-        if (WcwtClientConfig.fillSearchHotkeySyncPatternManagement()
-                && patternManageSearchField != null) {
+        if (WcwtClientConfig.fillSearchHotkeySyncPatternManagement() && patternManageSearchField != null) {
             patternManageSearchField.setValue(name);
         }
         return true;
-    }
-
-    @Nullable
-    private String resolveJeiRuntimeHoveredName() {
-        if (!net.neoforged.fml.ModList.get().isLoaded("jei")) {
-            return null;
-        }
-        return JeiHover.get();
-    }
-
-    private static final class JeiHover {
-        @Nullable
-        static String get() {
-            return WcwtJeiBookmarkKeys.getHoveredIngredientDisplayName();
-        }
-    }
-
-    @Nullable
-    private String resolveLocalHoveredSearchName() {
-        if (hoveredSlot instanceof RepoSlot repoSlot) {
-            GridInventoryEntry entry = repoSlot.getEntry();
-            if (entry != null && entry.getWhat() != null) {
-                String name = entry.getWhat().getDisplayName().getString();
-                return name == null || name.isBlank() ? null : name;
-            }
-        }
-        if (hoveredSlot != null && hoveredSlot.hasItem()) {
-            String name = hoveredSlot.getItem().getHoverName().getString();
-            return name == null || name.isBlank() ? null : name;
-        }
-        return null;
     }
 
     private void applyJeiNameToMeTerminalSearch(String name) {
@@ -2402,110 +1938,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 .ifPresent(searchField -> searchField.setValue(name));
         WcwtReflect.findDeclaredMethod(MEStorageScreen.class, "setSearchText", String.class)
                 .ifPresent(method -> WcwtReflect.run(this, method, name));
-    }
-
-    @Nullable
-    private String resolveJeiHoveredSearchName() {
-        String runtimeClass;
-        if (WcwtReflect.findClass("extendedae_plus", EAEP_JEI_RUNTIME_COMPAT).isPresent()
-                && WcwtReflect.invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_COMPAT, "getRuntime").isPresent()) {
-            runtimeClass = EAEP_JEI_RUNTIME_COMPAT;
-        } else if (WcwtReflect.findClass("extendedae_plus", EAEP_JEI_RUNTIME_PROXY).isPresent()
-                && WcwtReflect.invokeStatic("extendedae_plus", EAEP_JEI_RUNTIME_PROXY, "get").isPresent()) {
-            runtimeClass = EAEP_JEI_RUNTIME_PROXY;
-        } else {
-            return null;
-        }
-        String fromIngredient = WcwtReflect
-                .invokeStatic("extendedae_plus", runtimeClass, "getIngredientUnderMouse")
-                .flatMap(value -> Optional.ofNullable(unwrapOptional(value)))
-                .flatMap(ingredient -> WcwtReflect.invokeStatic("extendedae_plus", runtimeClass,
-                        "getTypedIngredientDisplayName", new Class<?>[]{Object.class}, ingredient))
-                .filter(String.class::isInstance)
-                .map(String.class::cast)
-                .filter(text -> !text.isBlank())
-                .orElse(null);
-        if (fromIngredient != null) {
-            return fromIngredient;
-        }
-        return WcwtReflect
-                .invokeStatic("extendedae_plus", runtimeClass, "getRecipeBookmarkUnderMouse")
-                .flatMap(value -> Optional.ofNullable(unwrapOptional(value)))
-                .map(this::searchNameFromRecipeBookmark)
-                .filter(name -> !name.isBlank())
-                .orElse(null);
-    }
-
-    @Nullable
-    private static Object unwrapOptional(@Nullable Object value) {
-        return value instanceof Optional<?> optional ? optional.orElse(null) : null;
-    }
-
-    @Nullable
-    private String searchNameFromRecipeBookmark(Object recipeBookmark) {
-        try {
-            Object holderOpt = WcwtReflect.findMethod(recipeBookmark.getClass(), "getRecipe")
-                    .flatMap(method -> WcwtReflect.invoke(recipeBookmark, method))
-                    .orElse(null);
-            Object recipeBase = null;
-            if (holderOpt instanceof Optional<?> ho && ho.isPresent()) {
-                Object holder = ho.get();
-                recipeBase = holder;
-                Object value = WcwtReflect.findMethod(holder.getClass(), "value")
-                        .flatMap(method -> WcwtReflect.invoke(holder, method))
-                        .orElse(null);
-                if (value instanceof Recipe<?> r) {
-                    recipeBase = r;
-                }
-            }
-            if (recipeBase instanceof Recipe<?> recipe) {
-                String mapped = ExtendedAePlusUploadCompat.mapRecipeTypeToSearchKey(recipe);
-                if (mapped != null && !mapped.isBlank()) {
-                    return mapped;
-                }
-            }
-            String derived = ExtendedAePlusUploadCompat.deriveSearchKeyFromUnknownRecipe(recipeBookmark);
-            if (derived != null && !derived.isBlank()) {
-                return derived;
-            }
-        } catch (Throwable e) {
-            CompatErrors.report("read the recipe of a JEI bookmark", e);
-        }
-        return recipeBookmarkFallbackHoverName(recipeBookmark);
-    }
-
-    @Nullable
-    private static String recipeBookmarkFallbackHoverName(Object recipeBookmark) {
-        try {
-            Object holderOpt = WcwtReflect.findMethod(recipeBookmark.getClass(), "getRecipe")
-                    .flatMap(method -> WcwtReflect.invoke(recipeBookmark, method))
-                    .orElse(null);
-            if (!(holderOpt instanceof Optional<?> ho) || ho.isEmpty()) {
-                return null;
-            }
-            Object holder = ho.get();
-            Recipe<?> recipe = null;
-            if (holder instanceof RecipeHolder<?> rh) {
-                recipe = rh.value();
-            } else if (holder instanceof Recipe<?> r) {
-                recipe = r;
-            }
-            if (recipe == null) {
-                return null;
-            }
-            var mc = Minecraft.getInstance();
-            var level = mc.level;
-            if (level == null) {
-                return null;
-            }
-            var stack = recipe.getResultItem(level.registryAccess());
-            if (!stack.isEmpty()) {
-                return stack.getHoverName().getString();
-            }
-        } catch (Throwable e) {
-            CompatErrors.report("read the result of a JEI recipe bookmark", e);
-        }
-        return null;
     }
 
     private void updatePatternEncodingModeButtons() {
@@ -2827,21 +2259,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
-    private static final class TransparentEditBox extends EditBox {
-        private TransparentEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height,
-                                   Component message) {
-            super(font, x, y, width, height, message);
-            setBordered(false);
-        }
-
-        @Override
-        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            if (isVisible()) {
-                super.renderWidget(guiGraphics, mouseX, mouseY, partialTick);
-            }
-        }
-    }
-    
     /**
      * 仅高级编码面板专属的真实槽位（不含 CONFIG/替换 ghost —— 这些区域现在是面板内部自绘）。
      * 当面板打开时，这些槽位由 AdvancedCodingPanel.renderContent() 自行渲染，
@@ -3630,18 +3047,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         slot.y = y;
     }
 
-    private @Nullable AbstractWidget resolveWidgetById(String id) {
-        return WcwtReflect.findDeclaredField(appeng.client.gui.WidgetContainer.class, "widgets")
-                .flatMap(field -> WcwtReflect.readField(widgets, field))
-                .filter(Map.class::isInstance)
-                .map(value -> (Map<?, ?>) value)
-                .map(map -> map.get(id))
-                .filter(AbstractWidget.class::isInstance)
-                .map(AbstractWidget.class::cast)
-                .orElse(null);
-    }
-
-    private void setSemanticSlotsHidden(appeng.menu.SlotSemantic semantic, boolean hidden) {
+    void setPanelSlotsHidden(appeng.menu.SlotSemantic semantic, boolean hidden) {
         setSlotsHidden(semantic, hidden);
         for (var slot : menu.getSlots(semantic)) {
             setSlotActive(slot, !hidden);
@@ -4068,18 +3474,18 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         if (lastAdvancedPanelOpen != panelOpen || panelSlotActivityDirty) {
             for (var semantic : PANEL_SLOT_SEMANTICS) {
-                setSemanticSlotsHidden(semantic, !panelOpen);
+                setPanelSlotsHidden(semantic, !panelOpen);
             }
         }
         if (lastResonatingPanelOpen != rlpcOpen || panelSlotActivityDirty) {
             for (var semantic : RLPC_PANEL_SLOT_SEMANTICS) {
-                setSemanticSlotsHidden(semantic, !rlpcOpen);
+                setPanelSlotsHidden(semantic, !rlpcOpen);
             }
         }
 
         if (lastCosmeticPanelOpen != cosmeticOpen || panelSlotActivityDirty) {
             for (var semantic : COSMETIC_ARMOR_SLOT_SEMANTICS) {
-                setSemanticSlotsHidden(semantic, !cosmeticOpen);
+                setPanelSlotsHidden(semantic, !cosmeticOpen);
             }
         }
         if (cosmeticOpen) {
@@ -4087,7 +3493,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
 
         if (lastCuriosPanelOpen != curiosOpen || panelSlotActivityDirty || (curiosOpen && lastCuriosSlotScroll != curiosScroll)) {
-            setSemanticSlotsHidden(WcwtSlotSemantics.AE_CURIOS, !curiosOpen);
+            setPanelSlotsHidden(WcwtSlotSemantics.AE_CURIOS, !curiosOpen);
             if (curiosScrollbar != null) {
                 curiosScrollbar.setVisible(curiosOpen);
             }
@@ -4100,7 +3506,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 || ((toolkitOpen || toolkitInManagementArea)
                         && (lastToolkitSlotScroll != toolkitScroll
                         || lastManagementToolkitSlotScroll != managementToolkitScroll))) {
-            setSemanticSlotsHidden(WcwtSlotSemantics.WCWT_TOOLKIT, !(toolkitOpen || toolkitInManagementArea));
+            setPanelSlotsHidden(WcwtSlotSemantics.WCWT_TOOLKIT, !(toolkitOpen || toolkitInManagementArea));
             if (toolkitScrollbar != null) {
                 toolkitScrollbar.setVisible(toolkitOpen);
             }
@@ -4133,7 +3539,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                         advancedCodingPanel.getY() - topPos - panelHeight + 3));
             }
         } else if (!panelOpen) {
-            setSemanticSlotsHidden(com.lhy.wcwt.menu.WcwtSlotSemantics.WCWT_CELL_UPGRADE, true);
+            setPanelSlotsHidden(com.lhy.wcwt.menu.WcwtSlotSemantics.WCWT_CELL_UPGRADE, true);
         }
         lastAdvancedPanelOpen = panelOpen;
         lastResonatingPanelOpen = rlpcOpen;
@@ -5727,7 +5133,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             if (menu.canModifyAmountForSlot(slot)) {
                 var currentStack = GenericStack.fromItemStack(slot.getItem());
                 if (currentStack != null) {
-                    var screen = new WcwtSetProcessingPatternAmountSubScreen(
+                    var screen = new PatternAmountSubScreen(
                             this,
                             currentStack,
                             newStack -> {
@@ -5892,82 +5298,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         int panelBottom = panelTop + bounds.getHeight();
         boolean insideUpgradePanel = relX >= panelLeft && relX < panelRight && relY >= panelTop && relY < panelBottom;
         return !insideUpgradePanel;
-    }
-
-    @IPNIgnore
-    private static class WcwtSetProcessingPatternAmountSubScreen extends
-            appeng.client.gui.AESubScreen<WirelessComprehensiveWorkTerminalMenu, WirelessComprehensiveWorkTerminalScreen> {
-        private final NumberEntryWidget amount;
-        private final GenericStack currentStack;
-        private final java.util.function.Consumer<GenericStack> setter;
-
-        WcwtSetProcessingPatternAmountSubScreen(WirelessComprehensiveWorkTerminalScreen parent,
-                                                GenericStack currentStack,
-                                                java.util.function.Consumer<GenericStack> setter) {
-            super(parent, "/screens/set_processing_pattern_amount.json");
-            this.currentStack = currentStack;
-            this.setter = setter;
-
-            widgets.addButton("save", Component.translatable("gui.ae2.Set"), btn -> confirm());
-            var icon = getMenu().getHost().getMainMenuIcon();
-            widgets.add("back", new TabButton(Icon.BACK, icon.getHoverName(), btn -> returnToParent()));
-
-            this.amount = widgets.addNumberEntryWidget("amountToStock", NumberEntryType.of(currentStack.what()));
-            this.amount.setLongValue(currentStack.amount());
-            this.amount.setMaxValue(getMaxAmount());
-            this.amount.setTextFieldStyle(style.getWidget("amountToStockInput"));
-            this.amount.setMinValue(0);
-            this.amount.setHideValidationIcon(true);
-            this.amount.setOnConfirm(this::confirm);
-
-            addClientSideSlot(new ClientDisplaySlot(currentStack), SlotSemantics.MACHINE_OUTPUT);
-        }
-
-        @Override
-        protected void init() {
-            super.init();
-            setSlotsHidden(SlotSemantics.TOOLBOX, true);
-            removeInjectedSortButtons();
-        }
-
-        @Override
-        protected void updateBeforeRender() {
-            super.updateBeforeRender();
-            removeInjectedSortButtons();
-        }
-
-        private void removeInjectedSortButtons() {
-            var toRemove = new java.util.ArrayList<net.minecraft.client.gui.components.events.GuiEventListener>();
-            for (var child : new java.util.ArrayList<>(children())) {
-                if (child instanceof net.minecraft.client.gui.components.Button button) {
-                    int x = button.getX() - leftPos;
-                    int y = button.getY() - topPos;
-                    boolean inDialog = x >= 0 && y >= 0 && x + button.getWidth() <= imageWidth && y + button.getHeight() <= imageHeight;
-                    boolean isAeOwnButton = child instanceof appeng.client.gui.widgets.TabButton
-                            || child instanceof appeng.client.gui.widgets.AE2Button;
-                    if (inDialog && !isAeOwnButton) {
-                        toRemove.add(child);
-                    }
-                }
-            }
-            toRemove.forEach(this::removeWidget);
-        }
-
-        private void confirm() {
-            this.amount.getLongValue().ifPresent(newAmount -> {
-                newAmount = Longs.constrainToRange(newAmount, 0, getMaxAmount());
-                if (newAmount <= 0) {
-                    setter.accept(null);
-                } else {
-                    setter.accept(new GenericStack(currentStack.what(), newAmount));
-                }
-                returnToParent();
-            });
-        }
-
-        private long getMaxAmount() {
-            return 999999L * (long) currentStack.what().getAmountPerUnit();
-        }
     }
 
     private boolean handleManualAnvilNameFieldClick(double mouseX, double mouseY) {
@@ -7654,47 +6984,4 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
-    private static final class EncodePatternButton extends ActionButton {
-        private EncodePatternButton(Runnable onPress) {
-            super(appeng.api.config.ActionItems.ENCODE, onPress);
-        }
-
-        @Override
-        public List<Component> getTooltipMessage() {
-            if (PlusPresence.available() && Screen.hasShiftDown()) {
-                return List.of(Component.translatable("extendedae_plus.button.return_last_pattern"));
-            }
-            return super.getTooltipMessage();
-        }
-
-        @Override
-        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partial) {
-            if (!PlusPresence.available() || !Screen.hasShiftDown()) {
-                super.renderWidget(guiGraphics, mouseX, mouseY, partial);
-                return;
-            }
-            if (!this.visible) {
-                return;
-            }
-            var icon = this.getIcon();
-            int yOffset = isHovered() ? 1 : 0;
-            if (!isDisableBackground()) {
-                Icon bgIcon = isHovered() ? Icon.TOOLBAR_BUTTON_BACKGROUND_HOVER
-                        : isFocused() ? Icon.TOOLBAR_BUTTON_BACKGROUND_FOCUS : Icon.TOOLBAR_BUTTON_BACKGROUND;
-                bgIcon.getBlitter()
-                        .dest(getX() - 1, getY() + yOffset, 18, 20)
-                        .zOffset(2)
-                        .blit(guiGraphics);
-            }
-            if (icon != null) {
-                PoseStack pose = guiGraphics.pose();
-                pose.pushPose();
-                pose.translate(getX() + 8, getY() + 1 + yOffset + 8, 3);
-                pose.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                pose.translate(-8, -8, 0);
-                icon.getBlitter().dest(0, 0).zOffset(3).blit(guiGraphics);
-                pose.popPose();
-            }
-        }
-    }
 }
