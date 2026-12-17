@@ -15,6 +15,8 @@
 9. Added: Client options choose whether inputs that GregTechCEu Modern machines do not consume, and their programmed circuits, are encoded.
 10. Fixed: Failures of integrations with other mods were hidden, and are now logged once with their cause.
 11. Fixed: A pattern could end up both uploaded and in the terminal if an integration failed after the upload.
+12. Fixed: Items in Curios slots could be lost in the practice room or carried out of it.
+13. Fixed: The practice room can no longer be entered during a fight or rebuilt without a pause, and does not heal the player.
 
 ### 中文
 
@@ -29,6 +31,8 @@
 9. 新增：可在客户端配置中选择是否编码 GregTechCEu Modern 配方的不消耗输入与编程电路。
 10. 修复：与其他模组的联动出错时没有任何日志，现在会记录一次原因。
 11. 修复：上传后联动出错时，样板可能既已上传又留在终端内。
+12. 修复：练习室中 Curios 饰品栏物品可能丢失或被带出。
+13. 修复：战斗中可进入练习室脱战、练习室可被无间隔重建、离开后生命值被回满。
 
 ## v1.4.1
 

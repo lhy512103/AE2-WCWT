@@ -7,6 +7,7 @@ import appeng.core.definitions.AEItems;
 import appeng.menu.SlotSemantics;
 import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.compat.CuriosBridge;
 import com.lhy.wcwt.compat.plus.PlusEncodingUpload;
 import com.lhy.wcwt.compat.plus.PlusPresence;
 import com.lhy.wcwt.config.WcwtServerConfig;
@@ -51,6 +52,11 @@ public final class WcwtPractice {
     private static final String SESSION = "wcwtPractice";
     private static final String ROOM = "wcwtPracticeRoom";
     private static final String PERSISTED = "PlayerPersisted";
+    private static final String PREPARED_AT = "wcwtPracticePreparedAt";
+    /** Building the room changes hundreds of blocks, so repeated requests have to wait. */
+    private static final int PREPARE_COOLDOWN_TICKS = 20;
+    /** How long after a fight the room stays closed; nothing can hurt the player inside. */
+    private static final int COMBAT_TICKS = 200;
 
     private WcwtPractice() {
     }
@@ -65,9 +71,16 @@ public final class WcwtPractice {
                 || player.isPassenger() || player.isSleeping() || !player.isAlive()) {
             return false;
         }
+        if (isInDanger(player)) {
+            say(player, "in_danger");
+            return false;
+        }
         boolean autoUpload = recipeViewer && PlusPresence.available();
         if (!chapter.isAvailable(autoUpload)) {
             say(player, "chapter_requires_mods");
+            return false;
+        }
+        if (!mayPrepare(player)) {
             return false;
         }
         CompoundTag persisted = persisted(player);
@@ -106,6 +119,9 @@ public final class WcwtPractice {
             say(player, "chapter_requires_mods");
             return;
         }
+        if (!mayPrepare(player)) {
+            return;
+        }
         player.closeContainer();
         try {
             prepare(player, room(player, player.serverLevel()), session, chapter);
@@ -113,6 +129,29 @@ public final class WcwtPractice {
             WcwtMod.LOGGER.error("Could not reset the WCWT practice room", failure);
             exit(player);
         }
+    }
+
+    private static boolean mayPrepare(ServerPlayer player) {
+        var persisted = persisted(player);
+        long now = player.server.overworld().getGameTime();
+        long since = now - persisted.getLong(PREPARED_AT);
+        if (persisted.contains(PREPARED_AT) && since >= 0 && since < PREPARE_COOLDOWN_TICKS) {
+            return false;
+        }
+        persisted.putLong(PREPARED_AT, now);
+        return true;
+    }
+
+    private static boolean isInDanger(ServerPlayer player) {
+        if (player.getAbilities().invulnerable) {
+            return false;
+        }
+        boolean attacked = player.getLastHurtByMob() != null
+                && player.tickCount - player.getLastHurtByMobTimestamp() < COMBAT_TICKS;
+        boolean attacking = player.getLastHurtMob() != null
+                && player.tickCount - player.getLastHurtMobTimestamp() < COMBAT_TICKS;
+        return attacked || attacking || player.getLastDamageSource() != null
+                || player.isOnFire() || player.isInLava() || player.fallDistance > 3;
     }
 
     private static void prepare(ServerPlayer player, WcwtPracticeRoom room, CompoundTag session, WcwtPracticeChapter chapter) {
@@ -142,11 +181,18 @@ public final class WcwtPractice {
         player.getInventory().load(session.getList("Inventory", Tag.TAG_COMPOUND));
         player.getInventory().selected = session.getInt("Hotbar");
         player.getInventory().setChanged();
+        var curios = session.get("Curios");
+        if (curios != null) {
+            CuriosBridge.restore(player, curios);
+        }
         player.setGameMode(GameType.byName(session.getString("GameMode"), GameType.SURVIVAL));
         player.getFoodData().readAdditionalSaveData(session);
         player.setExperienceLevels(session.getInt("XpLevel"));
         player.experienceProgress = session.getFloat("XpProgress");
         player.totalExperience = session.getInt("XpTotal");
+        if (session.contains("PlayerHealth", Tag.TAG_FLOAT)) {
+            player.setHealth(session.getFloat("PlayerHealth"));
+        }
 
         var id = ResourceLocation.tryParse(session.getString("Dimension"));
         ServerLevel destination = id == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
@@ -356,6 +402,12 @@ public final class WcwtPractice {
         tag.putFloat("Pitch", player.getXRot());
         tag.putString("GameMode", player.gameMode.getGameModeForPlayer().getName());
         tag.put("Inventory", player.getInventory().save(new ListTag()));
+        // Otherwise practice items could be worn out of the room, and worn items would be lost when taken off inside.
+        var curios = CuriosBridge.takeAll(player);
+        if (curios != null) {
+            tag.put("Curios", curios);
+        }
+        tag.putFloat("PlayerHealth", player.getHealth());
         tag.putInt("Hotbar", player.getInventory().selected);
         tag.putInt("XpLevel", player.experienceLevel);
         tag.putFloat("XpProgress", player.experienceProgress);
@@ -379,7 +431,8 @@ public final class WcwtPractice {
     }
 
     private static WcwtPracticeStep readStep(CompoundTag session) {
-        return WcwtPracticeStep.values()[session.getInt("Step")];
+        var steps = WcwtPracticeStep.values();
+        return steps[Math.clamp(session.getInt("Step"), 0, steps.length - 1)];
     }
 
     private static void next(ServerPlayer player, CompoundTag session, WcwtPracticeStep step) {

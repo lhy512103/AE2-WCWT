@@ -232,6 +232,7 @@
   "message.wcwt.tianshu_pattern_uploaded": "樣板已上傳至天樞超算陣列。",
   "message.wcwt.toolkit_network_slot_occupied": "工具包 AE 網路工具槽已滿。",
   "message.wcwt.toolkit_network_tool_not_found": "未發現可放入的網路工具（光標上或背包內）。",
+  "message.wcwt.practice.in_danger": "處於危險或戰鬥中時不能進入練習室，請先到安全的地方，幾秒後再試。",
   "gui.wcwt.universal_terminal.next": "切換到下一個終端",
   "gui.wcwt.universal_terminal.empty": "未合入其它終端",
   "gui.wcwt.cycle_terminal.desc": "左鍵切換到：%s",

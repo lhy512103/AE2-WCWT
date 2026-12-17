@@ -226,6 +226,7 @@
   "message.wcwt.tianshu_pattern_uploaded": "Шаблон загружен в суперкомпьютерный массив Тяньшу.",
   "message.wcwt.toolkit_network_slot_occupied": "Слот сетевого инструмента AE в наборе уже занят.",
   "message.wcwt.toolkit_network_tool_not_found": "Не найден сетевой инструмент AE на курсоре или в инвентаре.",
+  "message.wcwt.practice.in_danger": "Нельзя войти в учебную комнату, пока вы в опасности или в бою. Отойдите в безопасное место и повторите попытку через несколько секунд.",
   "gui.wcwt.universal_terminal.next": "Переключить на следующий терминал",
   "gui.wcwt.universal_terminal.empty": "Встроенных терминалов нет",
   "gui.wcwt.cycle_terminal.desc": "ЛКМ: переключить на %s",
