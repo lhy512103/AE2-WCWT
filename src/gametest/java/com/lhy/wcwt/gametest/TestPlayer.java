@@ -33,10 +33,12 @@ import java.util.UUID;
 /** A logged-in survival player whose outgoing packets stay readable. */
 public final class TestPlayer implements AutoCloseable {
     private final ServerPlayer player;
+    private final Connection connection;
     private final EmbeddedChannel channel;
 
-    private TestPlayer(ServerPlayer player, EmbeddedChannel channel) {
+    private TestPlayer(ServerPlayer player, Connection connection, EmbeddedChannel channel) {
         this.player = player;
+        this.connection = connection;
         this.channel = channel;
     }
 
@@ -53,7 +55,7 @@ public final class TestPlayer implements AutoCloseable {
         server.getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
-        var test = new TestPlayer(player, channel);
+        var test = new TestPlayer(player, connection, channel);
         test.drain();
         return test;
     }
@@ -103,6 +105,8 @@ public final class TestPlayer implements AutoCloseable {
 
     /** Everything sent to this player since the last call. */
     public List<Packet<?>> drain() {
+        // The server holds packets back until the end of its tick.
+        connection.flushChannel();
         channel.runPendingTasks();
         var packets = new ArrayList<Packet<?>>();
         Object message;

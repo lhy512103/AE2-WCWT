@@ -1,4 +1,4 @@
-package com.lhy.wcwt.mixin;
+package com.lhy.wcwt.mixin.optional;
 
 import appeng.api.config.SortDir;
 import appeng.api.config.SortOrder;

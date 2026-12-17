@@ -18,7 +18,6 @@
   ],
   "client": [
     "GuiMixin",
-    "WcwtStorageRepoMixin",
     "WcwtMinecraftPickBlockMixin",
     "WcwtEmiRecipeDisplayMixin"
   ],

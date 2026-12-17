@@ -1,7 +1,7 @@
 package com.lhy.wcwt.helpers;
 
-import appeng.api.config.CopyMode;
 import appeng.api.config.Actionable;
+import appeng.api.config.CopyMode;
 import appeng.api.config.IncludeExclude;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.features.Locatables;
@@ -61,11 +61,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         implements IExtendedUIHost, IPatternCachingHost, IConfigInvHost,
         IPatternTerminalMenuHost, IPatternTerminalLogicHost, IViewCellStorage {
     private static final boolean DEBUG_REPO = Boolean.getBoolean("wcwt.debug.repo");
-    private static final boolean DEBUG_PERF = Boolean.getBoolean("wcwt.debug.perf");
     private static final boolean DEBUG_TOOLKIT = Boolean.getBoolean("wcwt.debug.toolkit");
-    private static final long PERF_LOG_THRESHOLD_NS = 1_000_000L;
-    private static final long STORAGE_PERF_LOG_THRESHOLD_NS = 5_000_000L;
-    private static final long STORAGE_CACHE_TICKS = Math.max(0L, Long.getLong("wcwt.storageCacheTicks", 5L));
     /**
      * 短暂链路抖动时保留最近一次稳定联网快照，避免 repo 在 1~2 拍内被清空成灰格。
      * 3 tick ~= 150ms，足够吞掉本次日志里看到的瞬时 false/true 抖动，又不会把真实断线拖得太久。
@@ -104,7 +100,6 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     private long lastStableConnectionTick = Long.MIN_VALUE;
     private long lastConnectedAccessPointUpdateTick = Long.MIN_VALUE;
     private boolean forceConnectedAccessPointUpdate;
-    private int skippedConnectedAccessPointUpdates;
     private String lastRepoDebugState = "";
     private long lastRepoDebugTick = Long.MIN_VALUE;
     private int suppressedRepoDebugLogs;
@@ -196,7 +191,9 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         // 导致仓库视图刷新滞后，直到重开菜单才恢复。
         var dynamicStorage = new SupplierStorage(this::getDynamicQuantumAwareStorage);
         // ECO unwraps AE2's SupplierStorage to read exact amounts and share the grid's inventory snapshots.
-        this.quantumAwareStorage = NeoEcoApiCompat.isAvailable() ? dynamicStorage : new TimedStorage(dynamicStorage);
+        this.quantumAwareStorage = NeoEcoApiCompat.isAvailable() ? dynamicStorage
+                : new TerminalStorage(dynamicStorage, this::getSharedNetworkScan,
+                        () -> player.level().getGameTime());
 
         // 初始化缠绕态奇点槽（单槽，叠加上限 1）
         this.singularityInv = new SupplierInternalInventory<>(
@@ -320,140 +317,16 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     }
 
     @Nullable
-    private MEStorage getDynamicQuantumAwareStorage() {
-        return getQuantumAwareStorageFromStack(getItemStack());
+    private KeyCounter getSharedNetworkScan() {
+        IGridNode node = getActionableNode();
+        return node != null && node.getGrid() != null
+                && node.getGrid().getStorageService() instanceof SharedNetworkScan scan
+                ? scan.wcwt$currentStacks() : null;
     }
 
-    private final class TimedStorage implements MEStorage {
-        private final MEStorage delegate;
-        @Nullable
-        private KeyCounter cachedAvailableStacks;
-        private long cachedAvailableStacksTick = Long.MIN_VALUE;
-
-        private TimedStorage(MEStorage delegate) {
-            this.delegate = delegate;
-        }
-
-        @Override
-        public boolean isPreferredStorageFor(AEKey what, appeng.api.networking.security.IActionSource source) {
-            return delegate.isPreferredStorageFor(what, source);
-        }
-
-        @Override
-        public long insert(AEKey what, long amount, Actionable mode,
-                           appeng.api.networking.security.IActionSource source) {
-            long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
-            long inserted = delegate.insert(what, amount, mode, source);
-            if (mode == Actionable.MODULATE && inserted != 0) {
-                cachedAvailableStacks = null;
-            }
-            logStorageMutation("insert", what, amount, inserted, mode, startNs);
-            return inserted;
-        }
-
-        @Override
-        public long extract(AEKey what, long amount, Actionable mode,
-                            appeng.api.networking.security.IActionSource source) {
-            long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
-            long extracted = delegate.extract(what, amount, mode, source);
-            if (mode == Actionable.MODULATE && extracted != 0) {
-                cachedAvailableStacks = null;
-            }
-            logStorageMutation("extract", what, amount, extracted, mode, startNs);
-            return extracted;
-        }
-
-        @Override
-        public void getAvailableStacks(KeyCounter out) {
-            long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
-            int before = DEBUG_PERF ? out.size() : 0;
-            KeyCounter snapshot = getCachedAvailableStacks();
-            out.addAll(snapshot);
-            if (DEBUG_PERF) {
-                long elapsedNs = System.nanoTime() - startNs;
-                if (elapsedNs >= STORAGE_PERF_LOG_THRESHOLD_NS) {
-                    WcwtMod.LOGGER.info(
-                            "WCWT perf: storage.getAvailableStacks(out) player={}, totalMs={}, keysBefore={}, keysAfter={}",
-                            getPlayer().getScoreboardName(),
-                            formatPerfMs(elapsedNs),
-                            before,
-                            out.size());
-                }
-            }
-        }
-
-        @Override
-        public net.minecraft.network.chat.Component getDescription() {
-            return delegate.getDescription();
-        }
-
-        @Override
-        public KeyCounter getAvailableStacks() {
-            long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
-            KeyCounter result = copyCounter(getCachedAvailableStacks());
-            if (DEBUG_PERF) {
-                long elapsedNs = System.nanoTime() - startNs;
-                if (elapsedNs >= STORAGE_PERF_LOG_THRESHOLD_NS) {
-                    WcwtMod.LOGGER.info(
-                            "WCWT perf: storage.getAvailableStacks player={}, totalMs={}, keys={}",
-                            getPlayer().getScoreboardName(),
-                            formatPerfMs(elapsedNs),
-                            result.size());
-                }
-            }
-            return result;
-        }
-
-        private KeyCounter getCachedAvailableStacks() {
-            if (STORAGE_CACHE_TICKS <= 0) {
-                return delegate.getAvailableStacks();
-            }
-            long tick = getPlayer().level().getGameTime();
-            if (cachedAvailableStacks != null && tick - cachedAvailableStacksTick <= STORAGE_CACHE_TICKS) {
-                return cachedAvailableStacks;
-            }
-            long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
-            KeyCounter fresh = copyCounter(delegate.getAvailableStacks());
-            cachedAvailableStacks = fresh;
-            cachedAvailableStacksTick = tick;
-            if (DEBUG_PERF) {
-                long elapsedNs = System.nanoTime() - startNs;
-                if (elapsedNs >= STORAGE_PERF_LOG_THRESHOLD_NS) {
-                    WcwtMod.LOGGER.info(
-                            "WCWT perf: storage.cache refresh player={}, totalMs={}, keys={}, cacheTicks={}",
-                            getPlayer().getScoreboardName(),
-                            formatPerfMs(elapsedNs),
-                            fresh.size(),
-                            STORAGE_CACHE_TICKS);
-                }
-            }
-            return fresh;
-        }
-
-        private void logStorageMutation(String action, AEKey what, long requested, long changed, Actionable mode,
-                                        long startNs) {
-            if (!DEBUG_PERF) {
-                return;
-            }
-            long elapsedNs = System.nanoTime() - startNs;
-            if (elapsedNs >= PERF_LOG_THRESHOLD_NS) {
-                WcwtMod.LOGGER.info(
-                        "WCWT perf: storage.{} player={}, totalMs={}, requested={}, changed={}, mode={}, key={}",
-                        action,
-                        getPlayer().getScoreboardName(),
-                        formatPerfMs(elapsedNs),
-                        requested,
-                        changed,
-                        mode,
-                        what);
-            }
-        }
-
-        private KeyCounter copyCounter(KeyCounter source) {
-            KeyCounter copy = new KeyCounter();
-            copy.addAll(source);
-            return copy;
-        }
+    @Nullable
+    private MEStorage getDynamicQuantumAwareStorage() {
+        return getQuantumAwareStorageFromStack(getItemStack());
     }
 
     @Nullable
@@ -545,7 +418,6 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
         }
         long tick = getPlayer().level().getGameTime();
         if (!forceConnectedAccessPointUpdate && lastConnectedAccessPointUpdateTick == tick) {
-            skippedConnectedAccessPointUpdates++;
             return;
         }
         lastConnectedAccessPointUpdateTick = tick;
@@ -564,50 +436,14 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
      * 对无线终端来说，这会让首帧同步偶尔使用到上一拍的连接状态。
      */
     public void refreshMenuSyncState() {
-        long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
-        long updateConnectedNs = 0L;
-        long updateLinkNs = 0L;
-        long stageStartNs = DEBUG_PERF ? System.nanoTime() : 0L;
         forceConnectedAccessPointUpdate = true;
         try {
             updateConnectedAccessPoint();
         } finally {
             forceConnectedAccessPointUpdate = false;
         }
-        if (DEBUG_PERF) {
-            updateConnectedNs = System.nanoTime() - stageStartNs;
-            stageStartNs = System.nanoTime();
-        }
         updateLinkStatus();
-        if (DEBUG_PERF) {
-            updateLinkNs = System.nanoTime() - stageStartNs;
-            long totalNs = System.nanoTime() - startNs;
-            if (totalNs >= PERF_LOG_THRESHOLD_NS
-                    || updateConnectedNs >= PERF_LOG_THRESHOLD_NS
-                    || updateLinkNs >= PERF_LOG_THRESHOLD_NS) {
-                var player = getPlayer();
-                WcwtMod.LOGGER.info(
-                        "WCWT perf: refreshMenuSyncState player={}, totalMs={}, updateConnectedMs={}, updateLinkMs={}, quantumConnected={}, linkConnected={}, hasStableNode={}",
-                        player != null ? player.getScoreboardName() : "<unknown>",
-                        String.format(java.util.Locale.ROOT, "%.3f", totalNs / 1_000_000.0D),
-                        String.format(java.util.Locale.ROOT, "%.3f", updateConnectedNs / 1_000_000.0D),
-                        String.format(java.util.Locale.ROOT, "%.3f", updateLinkNs / 1_000_000.0D),
-                        quantumStatus != null && quantumStatus.connected(),
-                        getLinkStatus() != null && getLinkStatus().connected(),
-                        cachedStableActionableNode != null && cachedStableActionableNode.getGrid() != null);
-            }
-        }
         debugRepoState("refreshMenuSyncState");
-    }
-
-    public int consumeSkippedConnectedAccessPointUpdates() {
-        int skipped = skippedConnectedAccessPointUpdates;
-        skippedConnectedAccessPointUpdates = 0;
-        return skipped;
-    }
-
-    private static String formatPerfMs(long nanos) {
-        return String.format(java.util.Locale.ROOT, "%.3f", nanos / 1_000_000.0D);
     }
 
     @Nullable

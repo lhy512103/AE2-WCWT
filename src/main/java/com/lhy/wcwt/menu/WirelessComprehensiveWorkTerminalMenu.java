@@ -136,18 +136,10 @@ import java.util.Objects;
         ignoreCraftingSlots = true
 )
 public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu implements IOptionalSlotHost {
-    private static final boolean DEBUG_PERF = Boolean.getBoolean("wcwt.debug.perf");
-    private static final boolean DEBUG_BLANK_PATTERN_SYNC =
-            Boolean.getBoolean("wcwt.debug.blankPatternSync");
-    private static final boolean DEBUG_QUICKMOVE_UPGRADE =
-            Boolean.getBoolean("wcwt.debug.quickMoveUpgrade");
-    private static final long PERF_LOG_THRESHOLD_NS = 1_000_000L;
     private static final int PATTERN_PROVIDER_SYNC_INTERVAL_TICKS = 20;
     private static final long PATTERN_PROVIDER_SYNC_SUBSCRIPTION_TICKS = 100L;
     private static final long INVENTORY_SYNC_INTERVAL_TICKS =
             Math.max(1L, Long.getLong("wcwt.inventorySyncIntervalTicks", 1L));
-    private static final boolean DEBUG_PERF_SKIPPED_INVENTORY_SYNC =
-            Boolean.getBoolean("wcwt.debug.perfSkippedInventorySync");
     public static final int PATTERN_PROVIDER_VISIBLE_SLOTS = 36;
 
     public static final String TYPE_ID = "wireless_comprehensive_work_terminal";
@@ -1603,11 +1595,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Override
     public void doAction(ServerPlayer player, InventoryAction action, int slot, long id) {
-        if (DEBUG_QUICKMOVE_UPGRADE) {
-            Slot targetSlot = slot >= 0 && slot < this.slots.size() ? this.getSlot(slot) : null;
-            logQuickMoveUpgrade("doAction player={}, action={}, slot={}, id={}, target={}",
-                    player.getScoreboardName(), action, slot, id, describeSlot(targetSlot));
-        }
         if (shouldHandleManualCraftingResultAction(action, slot)) {
             handleManualCraftingResultAction(player, action);
             return;
@@ -2189,14 +2176,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 if (menuHost != null) {
                     menuHost.setProcessingMaterialsMerge(value);
                 }
-                if (value && patternEncodingLogic != null && getPatternEncodingMode() == EncodingMode.PROCESSING) {
-                    wcwtMergeProcessingGuard = true;
-                    try {
-                        mergeProcessingPatternInputs();
-                    } finally {
-                        wcwtMergeProcessingGuard = false;
-                    }
-                }
+                mergeProcessingInputsIfEnabled();
             }
             default -> {
             }
@@ -2209,119 +2189,54 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Override
     public void broadcastChanges() {
-        long totalStartNs = 0L;
-        long preSuperNs = 0L;
-        long superNs = 0L;
-        long refreshNs = 0L;
-        long mergeNs = 0L;
-        long providerSyncNs = 0L;
-        boolean didProviderSync = false;
-        int cooldownBefore = patternProviderSyncCooldown;
-        int skippedConnectionRefreshes = 0;
-        if (DEBUG_PERF && isServerSide()) {
-            totalStartNs = System.nanoTime();
-        }
-        if (isServerSide() && menuHost != null) {
-            long stageStartNs = DEBUG_PERF ? System.nanoTime() : 0L;
-            menuHost.refreshMenuSyncState();
-            if (DEBUG_PERF) {
-                refreshNs = System.nanoTime() - stageStartNs;
+        if (getPlayer() instanceof ServerPlayer serverPlayer) {
+            if (menuHost != null) {
+                menuHost.refreshMenuSyncState();
+            }
+            mergeProcessingInputsIfEnabled();
+            syncPatternProviders(serverPlayer);
+            if (menuHost != null) {
+                driveSession.tick(serverPlayer, getMenuGrid(), isDrivePanelOpen());
             }
         }
-        if (isServerSide() && !wcwtMergeProcessingGuard && processingMaterialsMerge
-                && getPatternEncodingMode() == EncodingMode.PROCESSING && patternEncodingLogic != null) {
-            wcwtMergeProcessingGuard = true;
-            try {
-                long stageStartNs = DEBUG_PERF ? System.nanoTime() : 0L;
-                mergeProcessingPatternInputs();
-                if (DEBUG_PERF) {
-                    mergeNs = System.nanoTime() - stageStartNs;
-                }
-            } finally {
-                wcwtMergeProcessingGuard = false;
-            }
+        if (shouldRunInventorySync()) {
+            super.broadcastChanges();
         }
-        if (isServerSide() && pendingProviderListRefresh && getPlayer() instanceof ServerPlayer serverPlayer) {
+    }
+
+    private void mergeProcessingInputsIfEnabled() {
+        if (wcwtMergeProcessingGuard || !processingMaterialsMerge || patternEncodingLogic == null
+                || getPatternEncodingMode() != EncodingMode.PROCESSING) {
+            return;
+        }
+        wcwtMergeProcessingGuard = true;
+        try {
+            mergeProcessingPatternInputs();
+        } finally {
+            wcwtMergeProcessingGuard = false;
+        }
+    }
+
+    private void syncPatternProviders(ServerPlayer player) {
+        if (pendingProviderListRefresh) {
             pendingProviderListRefresh = false;
-            sendPatternProviderList(serverPlayer, pendingProviderListSearchText, true);
+            sendPatternProviderList(player, pendingProviderListSearchText, true);
             patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         }
-        if (isServerSide() && getPlayer() instanceof ServerPlayer serverPlayer) {
-            boolean shouldSyncProviders = shouldSyncPatternProviders(serverPlayer);
-            if (shouldSyncProviders && patternProviderSyncCooldown <= 0) {
-                long stageStartNs = DEBUG_PERF ? System.nanoTime() : 0L;
-                didProviderSync = sendPatternProviderList(serverPlayer, "", false);
-                patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
-                if (DEBUG_PERF) {
-                    providerSyncNs = System.nanoTime() - stageStartNs;
-                }
-            } else if (shouldSyncProviders) {
-                patternProviderSyncCooldown--;
-            } else {
-                patternProviderSyncCooldown = 0;
-            }
+        if (!shouldSyncPatternProviders(player)) {
+            patternProviderSyncCooldown = 0;
+        } else if (patternProviderSyncCooldown > 0) {
+            patternProviderSyncCooldown--;
+        } else {
+            sendPatternProviderList(player, "", false);
+            patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         }
-        if (isServerSide() && menuHost != null && getPlayer() instanceof ServerPlayer drivePlayer) {
-            driveSession.tick(drivePlayer, getMenuGrid(),
-                    menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.DRIVE
-                            && menuHost.getUpgrades().isInstalled(com.lhy.wcwt.init.ModItems.DRIVE_CARD.get()));
-        }
-        if (DEBUG_PERF && isServerSide()) {
-            preSuperNs = System.nanoTime() - totalStartNs;
-        }
-        long superStartNs = DEBUG_PERF && isServerSide() ? System.nanoTime() : 0L;
-        boolean didInventorySync = shouldRunInventorySync();
-        if (DEBUG_BLANK_PATTERN_SYNC && isServerSide()) {
-            logBlankPatternSync("broadcast.preSuper",
-                    "didInventorySync={}, lastInventorySyncTick={}, gameTick={}, blankSlot={}, encodedSlot={}, linkStatus={}",
-                    didInventorySync,
-                    lastInventorySyncTick,
-                    getPlayer() != null ? getPlayer().level().getGameTime() : -1L,
-                    summarizeItem(blankPatternSlot != null ? blankPatternSlot.getItem() : ItemStack.EMPTY),
-                    summarizeItem(encodedPatternSlot != null ? encodedPatternSlot.getItem() : ItemStack.EMPTY),
-                    getLinkStatus());
-        }
-        if (didInventorySync) {
-            super.broadcastChanges();
-        } else if (menuHost != null) {
-            menuHost.consumeSkippedConnectedAccessPointUpdates();
-        }
-        if (DEBUG_PERF && isServerSide() && menuHost != null) {
-            skippedConnectionRefreshes = menuHost.consumeSkippedConnectedAccessPointUpdates();
-        }
-        if (DEBUG_PERF && isServerSide()) {
-            superNs = System.nanoTime() - superStartNs;
-        }
-        if (DEBUG_PERF && isServerSide()) {
-            long totalNs = System.nanoTime() - totalStartNs;
-            if (totalNs >= PERF_LOG_THRESHOLD_NS
-                    || preSuperNs >= PERF_LOG_THRESHOLD_NS
-                    || superNs >= PERF_LOG_THRESHOLD_NS
-                    || refreshNs >= PERF_LOG_THRESHOLD_NS
-                    || mergeNs >= PERF_LOG_THRESHOLD_NS
-                    || providerSyncNs >= PERF_LOG_THRESHOLD_NS
-                    || didProviderSync
-                    || (!didInventorySync && DEBUG_PERF_SKIPPED_INVENTORY_SYNC)) {
-                String playerName = getPlayer() != null ? getPlayer().getScoreboardName() : "<unknown>";
-                WcwtMod.LOGGER.info(
-                        "WCWT perf: broadcastChanges player={}, totalMs={}, preSuperMs={}, superMs={}, refreshMs={}, mergeMs={}, providerSyncMs={}, providerSync={}, inventorySync={}, inventorySyncInterval={}, skippedConnectionRefreshes={}, cooldownBefore={}, cooldownAfter={}, mode={}, processingMerge={}",
-                        playerName,
-                        formatPerfMs(totalNs),
-                        formatPerfMs(preSuperNs),
-                        formatPerfMs(superNs),
-                        formatPerfMs(refreshNs),
-                        formatPerfMs(mergeNs),
-                        formatPerfMs(providerSyncNs),
-                        didProviderSync,
-                        didInventorySync,
-                        INVENTORY_SYNC_INTERVAL_TICKS,
-                        skippedConnectionRefreshes,
-                        cooldownBefore,
-                        patternProviderSyncCooldown,
-                        getPatternEncodingMode(),
-                        processingMaterialsMerge);
-            }
-        }
+    }
+
+    private boolean isDrivePanelOpen() {
+        return menuHost != null
+                && menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.DRIVE
+                && menuHost.getUpgrades().isInstalled(com.lhy.wcwt.init.ModItems.DRIVE_CARD.get());
     }
 
     private boolean shouldRunInventorySync() {
@@ -2335,10 +2250,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return true;
         }
         return false;
-    }
-
-    private static String formatPerfMs(long nanos) {
-        return String.format(java.util.Locale.ROOT, "%.3f", nanos / 1_000_000.0D);
     }
 
     public void requestPatternProviderSyncSubscription() {
@@ -2904,25 +2815,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             int space = Math.max(0, blankInv.getSlotLimit(0) - current.getCount());
             space = Math.min(space, AEItems.BLANK_PATTERN.stack().getMaxStackSize());
             if (space <= 0) {
-                if (DEBUG_BLANK_PATTERN_SYNC) {
-                    logBlankPatternSync("autofill.skip_full",
-                            "current={}, slotLimit={}",
-                            summarizeItem(current),
-                            blankInv.getSlotLimit(0));
-                }
                 return;
             }
 
             AEItemKey blankKey = AEItemKey.of(AEItems.BLANK_PATTERN.asItem());
             long extracted = StorageHelper.poweredExtraction(energySource, storage, blankKey, space, getActionSource());
             if (extracted <= 0) {
-                if (DEBUG_BLANK_PATTERN_SYNC) {
-                    logBlankPatternSync("autofill.skip_no_extract",
-                            "space={}, current={}, linkStatus={}",
-                            space,
-                            summarizeItem(current),
-                            getLinkStatus());
-                }
                 return;
             }
 
@@ -2942,24 +2840,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             if (leftover > 0) {
                 returnExtracted(energySource, storage, blankKey, leftover);
             }
-            if (DEBUG_BLANK_PATTERN_SYNC) {
-                logBlankPatternSync("autofill.success",
-                        "space={}, extracted={}, toInsert={}, leftover={}, before={}, after={}, linkStatus={}",
-                        space,
-                        extracted,
-                        toInsert,
-                        leftover,
-                        summarizeItem(current),
-                        summarizeItem(blankPatternSlot.getItem()),
-                        getLinkStatus());
-            }
             if (initializingMenu) {
-                if (DEBUG_BLANK_PATTERN_SYNC) {
-                    logBlankPatternSync("autofill.defer_broadcast",
-                            "initializingMenu=true, blankSlot={}, encodedSlot={}",
-                            summarizeItem(blankPatternSlot.getItem()),
-                            summarizeItem(encodedPatternSlot != null ? encodedPatternSlot.getItem() : ItemStack.EMPTY));
-                }
                 forceInventorySyncOnNextBroadcast();
                 return;
             }
@@ -2976,33 +2857,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
      * 出现“空白样板已补回，但主网络区仍整片发灰”的假断线显示。
      */
     private void forceInventorySyncOnNextBroadcast() {
-        if (DEBUG_BLANK_PATTERN_SYNC) {
-            logBlankPatternSync("force_inventory_sync",
-                    "previousLastInventorySyncTick={}, gameTick={}, blankSlot={}, encodedSlot={}",
-                    lastInventorySyncTick,
-                    getPlayer() != null ? getPlayer().level().getGameTime() : -1L,
-                    summarizeItem(blankPatternSlot != null ? blankPatternSlot.getItem() : ItemStack.EMPTY),
-                    summarizeItem(encodedPatternSlot != null ? encodedPatternSlot.getItem() : ItemStack.EMPTY));
-        }
         lastInventorySyncTick = Long.MIN_VALUE;
-    }
-
-    private void logBlankPatternSync(String stage, String message, Object... args) {
-        if (!DEBUG_BLANK_PATTERN_SYNC || !isServerSide()) {
-            return;
-        }
-        Object[] finalArgs = new Object[args.length + 2];
-        finalArgs[0] = getPlayer() != null ? getPlayer().getScoreboardName() : "<unknown>";
-        finalArgs[1] = stage;
-        System.arraycopy(args, 0, finalArgs, 2, args.length);
-        WcwtMod.LOGGER.info("WCWT blank sync: player={}, stage={}, " + message, finalArgs);
-    }
-
-    private static String summarizeItem(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return "<empty>";
-        }
-        return stack.getHoverName().getString() + " x" + stack.getCount();
     }
 
     public void handleTopAction(TopActionPacket.Action action) {
@@ -3510,28 +3365,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
-    private static void logQuickMoveUpgrade(String message, Object... args) {
-        if (DEBUG_QUICKMOVE_UPGRADE) {
-            com.lhy.wcwt.WcwtMod.LOGGER.info("WCWT quickMove upgrade debug: " + message, args);
-        }
-    }
-
     private boolean isUpgradeLikeSemantic(@Nullable appeng.menu.SlotSemantic semantic) {
         return semantic == SlotSemantics.UPGRADE
                 || semantic == SlotSemantics.VIEW_CELL
                 || semantic == AE2wtlibSlotSemantics.SINGULARITY
                 || semantic == WcwtSlotSemantics.WCWT_CELL_UPGRADE;
-    }
-
-    private String describeSlot(@Nullable Slot slot) {
-        if (slot == null) {
-            return "<null>";
-        }
-        int menuPos = this.slots.indexOf(slot);
-        var semantic = getSlotSemantic(slot);
-        String semanticName = semantic == null ? "<null>" : semantic.toString();
-        return "menuPos=" + menuPos + ",slotIdx=" + slot.index + ",semantic=" + semanticName
-                + ",stack=" + describeStack(slot.getItem());
     }
 
     private static String describeStack(@Nullable ItemStack stack) {
@@ -3722,33 +3560,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
-        long startNs = DEBUG_PERF && isServerSide() ? System.nanoTime() : 0L;
-        ItemStack result = wcwtQuickMoveStackUnchecked(player, slotIndex);
-        if (DEBUG_PERF && isServerSide()) {
-            long totalNs = System.nanoTime() - startNs;
-            if (totalNs >= PERF_LOG_THRESHOLD_NS) {
-                Slot sourceSlot = slotIndex >= 0 && slotIndex < slots.size() ? slots.get(slotIndex) : null;
-                ItemStack sourceStack = sourceSlot != null ? sourceSlot.getItem() : ItemStack.EMPTY;
-                WcwtMod.LOGGER.info(
-                        "WCWT perf: quickMoveStack player={}, slotIndex={}, sourceEmpty={}, sourceItem={}, resultEmpty={}, totalMs={}",
-                        player.getScoreboardName(),
-                        slotIndex,
-                        sourceStack.isEmpty(),
-                        sourceStack.isEmpty() ? "<empty>" : sourceStack.getItem().toString(),
-                        result.isEmpty(),
-                        formatPerfMs(totalNs));
-            }
-        }
-        return result;
-    }
-
-    private ItemStack wcwtQuickMoveStackUnchecked(Player player, int slotIndex) {
         if (slotIndex >= 0 && slotIndex < slots.size()) {
             Slot sourceSlot = slots.get(slotIndex);
-            if (DEBUG_QUICKMOVE_UPGRADE && sourceSlot.hasItem()) {
-                logQuickMoveUpgrade("start player={}, slotIndex={}, source={}",
-                        player.getScoreboardName(), slotIndex, describeSlot(sourceSlot));
-            }
             // 禁止从升级类/显示元件类槽位 shift 快速移出物品。原版客户端 shift 点击只发包，
             // 而像 Inventory Essentials 这类整理/批量转移模组会程序化地遍历槽位直接调用
             // quickMoveStack，从而把升级卡或显示元件误当成可批量转移的物品掏出来。在服务端源头拦截，
@@ -4896,26 +4709,14 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return false;
         }
         if (!super.isValidQuickMoveDestination(candidateSlot, stackToMove, fromPlayerSide)) {
-            if (DEBUG_QUICKMOVE_UPGRADE && isUpgradeLikeSemantic(getSlotSemantic(candidateSlot))) {
-                logQuickMoveUpgrade("reject(super) fromPlayerSide={}, moving={}, candidate={}",
-                        fromPlayerSide, describeStack(stackToMove), describeSlot(candidateSlot));
-            }
             return false;
         }
 
         if (menuHost == null) {
-            if (DEBUG_QUICKMOVE_UPGRADE && isUpgradeLikeSemantic(getSlotSemantic(candidateSlot))) {
-                logQuickMoveUpgrade("accept(noHost) fromPlayerSide={}, moving={}, candidate={}",
-                        fromPlayerSide, describeStack(stackToMove), describeSlot(candidateSlot));
-            }
             return true;
         }
 
         var semantic = candidateSemantic;
-        if (DEBUG_QUICKMOVE_UPGRADE && isUpgradeLikeSemantic(semantic)) {
-            logQuickMoveUpgrade("accept fromPlayerSide={}, moving={}, candidate={}",
-                    fromPlayerSide, describeStack(stackToMove), describeSlot(candidateSlot));
-        }
         return true;
     }
 
@@ -5129,9 +4930,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     @Override
     public void onSlotChange(Slot slot) {
         super.onSlotChange(slot);
-        if (DEBUG_QUICKMOVE_UPGRADE && isUpgradeLikeSemantic(getSlotSemantic(slot))) {
-            logQuickMoveUpgrade("upgrade slot changed slot={}", describeSlot(slot));
-        }
         if (slot == manualSmithingTemplateSlot
                 || slot == manualSmithingBaseSlot
                 || slot == manualSmithingAdditionSlot

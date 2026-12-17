@@ -4,7 +4,11 @@
 
 ### English
 
+1. Optimized: The terminal compares the network inventory only when it has been rescanned, which removes most of the server time an open terminal costs on large networks.
+
 ### 中文
+
+1. 优化：终端仓库同步，库存未变时不再逐 tick 整库复制与比对。
 
 ## v1.4.1
 
