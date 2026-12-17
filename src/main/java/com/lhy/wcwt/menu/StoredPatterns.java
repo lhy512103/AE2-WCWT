@@ -71,7 +71,7 @@ final class StoredPatterns {
     }
 
     @Nullable
-    private Slot selected() {
+    Slot selected() {
         var slots = slots();
         int index = menu.isTerminalCollapsed() ? 0 : host.getSelectedPatternIndex();
         return index >= 0 && index < slots.size() ? slots.get(index) : null;

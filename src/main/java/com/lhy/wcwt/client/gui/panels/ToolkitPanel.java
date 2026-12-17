@@ -1,92 +1,21 @@
 package com.lhy.wcwt.client.gui.panels;
 
-import com.lhy.wcwt.client.gui.WcwtTextRendering;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
-/**
- * 工具包面板
- * 工具包收纳区，布局/滑块坐标由 JSON 软编码。
- */
-public class ToolkitPanel extends ExtendedUIPanel {
-    private static final ResourceLocation PANEL_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_curios.png");
+public final class ToolkitPanel extends SlotGridPanel {
+    private final Rect memoryButton;
 
-    public static final int SLOT_SIZE = 18;
-    public static final int VISIBLE_ROWS = 9;
-    public static final int DEFAULT_COLUMNS = 6;
-    public static final int DEFAULT_SLOTS_ANCHOR_X = 4;
-    public static final int DEFAULT_SLOTS_ANCHOR_Y = 16;
-    public static final int DEFAULT_SCROLLBAR_X = 118;
-    public static final int DEFAULT_SCROLLBAR_Y = 15;
-    public static final int DEFAULT_SCROLLBAR_HEIGHT = 160;
-
-    private final ExtendedPanelLayout layout = ExtendedPanelLayout.load("wcwt_toolkit.json");
-    private ExtendedPanelLayout.Rect toolkitSlot =
-            new ExtendedPanelLayout.Rect(DEFAULT_SLOTS_ANCHOR_X, DEFAULT_SLOTS_ANCHOR_Y, 0, 0);
-    private ExtendedPanelLayout.Rect scrollbar =
-            new ExtendedPanelLayout.Rect(DEFAULT_SCROLLBAR_X, DEFAULT_SCROLLBAR_Y, 0, DEFAULT_SCROLLBAR_HEIGHT);
-    private ExtendedPanelLayout.Rect memoryButton =
-            new ExtendedPanelLayout.Rect(110, 2, 12, 12);
-    private int columns = DEFAULT_COLUMNS;
-
-    public ToolkitPanel(int x, int y) {
-        super(x, y, 134, 186);
+    public ToolkitPanel() {
+        this(ExtendedPanelLayout.load("wcwt_toolkit.json"));
     }
 
-    @Override
-    public void init() {
-        children.clear();
-
-        var returnButton = layout.widget("return_button", new ExtendedPanelLayout.Rect(111, -8, 20, 20));
-        configureReturnButton(width - returnButton.left(), returnButton.top(), returnButton.width(), returnButton.height());
-        toolkitSlot = layout.slot("WCWT_TOOLKIT", toolkitSlot);
-        scrollbar = layout.widget("toolkit_scrollbar", scrollbar);
-        memoryButton = layout.widget("toolkit_memory", memoryButton);
-        columns = layout.slotColumns("WCWT_TOOLKIT", DEFAULT_COLUMNS);
-        createReturnButton();
+    private ToolkitPanel(ExtendedPanelLayout layout) {
+        super(Component.translatable("gui.wcwt.extended_ui.toolkit"), layout, "WCWT_TOOLKIT", "toolkit_scrollbar");
+        memoryButton = layout.widget("toolkit_memory", new Rect(110, 2, 12, 12));
     }
 
-    @Override
-    protected void renderBackground(GuiGraphics guiGraphics) {
-        guiGraphics.blit(PANEL_TEXTURE, x, y, 0, 0, width, height, 256, 256);
-    }
-
-    @Override
-    protected void renderContent(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        var font = Minecraft.getInstance().font;
-        WcwtTextRendering.drawString(guiGraphics, font,
-                Component.translatable("gui.wcwt.extended_ui.toolkit"),
-                x + 4, y + 3, WcwtTextRendering.defaultTextColor(), false);
-    }
-
-    public int getColumns() {
-        return columns;
-    }
-
-    public int getSlotAnchorX() {
-        return toolkitSlot.left();
-    }
-
-    public int getSlotAnchorY() {
-        return toolkitSlot.top();
-    }
-
-    public int getScrollbarX() {
-        return scrollbar.left();
-    }
-
-    public int getScrollbarY() {
-        return scrollbar.top();
-    }
-
-    public int getScrollbarHeight() {
-        return scrollbar.height();
-    }
-
-    public ExtendedPanelLayout.Rect getMemoryButton() {
+    public Rect memoryButton() {
         return memoryButton;
     }
 }

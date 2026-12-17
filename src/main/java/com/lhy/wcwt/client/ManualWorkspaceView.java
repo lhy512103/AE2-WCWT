@@ -103,10 +103,8 @@ final class ManualWorkspaceView extends TerminalSection {
         tabs.put(mode, tab);
         screen.addStyledWidget(tabId, tab);
 
-        var cycleButton = new IconButton(0, 0, 8, 8, iconU, 48, iconU, 48, 9, 7, ICONS,
-                Component.translatable(name), ignored -> switchTo(next))
-                .drawIconOverToolbarBackground()
-                .disableHoverPressOffset();
+        var cycleButton = IconButton.onToolbarButton(8, new IconButton.Sprite(ICONS, iconU, 48, iconU, 48, 9, 7),
+                Component.translatable(name), () -> switchTo(next));
         cycleButtons.put(mode, cycleButton);
         screen.addStyledWidget(cycleButtonId, cycleButton);
     }

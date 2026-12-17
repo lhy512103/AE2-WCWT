@@ -34,7 +34,7 @@ final class ToolkitView extends TerminalSection implements Renderable {
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_states.png");
     private static final ResourceLocation BACKGROUND =
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_tools.png");
-    private static final int SLOT_SIZE = ToolkitPanel.SLOT_SIZE;
+    private static final int SLOT_SIZE = 18;
     private static final int COLUMNS_IN_PROVIDER_AREA = 9;
     private static final long DOUBLE_CLICK_MS = 550;
 
@@ -114,11 +114,12 @@ final class ToolkitView extends TerminalSection implements Renderable {
             updateSlots(areaSlots.left(), areaSlots.top(), COLUMNS_IN_PROVIDER_AREA,
                     Math.max(1, area.height() / SLOT_SIZE), areaScrollbar);
         } else if (open) {
-            int x = panel.getBounds().getX() - screen.getGuiLeft();
-            int y = panel.getBounds().getY() - screen.getGuiTop();
-            updateSlots(x + panel.getSlotAnchorX(), y + panel.getSlotAnchorY(), panel.getColumns(),
-                    ToolkitPanel.VISIBLE_ROWS, new Rect(x + panel.getScrollbarX(), y + panel.getScrollbarY(),
-                            0, panel.getScrollbarHeight()));
+            int x = panel.getX() - screen.getGuiLeft();
+            int y = panel.getY() - screen.getGuiTop();
+            var scrollbarRect = panel.scrollbar();
+            updateSlots(x + panel.firstSlot().left(), y + panel.firstSlot().top(), panel.columns(),
+                    ToolkitPanel.VISIBLE_ROWS, new Rect(x + scrollbarRect.left(), y + scrollbarRect.top(),
+                            0, scrollbarRect.height()));
         } else {
             slots().forEach(TerminalSection::hide);
             scrollbar.setVisible(false);
@@ -164,9 +165,9 @@ final class ToolkitView extends TerminalSection implements Renderable {
         if (!isPanelOpen()) {
             return null;
         }
-        var button = panel.getMemoryButton();
-        return new Rect(panel.getBounds().getX() - screen.getGuiLeft() + button.left(),
-                panel.getBounds().getY() - screen.getGuiTop() + button.top(), button.width(), button.height());
+        var button = panel.memoryButton();
+        return new Rect(panel.getX() - screen.getGuiLeft() + button.left(),
+                panel.getY() - screen.getGuiTop() + button.top(), button.width(), button.height());
     }
 
     boolean clicked(double mouseX, double mouseY, int button) {

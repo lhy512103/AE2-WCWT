@@ -1,5 +1,6 @@
 package com.lhy.wcwt.client;
 
+import appeng.api.stacks.AEKey;
 import appeng.api.stacks.AEKeyTypes;
 import appeng.client.gui.me.common.RepoSlot;
 import appeng.client.gui.me.items.CraftingTermScreen;
@@ -7,9 +8,8 @@ import appeng.client.gui.style.StyleManager;
 import appeng.client.gui.widgets.AETextField;
 import appeng.client.gui.widgets.Scrollbar;
 import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.client.gui.GhostTarget;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
-import com.lhy.wcwt.client.gui.panels.AdvancedCodingPanel;
-import com.lhy.wcwt.client.gui.panels.DrivePanel;
 import com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout;
 import com.lhy.wcwt.client.gui.widgets.FavoriteItemsButton;
 import com.lhy.wcwt.client.gui.widgets.PlayerEntityWidget;
@@ -352,12 +352,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         menu.getMenuHost().markForSave();
     }
 
-    public AdvancedCodingPanel getAdvancedCodingPanel() {
-        return panels.advancedCoding();
-    }
-
-    public DrivePanel getDrivePanel() {
-        return panels.drive();
+    /** Where an ingredient of a recipe viewer can be dropped. */
+    public List<GhostTarget> getGhostTargets(AEKey ingredient) {
+        return panels.ghostTargets(ingredient);
     }
 
     @Override

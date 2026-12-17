@@ -1,215 +1,265 @@
 package com.lhy.wcwt.client.gui.panels;
 
+import appeng.api.stacks.AEKey;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.ITooltip;
-import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 扩展UI面板基类
- * 所有扩展UI面板都应该继承这个类
+ * A panel at the lower right corner of the terminal. It is no AE2 screen, so it places its own widgets. Real slots
+ * stay with the terminal, which asks the panel where to put them.
  */
-public abstract class ExtendedUIPanel implements Renderable, GuiEventListener {
-    protected static final ResourceLocation STATES_TEXTURE = 
-        ResourceLocation.fromNamespaceAndPath(WcwtMod.MOD_ID, "textures/guis/wcwt_states.png");
-    
-    protected int x, y;
-    protected int width, height;
-    protected boolean visible = false;
-    protected Button returnButton;
-    protected List<GuiEventListener> children = new ArrayList<>();
-    protected Runnable onCloseAction = () -> setVisible(false);
-    protected int returnRight = 23;
-    protected int returnTop = -8;
-    protected int returnWidth = 20;
-    protected int returnHeight = 20;
-    
-    public ExtendedUIPanel(int x, int y, int width, int height) {
-        this.x = x;
-        this.y = y;
+public abstract class ExtendedUIPanel implements Renderable, GuiEventListener, ITooltip {
+    private static final int HOVERED_SLOT_COLOR = 0x80FFFFFF;
+
+    private record Child(AbstractWidget widget, int left, int top) {
+    }
+
+    private final ResourceLocation texture;
+    private final int width;
+    private final int height;
+    private final List<Child> children = new ArrayList<>();
+    private int x;
+    private int y;
+    private boolean visible;
+    private Runnable onClose = () -> {
+    };
+    private List<Component> tooltip = List.of();
+    private Rect2i tooltipArea = new Rect2i(0, 0, 0, 0);
+
+    protected ExtendedUIPanel(ResourceLocation texture, int width, int height, Rect returnButton) {
+        this.texture = texture;
         this.width = width;
         this.height = height;
+        addChild(new ReturnButton(returnButton.width(), returnButton.height(), () -> onClose.run()),
+                returnButton.left(), returnButton.top());
     }
-    
-    /**
-     * 初始化面板
-     * 在这里创建按钮和其他组件
-     */
-    public abstract void init();
-    
-    /**
-     * 渲染面板背景
-     */
-    protected abstract void renderBackground(GuiGraphics guiGraphics);
-    
-    /**
-     * 渲染面板内容
-     */
-    protected abstract void renderContent(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick);
-    
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        if (!visible) return;
-        
-        // 渲染背景
-        renderBackground(guiGraphics);
-        
-        // 渲染内容
-        renderContent(guiGraphics, mouseX, mouseY, partialTick);
-        
-        // 渲染返回按钮
-        if (returnButton != null) {
-            returnButton.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-        
-        // 渲染子组件
-        for (var child : children) {
-            if (child instanceof Renderable renderable) {
-                renderable.render(guiGraphics, mouseX, mouseY, partialTick);
-            }
-        }
+
+    /** Adds a widget that moves along with the panel. */
+    final void addChild(AbstractWidget widget, int left, int top) {
+        children.add(new Child(widget, left, top));
+        widget.setPosition(x + left, y + top);
     }
-    
+
+    public final void setOnClose(Runnable onClose) {
+        this.onClose = onClose;
+    }
+
+    public final void setPosition(int x, int y) {
+        this.x = x;
+        this.y = y;
+        children.forEach(child -> child.widget.setPosition(x + child.left, y + child.top));
+        moved();
+    }
+
+    /** Called when the panel has another position than before. */
+    protected void moved() {
+    }
+
     public void setVisible(boolean visible) {
         this.visible = visible;
     }
-    
-    public boolean isVisible() {
+
+    public final boolean isVisible() {
         return visible;
     }
 
-    public int getX() {
+    public final int getX() {
         return x;
     }
 
-    public int getY() {
+    public final int getY() {
         return y;
     }
 
-    public Rect2i getBounds() {
+    public final int getWidth() {
+        return width;
+    }
+
+    public final int getHeight() {
+        return height;
+    }
+
+    public final Rect2i getBounds() {
         return new Rect2i(x, y, width, height);
     }
-    
-    public void setPosition(int x, int y) {
-        this.x = x;
-        this.y = y;
-        updateReturnButtonPosition();
+
+    /** Turns an area of the panel into one of the window. */
+    final Rect2i area(int left, int top, int width, int height) {
+        return new Rect2i(x + left, y + top, width, height);
     }
 
-    public void setOnCloseAction(Runnable onCloseAction) {
-        this.onCloseAction = onCloseAction;
-        if (this.returnButton != null) {
-            createReturnButton();
+    final Rect2i area(Rect rect) {
+        return area(rect.left(), rect.top(), rect.width(), rect.height());
+    }
+
+    // Drawing
+
+    @Override
+    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (!visible) {
+            return;
+        }
+        tooltip = List.of();
+        renderBackground(graphics, texture);
+        renderContent(graphics, mouseX, mouseY, partialTick);
+        for (var child : children) {
+            child.widget.render(graphics, mouseX, mouseY, partialTick);
+            if (tooltip.isEmpty() && child.widget instanceof ITooltip hovered && hovered.isTooltipAreaVisible()
+                    && hovered.getTooltipArea().contains(mouseX, mouseY)) {
+                setTooltip(hovered.getTooltipMessage(), hovered.getTooltipArea());
+            }
+        }
+        renderForeground(graphics);
+    }
+
+    protected void renderBackground(GuiGraphics graphics, ResourceLocation texture) {
+        graphics.blit(texture, x, y, 0, 0, width, height, 256, 256);
+    }
+
+    /** Draws what is between the background and the widgets. */
+    protected void renderContent(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    }
+
+    /** Draws what is on top of the widgets. */
+    protected void renderForeground(GuiGraphics graphics) {
+    }
+
+    final void renderText(GuiGraphics graphics, Component text, int left, int top) {
+        WcwtTextRendering.drawString(graphics, Minecraft.getInstance().font, text, x + left, y + top,
+                WcwtTextRendering.defaultTextColor(), false);
+    }
+
+    static void renderItem(GuiGraphics graphics, ItemStack stack, Rect2i area) {
+        graphics.renderItem(stack, area.getX(), area.getY());
+        graphics.renderItemDecorations(Minecraft.getInstance().font, stack, area.getX(), area.getY());
+    }
+
+    static void renderHovered(GuiGraphics graphics, Rect2i area, int mouseX, int mouseY) {
+        if (area.contains(mouseX, mouseY)) {
+            graphics.fill(area.getX(), area.getY(), area.getX() + area.getWidth(), area.getY() + area.getHeight(),
+                    HOVERED_SLOT_COLOR);
         }
     }
 
-    public void configureReturnButton(int right, int top, int width, int height) {
-        this.returnRight = right;
-        this.returnTop = top;
-        this.returnWidth = width;
-        this.returnHeight = height;
-        if (this.returnButton != null) {
-            createReturnButton();
-        }
+    /** Looks like the highlight of the slots in AE2's screens. */
+    static void renderSlotHighlight(GuiGraphics graphics, int x, int y) {
+        graphics.hLine(x, x + 16, y - 1, 0xFFDAFFFF);
+        graphics.hLine(x - 1, x + 16, y + 16, 0xFFDAFFFF);
+        graphics.vLine(x - 1, y - 2, y + 16, 0xFFDAFFFF);
+        graphics.vLine(x + 16, y - 2, y + 16, 0xFFDAFFFF);
+        graphics.fillGradient(RenderType.guiOverlay(), x, y, x + 16, y + 16, 0x669CD3FF, 0x669CD3FF, 0);
     }
 
-    protected void createReturnButton() {
-        this.returnButton = new ReturnButton(
-                x + width - returnRight,
-                y + returnTop,
-                returnWidth,
-                returnHeight,
-                onCloseAction);
+    /** Has to be set again in every frame. */
+    final void setTooltip(List<Component> tooltip, Rect2i area) {
+        this.tooltip = tooltip;
+        tooltipArea = area;
     }
 
-    protected void updateReturnButtonPosition() {
-        if (this.returnButton instanceof ReturnButton rb) {
-            rb.setPosition(x + width - returnRight, y + returnTop);
-        }
+    static List<Component> describe(ItemStack stack) {
+        return stack.isEmpty() ? List.of() : Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
     }
-    
+
+    static List<Component> describe(AEKey key) {
+        return describe(key.wrapForDisplayOrFilter());
+    }
+
+    @Override
+    public final List<Component> getTooltipMessage() {
+        return tooltip;
+    }
+
+    @Override
+    public final Rect2i getTooltipArea() {
+        return tooltipArea;
+    }
+
+    @Override
+    public final boolean isTooltipAreaVisible() {
+        return visible && !tooltip.isEmpty();
+    }
+
+    // Input
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!visible) return false;
-        
-        if (returnButton != null && returnButton.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-        
+        return visible && clickChildren(mouseX, mouseY, button);
+    }
+
+    final boolean clickChildren(double mouseX, double mouseY, int button) {
         for (var child : children) {
-            if (child.mouseClicked(mouseX, mouseY, button)) {
+            if (child.widget.mouseClicked(mouseX, mouseY, button)) {
                 return true;
             }
         }
-        
         return false;
     }
-    
-    @Override
-    public void setFocused(boolean focused) {
-        // 由子类实现
+
+    static void playClick() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
-    
+
     @Override
-    public boolean isFocused() {
+    public final void setFocused(boolean focused) {
+    }
+
+    @Override
+    public final boolean isFocused() {
         return false;
     }
-    
-    /**
-     * 返回按钮
-     */
-    protected static class ReturnButton extends Button implements ITooltip {
-        public ReturnButton(int x, int y, int width, int height, Runnable onClose) {
-            super(x, y, width, height, Component.translatable("gui.wcwt.return"),
-                  btn -> onClose.run(), Button.DEFAULT_NARRATION);
+
+    private static final class ReturnButton extends Button implements ITooltip {
+        private static final float ICON_SIZE = 20.0F;
+
+        private ReturnButton(int width, int height, Runnable onClose) {
+            super(0, 0, width, height, Component.translatable("gui.wcwt.return"), button -> onClose.run(),
+                    DEFAULT_NARRATION);
         }
-        
+
         @Override
-        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partial) {
-            if (!this.visible) return;
-
-            float scaleX = this.width / 20.0f;
-            float scaleY = this.height / 20.0f;
-
-            var pose = guiGraphics.pose();
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            var pose = graphics.pose();
             pose.pushPose();
             pose.translate(getX(), getY(), 0);
-            pose.scale(scaleX, scaleY, 1.0f);
-
-            var bg = isHovered() ? Icon.TAB_BUTTON_BACKGROUND_FOCUS : Icon.TAB_BUTTON_BACKGROUND;
-            bg.getBlitter().dest(0, 0).blit(guiGraphics);
-            Icon.BACK.getBlitter().dest(2, 1).blit(guiGraphics);
-
+            pose.scale(width / ICON_SIZE, height / ICON_SIZE, 1.0F);
+            (isHovered() ? Icon.TAB_BUTTON_BACKGROUND_FOCUS : Icon.TAB_BUTTON_BACKGROUND).getBlitter().dest(0, 0)
+                    .blit(graphics);
+            Icon.BACK.getBlitter().dest(2, 1).blit(graphics);
             pose.popPose();
         }
-        
+
         @Override
         public List<Component> getTooltipMessage() {
-            return List.of(Component.translatable("gui.wcwt.return"));
-        }
-        
-        @Override
-        public Rect2i getTooltipArea() {
-            return new Rect2i(getX(), getY(), this.width, this.height);
-        }
-        
-        @Override
-        public boolean isTooltipAreaVisible() {
-            return this.visible;
+            return List.of(getMessage());
         }
 
-        public void setPosition(int x, int y) {
-            setX(x);
-            setY(y);
+        @Override
+        public Rect2i getTooltipArea() {
+            return new Rect2i(getX(), getY(), width, height);
+        }
+
+        @Override
+        public boolean isTooltipAreaVisible() {
+            return visible;
         }
     }
 }

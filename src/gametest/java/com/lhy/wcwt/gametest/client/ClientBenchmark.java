@@ -1,10 +1,13 @@
 package com.lhy.wcwt.gametest.client;
 
+import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
 import appeng.client.gui.me.common.MEStorageScreen;
 import appeng.core.definitions.AEItems;
 import appeng.items.tools.powered.WirelessTerminalItem;
+import appeng.menu.SlotSemantics;
 import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
 import com.lhy.wcwt.compat.WcwtOptionalFeatureGates;
@@ -18,6 +21,7 @@ import com.lhy.wcwt.init.ModItems;
 import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
+import com.lhy.wcwt.network.DriveActionPacket;
 import com.mojang.logging.LogUtils;
 import com.sun.management.ThreadMXBean;
 import net.minecraft.client.Minecraft;
@@ -29,6 +33,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.TickTask;
@@ -36,6 +41,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -90,7 +96,7 @@ public final class ClientBenchmark {
             return switch (name) {
                 case "expanded-curios" -> WcwtOptionalFeatureGates.isCuriosAvailable();
                 case "expanded-cosmetic" -> WcwtOptionalFeatureGates.isCosmeticArmorAvailable();
-                case "expanded-resonating" -> WcwtOptionalFeatureGates.isResonatingLightningPatternCodingAvailable();
+                case "resonating" -> WcwtOptionalFeatureGates.isResonatingLightningPatternCodingAvailable();
                 default -> true;
             };
         }
@@ -125,9 +131,20 @@ public final class ClientBenchmark {
             }, menu -> WcwtClientConfig.EXPAND_TOOLKIT_IN_MANAGEMENT_AREA.set(false)),
             new Scene("expanded-curios", player -> terminal(player, false, ExtendedUIType.CURIOS)),
             new Scene("expanded-cosmetic", player -> terminal(player, false, ExtendedUIType.COSMETIC_ARMOR)),
-            new Scene("expanded-resonating",
-                    player -> terminal(player, false, ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING)),
+            new Scene("resonating",
+                    player -> terminal(player, true, ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING),
+                    menu -> menu.getSlots(SlotSemantics.ENCODED_PATTERN).getFirst().set(processingPattern())),
             new Scene("expanded-advanced", player -> terminal(player, false, ExtendedUIType.ADVANCED_CODING)),
+            new Scene("advanced-editing", player -> terminal(player, true, ExtendedUIType.ADVANCED_CODING), menu -> {
+                menu.getSlots(SlotSemantics.ENCODED_PATTERN).getFirst().set(processingPattern());
+                menu.getSlots(WcwtSlotSemantics.WCWT_STORAGE_CELL).getFirst().set(filteredCell(30));
+            }),
+            new Scene("drive-editing", player -> terminal(player, false, ExtendedUIType.DRIVE), menu -> {
+                var drive = network().drives().get(3);
+                network().replaceCell(3, 2, filteredCell(30));
+                menu.handleDriveAction((ServerPlayer) menu.getPlayer(), new DriveActionPacket(
+                        DriveActionPacket.Action.SELECT, drive.getBlockPos().asLong(), 2, 0, null));
+            }),
             new Scene("processing", player -> terminal(player, true, ExtendedUIType.NONE), menu -> {
                 menu.setPatternEncodingMode(EncodingMode.PROCESSING);
                 menu.setManualWorkspaceMode(ManualWorkspaceMode.ANVIL);
@@ -151,6 +168,7 @@ public final class ClientBenchmark {
             // Has to be the last one.
             new Scene("clicks", player -> {
                 terminal(player, false, ExtendedUIType.TOOLKIT);
+                TestPlayer.install(player.getMainHandItem(), new ItemStack(ModItems.ADVANCED_CODING_CARD.get()));
                 WirelessComprehensiveWorkTerminalMenuHost.setPendingExtendedUi(player, ExtendedUIType.NONE);
             }));
 
@@ -302,7 +320,7 @@ public final class ClientBenchmark {
             return;
         }
         if (clicks == null && sceneTicks == SETTLE_TICKS && SCENES.get(scene).name().equals("clicks")) {
-            clicks = new ClickChecks(mc);
+            clicks = new ClickChecks(mc, network);
         }
         if (clicks != null) {
             if (!clicks.tick()) {
@@ -420,6 +438,28 @@ public final class ClientBenchmark {
         player.getInventory().clearContent();
         player.getInventory().setItem(0, terminal);
         player.getInventory().setItem(9, new ItemStack(Items.COBBLESTONE, 64));
+    }
+
+    static ItemStack processingPattern() {
+        return PatternDetailsHelper.encodeProcessingPattern(
+                List.of(stack(Items.IRON_INGOT, 4), stack(Items.REDSTONE, 2), stack(Items.OAK_LOG, 1),
+                        stack(Items.GLASS, 1), stack(Items.PAPER, 1)), List.of(stack(Items.PISTON, 1)));
+    }
+
+    private static GenericStack stack(Item item, int amount) {
+        return new GenericStack(AEItemKey.of(item), amount);
+    }
+
+    /** A cell for the cell workbenches, with the first items of the game as its filter and one upgrade. */
+    static ItemStack filteredCell(int filterSize) {
+        var cell = AEItems.ITEM_CELL_4K.stack();
+        var filter = AEItems.ITEM_CELL_4K.get().getConfigInventory(cell);
+        var items = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR).limit(filterSize).toList();
+        for (int slot = 0; slot < items.size(); slot++) {
+            filter.setStack(slot, new GenericStack(AEItemKey.of(items.get(slot)), 0));
+        }
+        AEItems.ITEM_CELL_4K.get().getUpgrades(cell).addItems(AEItems.INVERTER_CARD.stack());
+        return cell;
     }
 
     private static void terminal(ServerPlayer player, boolean collapsed, ExtendedUIType panel) {

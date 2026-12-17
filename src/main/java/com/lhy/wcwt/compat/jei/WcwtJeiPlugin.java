@@ -6,6 +6,7 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
+import com.lhy.wcwt.client.gui.GhostTarget;
 import com.lhy.wcwt.compat.WcwtOptionalFeatureGates;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -27,7 +28,6 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @JeiPlugin
@@ -95,7 +95,7 @@ public class WcwtJeiPlugin implements IModPlugin {
                     }
                 });
         registration.addGhostIngredientHandler(WirelessComprehensiveWorkTerminalScreen.class,
-                new CellConfigGhostHandler());
+                new PanelGhostHandler());
     }
 
     @Override
@@ -136,7 +136,7 @@ public class WcwtJeiPlugin implements IModPlugin {
         WcwtJeiBookmarkKeys.setRuntime(null);
     }
 
-    private static class CellConfigGhostHandler
+    private static class PanelGhostHandler
             implements IGhostIngredientHandler<WirelessComprehensiveWorkTerminalScreen> {
 
         @Override
@@ -148,33 +148,8 @@ public class WcwtJeiPlugin implements IModPlugin {
                 return List.of();
             }
 
-            var targets = new ArrayList<Target<I>>();
-            var panel = screen.getAdvancedCodingPanel();
-            if (panel != null && panel.isVisible()) {
-                targets.add(new CellConfigTarget<>(panel.getReplaceInputArea(),
-                        accepted -> panel.setReplaceInputFromKey(key)));
-                targets.add(new CellConfigTarget<>(panel.getReplaceOutputArea(),
-                        accepted -> panel.setReplaceOutputFromKey(key)));
-
-                int total = panel.getCellConfigRows() * panel.getCellConfigCols();
-                int firstSlot = panel.getCellConfigScroll() * panel.getCellConfigCols();
-                for (int i = 0; i < total; i++) {
-                    int slotIdx = firstSlot + i;
-                    var area = panel.getCellConfigSlotArea(slotIdx);
-                    targets.add(new CellConfigTarget<>(area,
-                            accepted -> panel.setCellConfigSlotFromKey(slotIdx, key)));
-                }
-            }
-
-            var drivePanel = screen.getDrivePanel();
-            if (drivePanel != null && drivePanel.isDrawerInteractive()) {
-                for (var drop : drivePanel.getConfigDropTargets()) {
-                    int slotIdx = drop.slotIndex();
-                    targets.add(new CellConfigTarget<>(drop.area(),
-                            accepted -> drivePanel.setConfigSlotFromKey(slotIdx, key)));
-                }
-            }
-            return targets;
+            return screen.getGhostTargets(key).stream()
+                    .<Target<I>>map(target -> new PanelTarget<>(target, key)).toList();
         }
 
         @Override
@@ -207,16 +182,15 @@ public class WcwtJeiPlugin implements IModPlugin {
         return null;
     }
 
-    private record CellConfigTarget<I>(Rect2i area, java.util.function.Consumer<I> acceptor)
-            implements IGhostIngredientHandler.Target<I> {
+    private record PanelTarget<I>(GhostTarget target, AEKey key) implements IGhostIngredientHandler.Target<I> {
         @Override
         public Rect2i getArea() {
-            return area;
+            return target.area();
         }
 
         @Override
         public void accept(I ingredient) {
-            acceptor.accept(ingredient);
+            target.acceptor().accept(key);
         }
     }
 }

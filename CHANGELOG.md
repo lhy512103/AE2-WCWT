@@ -43,6 +43,11 @@
 37. Fixed: Clicking an extension button or a free area of an extended panel dropped the item on the cursor.
 38. Fixed: One click on the result of the smithing table, the anvil or the stonecutter in the manual workspace crafted twice.
 39. Fixed: Right-clicking a setting button or the terminal switch button went forward instead of back to the previous option.
+40. Fixed: Clicking the inventory closed the cell editor of the drive panel, so upgrade cards could not be inserted there.
+41. Fixed: Releasing the dragged scrollbar of the cell editor over a filter slot cleared that slot.
+42. Optimized: Pattern directions and cell filters in the advanced coding panel are drawn in batches.
+43. Added: All buttons of the extended panels show a tooltip, including the one that closes a panel.
+44. Optimized: Dragging an ingredient from JEI or EMI only highlights the cell filter slots that accept it.
 
 ### 中文
 
@@ -85,6 +90,11 @@
 37. 修复：点击扩展按钮或扩展面板空白处时，光标上的物品会被丢出。
 38. 修复：手动工作区中锻造台、铁砧和切石机的成品点一次会制作两次。
 39. 修复：右键点击设置按钮或终端切换按钮时不会切回上一个选项。
+40. 修复：驱动器面板编辑存储元件时点击背包会关闭编辑区，导致升级卡无法放入。
+41. 修复：拖动元件编辑区滚动条后在配置格上松开，会清空该格配置。
+42. 优化：高级编码面板的样板方向和元件配置合批绘制。
+43. 新增：扩展面板的全部按钮显示提示文字，包括返回按钮。
+44. 优化：从 JEI 或 EMI 拖动材料时，只高亮可接受该材料的元件配置格。
 
 ## v1.4.1
 

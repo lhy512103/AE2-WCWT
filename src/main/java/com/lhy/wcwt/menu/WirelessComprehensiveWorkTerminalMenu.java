@@ -1062,6 +1062,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         storedPatterns.select(cacheIndex);
     }
 
+    /** The slot with the pattern that the advanced coding panels work on. */
+    @Nullable
+    public Slot getSelectedPatternSlot() {
+        return storedPatterns.selected();
+    }
+
     public void convertPatternsToResonating() {
         storedPatterns.convertToResonating();
     }

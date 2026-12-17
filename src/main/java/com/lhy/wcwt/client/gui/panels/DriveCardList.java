@@ -290,20 +290,20 @@ final class DriveCardList {
     }
 
     /** Draws the frame of the selected cell and the highlight of the hovered one. Call after {@link #render}. */
-    void renderMarkers(GuiGraphics g, int x, @Nullable Hit hit, boolean hasSelection, long selectedPos,
-                       int selectedSlot, int selectionColor) {
+    void renderMarkers(GuiGraphics g, int x, @Nullable Hit hit, @Nullable DriveCellDrawer.Selection selection,
+                       int selectionColor) {
         for (var entry : placed) {
-            int slots = entry.card.stacks().length;
-            if (hasSelection && entry.card.pos() == selectedPos && selectedSlot >= 0 && selectedSlot < slots) {
+            if (selection != null && entry.card.pos() == selection.pos()
+                    && selection.slot() < entry.card.stacks().length) {
                 var pose = g.pose();
                 pose.pushPose();
                 pose.translate(0, 0, 210);
-                g.renderOutline(x + slotX(selectedSlot) - 1, entry.y + slotY(selectedSlot) - 1, 18, 18,
+                g.renderOutline(x + slotX(selection.slot()) - 1, entry.y + slotY(selection.slot()) - 1, 18, 18,
                         selectionColor);
                 pose.popPose();
             }
             if (hit != null && hit.part() == Part.SLOT && hit.card() == entry.card) {
-                DrivePanel.renderAeSlotHighlight(g, x + hit.x(), entry.y + hit.y());
+                ExtendedUIPanel.renderSlotHighlight(g, x + hit.x(), entry.y + hit.y());
             }
         }
     }

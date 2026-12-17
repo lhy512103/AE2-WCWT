@@ -1,19 +1,21 @@
 package com.lhy.wcwt.client;
 
+import appeng.api.stacks.AEKey;
 import appeng.client.Point;
 import appeng.client.gui.WidgetContainer;
 import appeng.client.gui.widgets.Scrollbar;
 import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
+import com.lhy.wcwt.client.gui.GhostTarget;
 import com.lhy.wcwt.client.gui.WcwtDrivePrioritySubScreen;
 import com.lhy.wcwt.client.gui.panels.AdvancedCodingPanel;
 import com.lhy.wcwt.client.gui.panels.CosmeticArmorPanel;
-import com.lhy.wcwt.client.gui.panels.CuriosPanel;
 import com.lhy.wcwt.client.gui.panels.DrivePanel;
 import com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect;
 import com.lhy.wcwt.client.gui.panels.ExtendedUIPanel;
 import com.lhy.wcwt.client.gui.panels.ResonatingLightningPatternCodingPanel;
+import com.lhy.wcwt.client.gui.panels.SlotGridPanel;
 import com.lhy.wcwt.client.gui.panels.ToolboxPanel;
 import com.lhy.wcwt.client.gui.panels.ToolkitPanel;
 import com.lhy.wcwt.client.gui.widgets.CellScrollingUpgradesPanel;
@@ -78,13 +80,12 @@ final class ExtendedPanels extends TerminalSection {
     private final ScrollingUpgradesPanel upgrades;
     private final CellScrollingUpgradesPanel cellUpgrades;
     private final Scrollbar curiosScrollbar;
-    private final AdvancedCodingPanel advancedCoding = new AdvancedCodingPanel(0, 0);
-    private final CosmeticArmorPanel cosmeticArmor = new CosmeticArmorPanel(0, 0);
-    private final CuriosPanel curios = new CuriosPanel(0, 0);
-    private final ToolboxPanel toolbox = new ToolboxPanel(0, 0);
-    private final ToolkitPanel toolkit = new ToolkitPanel(0, 0);
-    private final ResonatingLightningPatternCodingPanel resonatingLightning =
-            new ResonatingLightningPatternCodingPanel(0, 0);
+    private final AdvancedCodingPanel advancedCoding;
+    private final CosmeticArmorPanel cosmeticArmor = new CosmeticArmorPanel();
+    private final SlotGridPanel curios = SlotGridPanel.curios();
+    private final ToolboxPanel toolbox = new ToolboxPanel();
+    private final ToolkitPanel toolkit = new ToolkitPanel();
+    private final ResonatingLightningPatternCodingPanel resonatingLightning;
     private final DrivePanel drive;
     private final Map<ExtendedUIType, ExtendedUIPanel> panels = new EnumMap<>(ExtendedUIType.class);
     private final Map<ExtendedUIType, ExtendedUIButton> buttons = new EnumMap<>(ExtendedUIType.class);
@@ -110,9 +111,9 @@ final class ExtendedPanels extends TerminalSection {
         widgets.add("cellScrollingUpgrades", cellUpgrades);
         curiosScrollbar = screen.addScrollbar("curios_scrollbar");
 
-        advancedCoding.setMenuSupplier(() -> menu);
-        resonatingLightning.setMenuSupplier(() -> menu);
-        drive = new DrivePanel(0, 0, menu::getCarried, screen::getStyle, this::editDrivePriority);
+        advancedCoding = new AdvancedCodingPanel(menu);
+        resonatingLightning = new ResonatingLightningPatternCodingPanel(menu);
+        drive = new DrivePanel(menu::getCarried, screen.getStyle(), this::editDrivePriority);
         panels.put(ExtendedUIType.ADVANCED_CODING, advancedCoding);
         panels.put(ExtendedUIType.COSMETIC_ARMOR, cosmeticArmor);
         panels.put(ExtendedUIType.CURIOS, curios);
@@ -121,8 +122,7 @@ final class ExtendedPanels extends TerminalSection {
         panels.put(ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING, resonatingLightning);
         panels.put(ExtendedUIType.DRIVE, drive);
         panels.forEach((type, panel) -> {
-            panel.setOnCloseAction(() -> switchTo(ExtendedUIType.NONE));
-            panel.init();
+            panel.setOnClose(() -> switchTo(ExtendedUIType.NONE));
             buttons.put(type, new ExtendedUIButton(menu.getMenuHost(), type, button -> toggle(type)));
         });
         collapseButton = new CollapseToggleButton(menu::isTerminalCollapsed,
@@ -304,39 +304,41 @@ final class ExtendedPanels extends TerminalSection {
         place(WcwtSlotSemantics.COPY_PATTERN, open == advancedCoding, slot("COPY_PATTERN", 358, 101));
         place(WcwtSlotSemantics.WCWT_STORAGE_CELL, open == advancedCoding, slot("WCWT_STORAGE_CELL", 466, 80));
         for (int i = 0; i < COSMETIC_ARMOR_SLOTS.size(); i++) {
-            place(COSMETIC_ARMOR_SLOTS.get(i), open == cosmeticArmor, left(cosmeticArmor) + cosmeticArmor.getSlotRelativeX(i),
-                    top(cosmeticArmor) + cosmeticArmor.getSlotRelativeY(i), 1);
+            var position = cosmeticArmor.slot(i);
+            place(COSMETIC_ARMOR_SLOTS.get(i), open == cosmeticArmor, left(cosmeticArmor) + position.left(),
+                    top(cosmeticArmor) + position.top(), 1);
         }
-        place(SlotSemantics.TOOLBOX, open == toolbox, left(toolbox) + toolbox.getSlotRelativeX(),
-                top(toolbox) + toolbox.getSlotRelativeY(), 3);
+        place(SlotSemantics.TOOLBOX, open == toolbox, left(toolbox) + toolbox.firstSlot().left(),
+                top(toolbox) + toolbox.firstSlot().top(), 3);
         updateCurios();
         updateResonatingStorage();
     }
 
     private void updateCurios() {
         var slots = menu.getSlots(WcwtSlotSemantics.AE_CURIOS);
-        int hiddenRows = Math.max(0, Math.ceilDiv(slots.size(), curios.getColumns()) - CuriosPanel.VISIBLE_ROWS);
+        var scrollbar = curios.scrollbar();
         curiosScrollbar.setVisible(open == curios);
-        curiosScrollbar.setHeight(curios.getScrollbarHeight());
-        curiosScrollbar.setRange(0, hiddenRows, 1);
-        curiosScrollbar.setPosition(
-                new Point(left(curios) + curios.getScrollbarX(), top(curios) + curios.getScrollbarY()));
-        placeRows(slots, open == curios, left(curios) + curios.getSlotAnchorX(), top(curios) + curios.getSlotAnchorY(),
-                curios.getColumns(), CuriosPanel.VISIBLE_ROWS, curiosScrollbar.getCurrentScroll());
+        curiosScrollbar.setHeight(scrollbar.height());
+        curiosScrollbar.setRange(0,
+                Math.max(0, Math.ceilDiv(slots.size(), curios.columns()) - SlotGridPanel.VISIBLE_ROWS), 1);
+        curiosScrollbar.setPosition(new Point(left(curios) + scrollbar.left(), top(curios) + scrollbar.top()));
+        placeRows(slots, open == curios, left(curios) + curios.firstSlot().left(),
+                top(curios) + curios.firstSlot().top(), curios.columns(), SlotGridPanel.VISIBLE_ROWS,
+                curiosScrollbar.getCurrentScroll());
     }
 
     private void updateResonatingStorage() {
         var slots = menu.getSlots(WcwtSlotSemantics.WCWT_RESONATING_STORAGE);
-        int left = left(resonatingLightning) + resonatingLightning.getResonatingSlotAnchorX();
-        int top = top(resonatingLightning) + resonatingLightning.getResonatingSlotAnchorY();
-        int columns = resonatingLightning.getResonatingColumns();
+        if (open != resonatingLightning) {
+            slots.forEach(TerminalSection::hide);
+            return;
+        }
+        var first = resonatingLightning.firstStorageSlot();
+        int columns = resonatingLightning.storageColumns();
         for (int i = 0; i < slots.size(); i++) {
-            if (open == resonatingLightning) {
-                show(slots.get(i), left + i % columns * resonatingLightning.getResonatingSlotSpacingX(),
-                        top + i / columns * resonatingLightning.getResonatingSlotSpacingY());
-            } else {
-                hide(slots.get(i));
-            }
+            show(slots.get(i), left(resonatingLightning) + first.left()
+                            + i % columns * resonatingLightning.storageSpacingX(),
+                    top(resonatingLightning) + first.top() + i / columns * resonatingLightning.storageSpacingY());
         }
     }
 
@@ -347,6 +349,12 @@ final class ExtendedPanels extends TerminalSection {
             cellUpgrades.setPosition(new Point(upgrades.getBounds().getX(),
                     top(advancedCoding) - cellUpgrades.getBounds().getHeight() + 3));
         }
+    }
+
+    /** Where an ingredient of a recipe viewer can be dropped. */
+    List<GhostTarget> ghostTargets(AEKey key) {
+        return open == advancedCoding ? advancedCoding.ghostTargets(key)
+                : open == drive ? drive.ghostTargets() : List.of();
     }
 
     private ItemStack editedCell() {
@@ -504,7 +512,7 @@ final class ExtendedPanels extends TerminalSection {
     }
 
     boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (drive.renderRichTooltip(graphics, mouseX, mouseY)) {
+        if (drive.renderCellTooltip(graphics, mouseX, mouseY)) {
             return true;
         }
         Component text = null;

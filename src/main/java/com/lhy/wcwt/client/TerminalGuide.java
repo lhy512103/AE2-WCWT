@@ -212,7 +212,7 @@ final class TerminalGuide extends TerminalSection implements WcwtOnboardingOverl
             case ADV_DIRECTION_EDITOR, ADV_CELL_CONFIG -> screen.panels().areaOf(ExtendedUIType.ADVANCED_CODING);
             case ADV_BATCH_REPLACE -> {
                 var panel = screen.panels().advancedCoding();
-                yield panel.isVisible() ? union(panel.getReplaceInputArea(), panel.getReplaceOutputArea(), 3)
+                yield panel.isVisible() ? grow(panel.replacementArea(), 3)
                         : screen.panels().areaOf(ExtendedUIType.ADVANCED_CODING);
             }
             case DRIVE_HEADER_PRIORITY, DRIVE_CELL_SHIFT, DRIVE_WORKBENCH_DRAWER ->
@@ -254,17 +254,22 @@ final class TerminalGuide extends TerminalSection implements WcwtOnboardingOverl
             var rect = screen.providers().toolbar().rect(button);
             if (rect != null) {
                 var next = onScreen(rect, 2);
-                area = area == null ? next : union(area, next, 0);
+                area = area == null ? next : union(area, next);
             }
         }
         return area;
     }
 
-    private static Rect2i union(Rect2i a, Rect2i b, int margin) {
-        int left = Math.min(a.getX(), b.getX()) - margin;
-        int top = Math.min(a.getY(), b.getY()) - margin;
-        int right = Math.max(a.getX() + a.getWidth(), b.getX() + b.getWidth()) + margin;
-        int bottom = Math.max(a.getY() + a.getHeight(), b.getY() + b.getHeight()) + margin;
+    private static Rect2i union(Rect2i a, Rect2i b) {
+        int left = Math.min(a.getX(), b.getX());
+        int top = Math.min(a.getY(), b.getY());
+        int right = Math.max(a.getX() + a.getWidth(), b.getX() + b.getWidth());
+        int bottom = Math.max(a.getY() + a.getHeight(), b.getY() + b.getHeight());
         return new Rect2i(left, top, right - left, bottom - top);
+    }
+
+    private static Rect2i grow(Rect2i area, int margin) {
+        return new Rect2i(area.getX() - margin, area.getY() - margin, area.getWidth() + 2 * margin,
+                area.getHeight() + 2 * margin);
     }
 }
