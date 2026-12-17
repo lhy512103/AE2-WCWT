@@ -8,6 +8,7 @@
     "WcwtStorageServiceMixin"
   ],
   "client": [
+    "WcwtIpnAutoRefillMixin",
     "WcwtStackSizeRendererMixin",
     "WcwtStorageRepoMixin"
   ],
