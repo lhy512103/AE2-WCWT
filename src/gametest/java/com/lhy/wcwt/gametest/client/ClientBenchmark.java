@@ -169,6 +169,10 @@ public final class ClientBenchmark {
             new Scene("clicks", player -> {
                 terminal(player, false, ExtendedUIType.TOOLKIT);
                 TestPlayer.install(player.getMainHandItem(), new ItemStack(ModItems.ADVANCED_CODING_CARD.get()));
+                if (WcwtOptionalFeatureGates.isResonatingLightningPatternCodingAvailable()) {
+                    TestPlayer.install(player.getMainHandItem(),
+                            new ItemStack(ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD.get()));
+                }
                 WirelessComprehensiveWorkTerminalMenuHost.setPendingExtendedUi(player, ExtendedUIType.NONE);
             }));
 

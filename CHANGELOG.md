@@ -48,6 +48,7 @@
 42. Optimized: Pattern directions and cell filters in the advanced coding panel are drawn in batches.
 43. Added: All buttons of the extended panels show a tooltip, including the one that closes a panel.
 44. Optimized: Dragging an ingredient from JEI or EMI only highlights the cell filter slots that accept it.
+45. Fixed: Ignoring components could not be switched off again for an item of an overload pattern of AE2 Lightning Tech.
 
 ### 中文
 
@@ -95,6 +96,7 @@
 42. 优化：高级编码面板的样板方向和元件配置合批绘制。
 43. 新增：扩展面板的全部按钮显示提示文字，包括返回按钮。
 44. 优化：从 JEI 或 EMI 拖动材料时，只高亮可接受该材料的元件配置格。
+45. 修复：AE2 Lightning Tech 过载样板的忽略组件开启后无法关闭。
 
 ## v1.4.1
 

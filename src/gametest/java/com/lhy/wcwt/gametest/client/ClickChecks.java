@@ -7,11 +7,12 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.cells.ICellWorkbenchItem;
 import appeng.client.gui.widgets.SettingToggleButton;
 import appeng.core.definitions.AEItems;
-import appeng.crafting.pattern.AEProcessingPattern;
 import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
 import com.lhy.wcwt.client.gui.widgets.ExtendedUIButton;
+import com.lhy.wcwt.compat.LightningTechOverloadCompat;
+import com.lhy.wcwt.compat.WcwtOptionalFeatureGates;
 import com.lhy.wcwt.config.WcwtClientConfig;
 import com.lhy.wcwt.gametest.TestNetwork;
 import com.lhy.wcwt.menu.ManualWorkspaceMode;
@@ -21,6 +22,7 @@ import com.lhy.wcwt.network.ManualStonecutterRecipePacket;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,6 +32,7 @@ import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.StreamSupport;
 
@@ -40,7 +43,10 @@ final class ClickChecks {
     /** The buttons of the extended panels, from top to bottom. */
     private static final int ADVANCED_CODING_BUTTON = 0;
     private static final int TOOLKIT_BUTTON = 1;
-    private static final int DRIVE_BUTTON = 2;
+    private static final int SPECIAL_PATTERNS_BUTTON = 2;
+    private static final boolean HAS_SPECIAL_PATTERNS =
+            WcwtOptionalFeatureGates.isResonatingLightningPatternCodingAvailable();
+    private static final int DRIVE_BUTTON = HAS_SPECIAL_PATTERNS ? 3 : 2;
 
     private final Minecraft mc;
     private final TestNetwork network;
@@ -50,7 +56,7 @@ final class ClickChecks {
     ClickChecks(Minecraft mc, TestNetwork network) {
         this.mc = mc;
         this.network = network;
-        List.of("toolkit", "advanced", "advanced_coding", "drive").forEach(WcwtClientConfig::markGuideTopicSeen);
+        List.of("toolkit", "advanced", "advanced_coding", "resonating_lightning", "drive").forEach(WcwtClientConfig::markGuideTopicSeen);
 
         // The game ignores the first release after a screen was opened, so this one is for nothing.
         steps.add(() -> press(right() - 20, bottom() - 3));
@@ -97,6 +103,9 @@ final class ClickChecks {
                 sortOrder[0], screen().getSortBy()));
 
         checkAdvancedCoding();
+        if (HAS_SPECIAL_PATTERNS) {
+            checkSpecialPatterns();
+        }
         checkDrives();
     }
 
@@ -135,7 +144,36 @@ final class ClickChecks {
             var pattern = PatternDetailsHelper.decodePattern(menu(player)
                     .getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE).getFirst().getItem(), player.level());
             report("an ingredient is replaced", AEItemKey.of(Items.GOLD_INGOT),
-                    ((AEProcessingPattern) pattern).getSparseInputs().getFirst().what());
+                    pattern.getInputs()[0].getPossibleInputs()[0].what());
+        });
+        clickPanel(121, 3, 0);
+    }
+
+    /** With AE2 Lightning Tech and AE2 Crystal Science. */
+    private void checkSpecialPatterns() {
+        carry(Items.AIR, 0);
+        onServer(player -> menu(player).getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE).getFirst()
+                .set(ClientBenchmark.processingPattern()));
+        clickButton(SPECIAL_PATTERNS_BUTTON);
+        clickSlot(WcwtSlotSemantics.WCWT_PATTERN_CACHE);
+        // The switch of the second ingredient.
+        clickPanel(102 + 11, 16 + 22 + 3 + 3 + 6, 0);
+        onServer(player -> report("one ingredient of an overload pattern ignores components", Set.of(1),
+                LightningTechOverloadCompat.inputIdOnlySlots(menu(player)
+                        .getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE).getFirst().getItem())));
+        clickPanel(102 + 11, 16 + 22 + 3 + 3 + 6, 0);
+        onServer(player -> report("the ingredient does not ignore components any more", Set.of(),
+                LightningTechOverloadCompat.inputIdOnlySlots(menu(player)
+                        .getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE).getFirst().getItem())));
+
+        onServer(player -> menu(player).getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE).getFirst()
+                .set(ClientBenchmark.processingPattern()));
+        clickPanel(56 + 8, 105 + 8, 0);
+        onServer(player -> {
+            report("a converted pattern leaves its slot", false,
+                    menu(player).getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE).getFirst().hasItem());
+            report("a resonating pattern is stored in the panel", 1L, menu(player)
+                    .getSlots(WcwtSlotSemantics.WCWT_RESONATING_STORAGE).stream().filter(Slot::hasItem).count());
         });
         clickPanel(121, 3, 0);
     }
@@ -241,8 +279,13 @@ final class ClickChecks {
     }
 
     private void onServer(Consumer<ServerPlayer> action) {
-        steps.add(() -> mc.getSingleplayerServer().execute(() -> action.accept(
-                mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID()))));
+        steps.add(() -> mc.getSingleplayerServer().execute(() -> {
+            try {
+                action.accept(mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID()));
+            } catch (RuntimeException exception) {
+                LOGGER.error("CLIENTBENCH click check FAILED", exception);
+            }
+        }));
     }
 
     private static WirelessComprehensiveWorkTerminalMenu menu(ServerPlayer player) {
