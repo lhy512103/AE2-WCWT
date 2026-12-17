@@ -11,6 +11,7 @@ import com.lhy.wcwt.network.WcwtUpdateRestockPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
+import net.minecraftforge.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -72,15 +73,24 @@ public final class WcwtClientNetworkHandler {
     }
 
     public static void openEaepProviderSelectScreen(OpenEaepProviderSelectScreenPacket packet) {
-        Minecraft minecraft = Minecraft.getInstance();
-        List<Long> ids = new ArrayList<>(packet.entries().size());
-        List<String> names = new ArrayList<>(packet.entries().size());
-        List<Integer> emptySlots = new ArrayList<>(packet.entries().size());
-        for (var entry : packet.entries()) {
-            ids.add(entry.providerId());
-            names.add(entry.providerName());
-            emptySlots.add(entry.emptySlots());
+        if (ModList.get().isLoaded("extendedae_plus")) {
+            EaepScreen.open(packet);
         }
-        minecraft.setScreen(new ProviderSelectScreen(minecraft.screen, ids, names, emptySlots));
+    }
+
+    // Keep the optional screen out of the shared packet handler's class verification.
+    private static final class EaepScreen {
+        static void open(OpenEaepProviderSelectScreenPacket packet) {
+            Minecraft minecraft = Minecraft.getInstance();
+            List<Long> ids = new ArrayList<>(packet.entries().size());
+            List<String> names = new ArrayList<>(packet.entries().size());
+            List<Integer> emptySlots = new ArrayList<>(packet.entries().size());
+            for (var entry : packet.entries()) {
+                ids.add(entry.providerId());
+                names.add(entry.providerName());
+                emptySlots.add(entry.emptySlots());
+            }
+            minecraft.setScreen(new ProviderSelectScreen(minecraft.screen, ids, names, emptySlots));
+        }
     }
 }

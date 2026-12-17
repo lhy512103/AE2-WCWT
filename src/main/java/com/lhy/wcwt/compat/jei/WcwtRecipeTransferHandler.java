@@ -36,6 +36,7 @@ import net.minecraftforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -195,6 +196,28 @@ public class WcwtRecipeTransferHandler
     }
 
     private static boolean hasCraftableEncodingCandidate(IClientRepo repo, IRecipeSlotView slotView) {
+        // JEI repeatedly asks for the same visible slots. Never reuse results for actual transfers.
+        int index = System.identityHashCode(slotView) & (PREVIEWS.length - 1);
+        var cached = PREVIEWS[index];
+        var displayed = slotView.getDisplayedItemStack().orElse(ItemStack.EMPTY);
+        if (cached != null && cached.slot().get() == slotView && cached.repo().get() == repo
+                && System.nanoTime() - cached.created() < 500_000_000L
+                && ItemStack.matches(cached.displayed(), displayed)) {
+            return cached.craftable();
+        }
+        boolean result = computeCraftableEncodingCandidate(repo, slotView);
+        PREVIEWS[index] = new Preview(new WeakReference<>(repo), new WeakReference<>(slotView),
+                displayed.copy(), System.nanoTime(), result);
+        return result;
+    }
+
+    private record Preview(WeakReference<IClientRepo> repo, WeakReference<IRecipeSlotView> slot,
+            ItemStack displayed, long created, boolean craftable) {
+    }
+
+    private static final Preview[] PREVIEWS = new Preview[512];
+
+    private static boolean computeCraftableEncodingCandidate(IClientRepo repo, IRecipeSlotView slotView) {
         List<ItemStack> candidates = collectVisibleItemAlternatives(slotView);
         if (candidates.isEmpty()) {
             return false;
@@ -202,7 +225,7 @@ public class WcwtRecipeTransferHandler
 
         if (WcwtStackMatching.requiresExactItemKeyMatch(candidates)) {
             List<ItemStack> exactCandidates = narrowSpecificAlternativesToDisplayed(candidates);
-            return repo.getAllEntries().stream()
+            return WcwtStackMatching.previewCandidates(repo, exactCandidates, null).stream()
                     .filter(entry -> entry.isCraftable() && entry.getWhat() instanceof AEItemKey itemKey
                             && containsEquivalentKey(exactCandidates, itemKey))
                     .findAny()
