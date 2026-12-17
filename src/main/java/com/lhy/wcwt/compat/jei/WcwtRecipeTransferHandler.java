@@ -11,6 +11,7 @@ import appeng.util.CraftingRecipeUtil;
 import com.lhy.wcwt.compat.reflect.WcwtReflect;
 import com.lhy.wcwt.compat.AppliedMekanisticsCompat;
 import com.lhy.wcwt.compat.CreateBasinCompat;
+import com.lhy.wcwt.compat.GtceuRecipeInputs;
 import com.lhy.wcwt.compat.WcwtManualWorkspaceRecipeSwitch;
 import com.lhy.wcwt.compat.WcwtRecipeTransferCommon;
 import com.lhy.wcwt.client.WcwtFavorites;
@@ -138,7 +139,11 @@ public class WcwtRecipeTransferHandler
 
         List<@Nullable GenericStack> inputs = encodingRecipe
                 ? collectCraftingLikeInputs(menu, recipeHolder, minecraftRecipe, recipeSlots, mode)
-                : collectProcessingInputs(menu, minecraftRecipe, recipeSlots);
+                : GtceuRecipeInputs.forPattern(recipe, collectProcessingInputs(menu, minecraftRecipe, recipeSlots),
+                        () -> collectStacksPreservingSlots(createPriorityContext(menu), recipeSlots,
+                                RecipeIngredientRole.CATALYST, Integer.MAX_VALUE, true),
+                        WcwtClientConfig.filterGtceuNonConsumablePatternInputs(),
+                        WcwtClientConfig.keepGtceuProgrammedCircuitWhenFilteringNonConsumables());
         List<@Nullable GenericStack> outputs = encodingRecipe ? List.of()
                 : collectProcessingOutputs(minecraftRecipe, recipeSlots);
         if (mode == EncodingMode.PROCESSING) {

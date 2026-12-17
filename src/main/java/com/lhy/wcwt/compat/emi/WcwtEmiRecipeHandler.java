@@ -9,6 +9,7 @@ import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.client.WcwtFavorites;
 import com.lhy.wcwt.compat.AppliedMekanisticsCompat;
 import com.lhy.wcwt.compat.CreateBasinCompat;
+import com.lhy.wcwt.compat.GtceuRecipeInputs;
 import com.lhy.wcwt.compat.WcwtManualWorkspaceRecipeSwitch;
 import com.lhy.wcwt.compat.WcwtRecipeTransferCommon;
 import com.lhy.wcwt.config.WcwtClientConfig;
@@ -509,7 +510,12 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         }
         if (mode == EncodingMode.PROCESSING) {
             if (containsAnyStack(sparseInputs)) {
-                return sparseInputs.stream().filter(Objects::nonNull).toList();
+                return GtceuRecipeInputs.forPattern(recipe, sparseInputs,
+                        () -> recipe.getCatalysts().stream()
+                                .map(catalyst -> toGenericStack(priorityContext, catalyst)).toList(),
+                        WcwtClientConfig.filterGtceuNonConsumablePatternInputs(),
+                        WcwtClientConfig.keepGtceuProgrammedCircuitWhenFilteringNonConsumables())
+                        .stream().filter(Objects::nonNull).toList();
             }
             var backingRecipe = recipe.getBackingRecipe() != null ? recipe.getBackingRecipe().value() : null;
             // Create's BasinRecipe may only be referenced once Create is loaded; see CreateBasinCompat.

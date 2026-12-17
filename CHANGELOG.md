@@ -11,6 +11,8 @@
 5. Optimized: The drive panel only sends the storage cells that changed instead of the contents of all drives.
 6. Fixed: Drives can no longer be operated through the terminal without an installed Drive Card.
 7. Optimized: Only changed pattern providers are synchronized instead of the whole list, and open provider slots no longer search the network every tick.
+8. Fixed: Programmed circuits of GregTechCEu Modern recipes were missing from patterns encoded through JEI or EMI.
+9. Added: Client options choose whether inputs that GregTechCEu Modern machines do not consume, and their programmed circuits, are encoded.
 
 ### 中文
 
@@ -21,6 +23,8 @@
 5. 优化：驱动器面板只同步有变化的存储元件，不再重发全部驱动器内容。
 6. 修复：未安装驱动器卡时仍可通过终端操作驱动器。
 7. 优化：样板供应器列表只同步有变化的供应器，供应器槽不再逐刻搜索整个网络。
+8. 修复：通过 JEI 或 EMI 编码 GregTechCEu Modern 配方时丢失编程电路。
+9. 新增：可在客户端配置中选择是否编码 GregTechCEu Modern 配方的不消耗输入与编程电路。
 
 ## v1.4.1
 
