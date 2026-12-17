@@ -24,6 +24,7 @@ public final class LightningTechOverloadCompat {
         return available() && Impl.isOverloadPattern(stack);
     }
 
+    /** All slots that are not listed have to match with their components. */
     public static ItemStack convertToOverload(ItemStack sourcePattern, Level level,
                                               HolderLookup.Provider registries,
                                               int[] inputIdOnlySlots, int[] outputIdOnlySlots) {
@@ -64,24 +65,24 @@ public final class LightningTechOverloadCompat {
                 if (details instanceof appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern) {
                     return ItemStack.EMPTY;
                 }
-                var existing = editable.encodedPattern();
                 var builder = com.moakiee.ae2lt.overload.runtime.model.EncodedOverloadPattern.builder();
                 for (var input : editable.parsedPattern().inputs()) {
                     builder.input(input.slotIndex(), contains(inputIdOnlySlots, input.slotIndex())
                             ? com.moakiee.ae2lt.overload.runtime.model.MatchMode.ID_ONLY
-                            : existing.inputModeOrDefault(input.slotIndex()));
+                            : com.moakiee.ae2lt.overload.runtime.model.MatchMode.STRICT);
                 }
                 for (var output : editable.parsedPattern().outputs()) {
                     builder.output(output.slotIndex(), contains(outputIdOnlySlots, output.slotIndex())
                             ? com.moakiee.ae2lt.overload.runtime.model.MatchMode.ID_ONLY
-                            : existing.outputModeOrDefault(output.slotIndex()));
+                            : com.moakiee.ae2lt.overload.runtime.model.MatchMode.STRICT);
                 }
                 var overloadItem = com.moakiee.ae2lt.registry.ModItems.OVERLOAD_PATTERN.get();
                 if (!(overloadItem instanceof com.moakiee.ae2lt.item.OverloadPatternItem item)) {
                     return ItemStack.EMPTY;
                 }
                 return service.createOverloadPatternStack(item, editable.parsedPattern(), builder.build());
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("convert a pattern to an overload pattern", e);
                 return ItemStack.EMPTY;
             }
         }

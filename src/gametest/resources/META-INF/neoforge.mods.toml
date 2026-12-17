@@ -1,0 +1,19 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="wcwt_gametest"
+version="1"
+displayName="AE2 WCWT game tests"
+description='''Development-only tests; never shipped.'''
+
+[[dependencies.wcwt_gametest]]
+modId="wcwt"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[mixins]]
+config = "wcwt_gametest.mixins.json"

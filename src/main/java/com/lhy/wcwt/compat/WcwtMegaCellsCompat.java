@@ -40,7 +40,8 @@ public final class WcwtMegaCellsCompat {
                 }
                 ItemStack cutoff = bulkCell.getCutoffItem();
                 return cutoff == null || cutoff.isEmpty() ? ItemStack.EMPTY : cutoff.copy();
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("read the compression cutoff of a bulk cell", e);
                 return ItemStack.EMPTY;
             }
         }
@@ -53,7 +54,8 @@ public final class WcwtMegaCellsCompat {
                 }
                 bulkCell.switchCompressionCutoff(towardMoreCompressed);
                 return true;
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("change the compression cutoff of a bulk cell", e);
                 return false;
             }
         }

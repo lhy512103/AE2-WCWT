@@ -52,8 +52,8 @@ public final class WcwtPracticeClient {
             return;
         }
         if (screen instanceof WirelessComprehensiveWorkTerminalScreen terminal) {
-            OVERLAY.render(screen, graphics, step.chapter(), terminal.practiceHint(step), terminal.getJeiGuiBounds(),
-                    terminal.practiceGuideBounds());
+            OVERLAY.render(screen, graphics, step.chapter(), terminal.practiceHints().of(step), terminal.getJeiGuiBounds(),
+                    terminal.practiceHints().guideButton());
         } else if (WcwtPracticeRecipeView.isTransfer(step)) {
             var page = WcwtPracticeRecipeView.page(screen, step);
             if (page != null) {

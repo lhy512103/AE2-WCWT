@@ -43,7 +43,8 @@ public final class AppliedMekanisticsCompat {
                 }
                 var key = me.ramidzkh.mekae2.ae2.MekanismKey.of(stack);
                 return key == null ? null : new GenericStack(key, Math.max(1L, stack.getAmount()));
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("convert a Mekanism chemical stack", e);
                 return null;
             }
         }
@@ -61,7 +62,8 @@ public final class AppliedMekanisticsCompat {
                 }
                 var key = me.ramidzkh.mekae2.ae2.MekanismKey.of(stack);
                 return key == null ? null : new GenericStack(key, Math.max(1L, amount));
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("convert a Mekanism chemical", e);
                 return null;
             }
         }

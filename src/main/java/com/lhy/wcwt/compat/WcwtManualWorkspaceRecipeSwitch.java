@@ -2,6 +2,7 @@ package com.lhy.wcwt.compat;
 
 import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.config.WcwtClientConfig;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.ManualStonecutterRecipePacket;
 import com.lhy.wcwt.network.ManualWorkspaceModePacket;
@@ -34,7 +35,7 @@ public final class WcwtManualWorkspaceRecipeSwitch {
     public static void selectManualStonecutterRecipe(WirelessComprehensiveWorkTerminalMenu menu,
                                                      @Nullable ResourceLocation recipeId) {
         if (recipeId == null
-                || menu.getManualWorkspaceMode() != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+                || menu.getManualWorkspaceMode() != ManualWorkspaceMode.STONECUTTER) {
             return;
         }
         PacketDistributor.sendToServer(new ManualStonecutterRecipePacket(recipeId));
@@ -80,11 +81,11 @@ public final class WcwtManualWorkspaceRecipeSwitch {
     }
 
     @Nullable
-    private static WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode targetMode(EncodingMode encodingMode) {
+    private static ManualWorkspaceMode targetMode(EncodingMode encodingMode) {
         return switch (encodingMode) {
-            case SMITHING_TABLE -> WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING;
-            case STONECUTTING -> WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER;
-            case CRAFTING, PROCESSING -> WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
+            case SMITHING_TABLE -> ManualWorkspaceMode.SMITHING;
+            case STONECUTTING -> ManualWorkspaceMode.STONECUTTER;
+            case CRAFTING, PROCESSING -> ManualWorkspaceMode.CRAFTING;
         };
     }
 }

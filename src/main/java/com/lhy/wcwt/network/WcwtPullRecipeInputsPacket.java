@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import com.lhy.wcwt.WcwtMod;
-import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.pull.WcwtTerminalPullService;
 
 public record WcwtPullRecipeInputsPacket(boolean maxTransfer, boolean craftMissing,
@@ -28,7 +28,7 @@ public record WcwtPullRecipeInputsPacket(boolean maxTransfer, boolean craftMissi
     public WcwtPullRecipeInputsPacket(boolean maxTransfer, boolean craftMissing,
             List<RequestedIngredient> requestedIngredients) {
         this(maxTransfer, craftMissing, requestedIngredients,
-                WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING.ordinal());
+                ManualWorkspaceMode.CRAFTING.ordinal());
     }
 
     public WcwtPullRecipeInputsPacket(boolean maxTransfer, boolean craftMissing,
@@ -36,7 +36,7 @@ public record WcwtPullRecipeInputsPacket(boolean maxTransfer, boolean craftMissi
         this.maxTransfer = maxTransfer;
         this.craftMissing = craftMissing;
         this.requestedIngredients = limitTotalAlternatives(requestedIngredients);
-        this.manualWorkspaceMode = WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode
+        this.manualWorkspaceMode = ManualWorkspaceMode
                 .fromOrdinal(manualWorkspaceMode)
                 .ordinal();
     }

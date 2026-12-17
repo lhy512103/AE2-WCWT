@@ -1,5 +1,6 @@
 package com.lhy.wcwt.helpers;
 
+import com.lhy.wcwt.compat.CompatErrors;
 import appeng.api.config.Actionable;
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.IncludeExclude;
@@ -57,6 +58,7 @@ public final class WcwtWirelessFeatures {
     private static final double DEFAULT_MAGNET_RANGE = 16.0;
     private static final boolean DEBUG_MAGNET = Boolean.getBoolean("wcwt.debug.magnet");
     private static final WeakHashMap<ServerPlayer, Integer> RESTOCK_SYNC_TICKS = new WeakHashMap<>();
+    private static final WeakHashMap<ServerPlayer, WcwtRestockAmountsPacket> SENT_RESTOCK_AMOUNTS = new WeakHashMap<>();
     /** Pickup and insert partition lists per player, rebuilt only when the terminal's filter config changes. */
     private static final WeakHashMap<ServerPlayer, Map<net.minecraft.core.component.DataComponentType<CompoundTag>, CachedFilter>>
             FILTER_CACHE = new WeakHashMap<>();
@@ -95,7 +97,7 @@ public final class WcwtWirelessFeatures {
         IncludeExclude mode = terminal.getOrDefault(AE2wtlibComponents.PICKUP_MODE, IncludeExclude.BLACKLIST);
         if (filter.isEmpty() && mode == IncludeExclude.WHITELIST) {
             debugMagnet(player, "magnet pull skipped: pickup filter is empty whitelist, terminal={}",
-                    describeStack(terminal));
+                    terminal);
             return;
         }
 
@@ -109,7 +111,7 @@ public final class WcwtWirelessFeatures {
             boolean matchesFilter = key != null && filter.matchesFilter(key, mode);
             boolean prevented = itemEntity.getPersistentData().contains("PreventRemoteMovement");
             debugMagnet(player, "magnet pull candidate: stack={}, key={}, matchesFilter={}, prevented={}",
-                    describeStack(entityStack), key, matchesFilter, prevented);
+                    entityStack, key, matchesFilter, prevented);
             if (key != null
                     && matchesFilter
                     && !prevented) {
@@ -127,14 +129,9 @@ public final class WcwtWirelessFeatures {
         }
         RESTOCK_SYNC_TICKS.put(player, tick);
 
-        if (!enabled) {
-            PacketDistributor.sendToPlayer(player, new WcwtRestockAmountsPacket(false, new HashMap<>()));
-            return;
-        }
-
-        IGrid grid = getGrid(player, terminalTarget);
+        IGrid grid = enabled ? getGrid(player, terminalTarget) : null;
         if (grid == null || grid.getStorageService() == null) {
-            PacketDistributor.sendToPlayer(player, new WcwtRestockAmountsPacket(false, new HashMap<>()));
+            sendRestockAmounts(player, new WcwtRestockAmountsPacket(false, new HashMap<>()));
             return;
         }
 
@@ -149,7 +146,13 @@ public final class WcwtWirelessFeatures {
             long amount = key == null ? 0 : grid.getStorageService().getCachedInventory().get(key);
             items.put(stack.getItemHolder(), amount);
         }
-        PacketDistributor.sendToPlayer(player, new WcwtRestockAmountsPacket(true, items));
+        sendRestockAmounts(player, new WcwtRestockAmountsPacket(true, items));
+    }
+
+    private static void sendRestockAmounts(ServerPlayer player, WcwtRestockAmountsPacket packet) {
+        if (!packet.equals(SENT_RESTOCK_AMOUNTS.put(player, packet))) {
+            PacketDistributor.sendToPlayer(player, packet);
+        }
     }
 
     public static void restock(ServerPlayer player, ItemStack item, ItemStack now, Consumer<ItemStack> setStack) {
@@ -199,14 +202,14 @@ public final class WcwtWirelessFeatures {
 
         var terminal = findTerminalTarget(serverPlayer, term -> canInsertPickup(term, stack, serverPlayer));
         if (terminal == null) {
-            debugMagnet(serverPlayer, "pickup-to-me skipped: no eligible terminal for stack={}", describeStack(stack));
+            debugMagnet(serverPlayer, "pickup-to-me skipped: no eligible terminal for stack={}", stack);
             return false;
         }
 
         IGrid grid = getGrid(serverPlayer, terminal);
         if (grid == null || grid.getStorageService() == null) {
             debugMagnet(serverPlayer, "pickup-to-me skipped: grid/storage missing, stack={}, terminal={}",
-                    describeStack(stack), describeStack(terminal.stack()));
+                    stack, terminal.stack());
             return false;
         }
 
@@ -214,12 +217,12 @@ public final class WcwtWirelessFeatures {
                 .insert(AEItemKey.of(stack), stack.getCount(), Actionable.MODULATE, new PlayerSource(serverPlayer));
         if (inserted <= 0) {
             debugMagnet(serverPlayer, "pickup-to-me insert failed: stack={}, terminal={}",
-                    describeStack(stack), describeStack(terminal.stack()));
+                    stack, terminal.stack());
             return false;
         }
 
         debugMagnet(serverPlayer, "pickup-to-me inserted: inserted={}, beforeStack={}, terminal={}",
-                inserted, describeStack(stack), describeStack(terminal.stack()));
+                inserted, stack, terminal.stack());
         serverPlayer.awardStat(Stats.ITEM_PICKED_UP.get(stack.getItem()), (int) inserted);
         serverPlayer.onItemPickup(entity);
         stack.setCount((int) (stack.getCount() - inserted));
@@ -375,7 +378,7 @@ public final class WcwtWirelessFeatures {
     private static boolean canInsertPickup(ItemStack terminal, ItemStack stack, ServerPlayer player) {
         if (terminal.getOrDefault(AE2wtlibComponents.RESTOCK, false) && isRestocking(stack, player)) {
             debugMagnet(player, "pickup-to-me eligible by restock: stack={}, terminal={}",
-                    describeStack(stack), describeStack(terminal));
+                    stack, terminal);
             return true;
         }
         boolean sneaking = player.isShiftKeyDown();
@@ -383,7 +386,7 @@ public final class WcwtWirelessFeatures {
         boolean pickupToMeEnabled = getMagnetSetting(terminal, "pickupToME");
         if (sneaking || !hasMagnetCard || !pickupToMeEnabled) {
             debugMagnet(player, "pickup-to-me ineligible: stack={}, sneaking={}, hasMagnetCard={}, pickupToME={}, terminal={}",
-                    describeStack(stack), sneaking, hasMagnetCard, pickupToMeEnabled, describeStack(terminal));
+                    stack, sneaking, hasMagnetCard, pickupToMeEnabled, terminal);
             return false;
         }
 
@@ -391,14 +394,14 @@ public final class WcwtWirelessFeatures {
         IncludeExclude mode = terminal.getOrDefault(AE2wtlibComponents.INSERT_MODE, IncludeExclude.BLACKLIST);
         if (filter.isEmpty() && mode == IncludeExclude.WHITELIST) {
             debugMagnet(player, "pickup-to-me ineligible: insert filter is empty whitelist, stack={}, terminal={}",
-                    describeStack(stack), describeStack(terminal));
+                    stack, terminal);
             return false;
         }
 
         AEItemKey key = AEItemKey.of(stack);
         boolean matches = key != null && filter.matchesFilter(key, mode);
         debugMagnet(player, "pickup-to-me filter check: stack={}, key={}, insertMode={}, matches={}, terminal={}",
-                describeStack(stack), key, mode, matches, describeStack(terminal));
+                stack, key, mode, matches, terminal);
         return matches;
     }
 
@@ -473,7 +476,7 @@ public final class WcwtWirelessFeatures {
             for (int i = 0; i < cap.getSlots(); i++) {
                 ItemStack stack = cap.getStackInSlot(i);
                 if (stack.getItem() instanceof WirelessComprehensiveWorkTerminalItem && predicate.test(stack)) {
-                    debugMagnet(player, "terminal target found in curios: slot={}, stack={}", i, describeStack(stack));
+                    debugMagnet(player, "terminal target found in curios: slot={}, stack={}", i, stack);
                     return new TerminalTarget(stack, MenuLocators.forCurioSlot(i));
                 }
             }
@@ -483,7 +486,7 @@ public final class WcwtWirelessFeatures {
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
             if (stack.getItem() instanceof WirelessComprehensiveWorkTerminalItem && predicate.test(stack)) {
-                debugMagnet(player, "terminal target found in inventory: slot={}, stack={}", i, describeStack(stack));
+                debugMagnet(player, "terminal target found in inventory: slot={}, stack={}", i, stack);
                 return new TerminalTarget(stack, MenuLocators.forInventorySlot(i));
             }
         }
@@ -622,7 +625,8 @@ public final class WcwtWirelessFeatures {
     private static double getMagnetRange() {
         try {
             return de.mari_023.ae2wtlib.AE2wtlibConfig.CONFIG.magnetCardRange();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the magnet range of AE2 Wireless Terminals", e);
             return DEFAULT_MAGNET_RANGE;
         }
     }
@@ -666,7 +670,9 @@ public final class WcwtWirelessFeatures {
         }
         Object[] withPlayer = new Object[args.length + 1];
         withPlayer[0] = player.getScoreboardName();
-        System.arraycopy(args, 0, withPlayer, 1, args.length);
+        for (int i = 0; i < args.length; i++) {
+            withPlayer[i + 1] = args[i] instanceof ItemStack stack ? describeStack(stack) : args[i];
+        }
         WcwtMod.LOGGER.info("WCWT magnet debug: player={}, " + message, withPlayer);
     }
 

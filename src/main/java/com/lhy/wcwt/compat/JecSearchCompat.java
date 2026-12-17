@@ -33,7 +33,8 @@ public final class JecSearchCompat {
     }
 
     private static boolean hasPinyinSearch() {
-        return !broken && ModList.get().isLoaded(MOD_ID);
+        var mods = ModList.get();
+        return !broken && mods != null && mods.isLoaded(MOD_ID);
     }
 
     private static final class Impl {

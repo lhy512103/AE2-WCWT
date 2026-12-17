@@ -1,5 +1,6 @@
 package com.lhy.wcwt.compat.plus;
 
+import com.lhy.wcwt.compat.CompatErrors;
 import com.lhy.wcwt.compat.reflect.WcwtReflect;
 
 import java.util.Optional;
@@ -16,7 +17,8 @@ public final class PlusAutoUploadSettingsClient {
         }
         try {
             return !PlusPresence.available() || PlusPatternUploadApi.effectiveUniqueUploadEnabled();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the upload setting of ExtendedAE Plus", e);
             return false;
         }
     }
@@ -37,7 +39,8 @@ public final class PlusAutoUploadSettingsClient {
                     .filter(Boolean.class::isInstance)
                     .map(Boolean.class::cast)
                     .orElse(false);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the upload setting of ExtendedAE Plus", e);
             return false;
         }
     }

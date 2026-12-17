@@ -141,27 +141,17 @@ public final class WcwtOnboardingOverlay {
         }
     }
 
-    public record TargetArea(@Nullable Rect2i spotlight,
-                             @Nullable Component statusHint,
-                             @Nullable Component demoLine) {
-        public static TargetArea of(@Nullable Rect2i spotlight) {
-            return new TargetArea(spotlight, null, null);
-        }
-
-        public static TargetArea withDemo(@Nullable Rect2i spotlight, @Nullable Component demoLine) {
-            return new TargetArea(spotlight, null, demoLine);
-        }
+    /** What a step is about, and an example of what can be done with it. */
+    public record TargetArea(@Nullable Rect2i spotlight, @Nullable Component demoLine) {
     }
 
     public record Snapshot(boolean active, GuideTopic topic, int stepIndex, boolean showingIndex) {
     }
 
-    @FunctionalInterface
-    public interface TargetLocator {
+    /** The screen that is explained. */
+    public interface Host {
         TargetArea locate(Step step);
-    }
 
-    public interface StepListener {
         void onStepEnter(GuideTopic topic, Step step);
 
         void onGuideClose(GuideTopic topic);
@@ -186,10 +176,6 @@ public final class WcwtOnboardingOverlay {
     private static final int PANEL_LO = 0xFF8B8F9E;
     private static final int DIVIDER = 0xFF9EA2B0;
 
-    private static final int HINT_BG = 0xFFEAE2C8;
-    private static final int HINT_BORDER = 0xFFB09B64;
-    private static final int HINT_TEXT = 0xFF5A4518;
-
     private static final int DEMO_BG = 0xFFE6E9F2;
     private static final int DEMO_BORDER = 0xFF8F96A8;
     private static final int DEMO_TEXT = 0xFF1F2B46;
@@ -213,9 +199,9 @@ public final class WcwtOnboardingOverlay {
     private static final int LINE_H = 10;
     private static final int INDEX_ROW_H = 13;
     private static final int SPOT_GAP = 9;
+    private static final int SCROLL_STEP = 14;
 
-    private final TargetLocator locator;
-    private final StepListener listener;
+    private final Host host;
     private boolean active;
     private GuideTopic currentTopic = GuideTopic.MAIN;
     private int stepIndex;
@@ -233,9 +219,8 @@ public final class WcwtOnboardingOverlay {
     private Rect2i closeBtnRect = new Rect2i(0, 0, 0, 0);
     private final List<Rect2i> indexRowRects = new ArrayList<>();
 
-    public WcwtOnboardingOverlay(TargetLocator locator, StepListener listener) {
-        this.locator = locator;
-        this.listener = listener;
+    public WcwtOnboardingOverlay(Host host) {
+        this.host = host;
     }
 
     public boolean isActive() {
@@ -272,7 +257,7 @@ public final class WcwtOnboardingOverlay {
         if (playSound) {
             playClick();
         }
-        listener.onStepEnter(currentTopic, currentTopic.steps().get(stepIndex));
+        host.onStepEnter(currentTopic, currentTopic.steps().get(stepIndex));
     }
 
     public void close() {
@@ -282,7 +267,7 @@ public final class WcwtOnboardingOverlay {
         GuideTopic closing = this.currentTopic;
         this.active = false;
         this.showingIndex = false;
-        listener.onGuideClose(closing);
+        host.onGuideClose(closing);
     }
 
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH, int mouseX, int mouseY) {
@@ -292,7 +277,7 @@ public final class WcwtOnboardingOverlay {
         List<Step> steps = currentTopic.steps();
         stepIndex = Mth.clamp(stepIndex, 0, steps.size() - 1);
         Step step = steps.get(stepIndex);
-        TargetArea area = locator.locate(step);
+        TargetArea area = host.locate(step);
         Rect2i spotlight = clampSpotlight(area.spotlight(), screenW, screenH);
 
         var pose = guiGraphics.pose();
@@ -307,11 +292,6 @@ public final class WcwtOnboardingOverlay {
         int cardW = Math.min(CARD_WIDTH, Math.max(176, screenW - 16));
         int textWidth = cardW - PAD_X * 2 - 4;
 
-        List<FormattedCharSequence> hintLines = area.statusHint() != null
-                ? font.split(area.statusHint(), textWidth - 4)
-                : List.of();
-        int hintBlockH = hintLines.isEmpty() ? 0 : hintLines.size() * LINE_H + 7;
-
         List<FormattedCharSequence> demoLines = area.demoLine() != null
                 ? font.split(area.demoLine(), textWidth - 8)
                 : List.of();
@@ -323,14 +303,14 @@ public final class WcwtOnboardingOverlay {
                 : bodyLines.size() * LINE_H + 2;
 
         int maxCardH = Math.min(CARD_MAX_HEIGHT, Math.max(92, screenH - 16));
-        int extraTop = showingIndex ? 0 : (hintBlockH + demoBlockH);
+        int extraTop = showingIndex ? 0 : demoBlockH;
         int desiredH = HEADER_HEIGHT + FOOTER_HEIGHT + PAD_Y * 2 + extraTop + contentHeight;
         int cardH = Mth.clamp(desiredH, 76, maxCardH);
 
         CardPlacement placement = placeCard(spotlight, cardW, cardH, screenW, screenH);
         cardRect = placement.rect();
         renderCard(guiGraphics, font, step, steps, spotlight, placement.arrowSide(),
-                hintLines, hintBlockH, demoLines, demoBlockH, bodyLines, contentHeight, mouseX, mouseY);
+                demoLines, demoBlockH, bodyLines, contentHeight, mouseX, mouseY);
 
         pose.popPose();
     }
@@ -357,19 +337,11 @@ public final class WcwtOnboardingOverlay {
             return true;
         }
         if (contains(prevBtnRect, mx, my)) {
-            if (stepIndex > 0) {
-                playClick();
-                goToStep(stepIndex - 1);
-            }
+            previousStep();
             return true;
         }
         if (contains(nextBtnRect, mx, my)) {
-            playClick();
-            if (stepIndex + 1 < currentTopic.steps().size()) {
-                goToStep(stepIndex + 1);
-            } else {
-                close();
-            }
+            nextStep();
             return true;
         }
         if (showingIndex && contains(bodyRect, mx, my)) {
@@ -388,12 +360,7 @@ public final class WcwtOnboardingOverlay {
         if (!active) {
             return false;
         }
-        int delta = scrollY > 0 ? -14 : 14;
-        if (showingIndex) {
-            indexScroll = Mth.clamp(indexScroll + delta, 0, maxIndexScroll);
-        } else {
-            bodyScroll = Mth.clamp(bodyScroll + delta, 0, maxBodyScroll);
-        }
+        scroll(scrollY > 0 ? -SCROLL_STEP : SCROLL_STEP);
         return true;
     }
 
@@ -411,44 +378,45 @@ public final class WcwtOnboardingOverlay {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_PAGE_UP) {
-            if (stepIndex > 0) {
-                playClick();
-                goToStep(stepIndex - 1);
-            }
+            previousStep();
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_D
                 || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
                 || keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
-            playClick();
-            if (stepIndex + 1 < currentTopic.steps().size()) {
-                goToStep(stepIndex + 1);
-            } else {
-                close();
-            }
+            nextStep();
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_UP) {
-            if (showingIndex) {
-                indexScroll = Mth.clamp(indexScroll - 14, 0, maxIndexScroll);
-            } else {
-                bodyScroll = Mth.clamp(bodyScroll - 14, 0, maxBodyScroll);
-            }
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_DOWN) {
-            if (showingIndex) {
-                indexScroll = Mth.clamp(indexScroll + 14, 0, maxIndexScroll);
-            } else {
-                bodyScroll = Mth.clamp(bodyScroll + 14, 0, maxBodyScroll);
-            }
-            return true;
+            scroll(-SCROLL_STEP);
+        } else if (keyCode == GLFW.GLFW_KEY_DOWN) {
+            scroll(SCROLL_STEP);
         }
         return true;
     }
 
-    public boolean charTyped(char codePoint, int modifiers) {
-        return active;
+    private void scroll(int pixels) {
+        if (showingIndex) {
+            indexScroll = Mth.clamp(indexScroll + pixels, 0, maxIndexScroll);
+        } else {
+            bodyScroll = Mth.clamp(bodyScroll + pixels, 0, maxBodyScroll);
+        }
+    }
+
+    private void previousStep() {
+        if (stepIndex > 0) {
+            playClick();
+            goToStep(stepIndex - 1);
+        }
+    }
+
+    private void nextStep() {
+        playClick();
+        if (stepIndex + 1 < currentTopic.steps().size()) {
+            goToStep(stepIndex + 1);
+        } else {
+            close();
+        }
     }
 
     private void goToStep(int index) {
@@ -456,7 +424,7 @@ public final class WcwtOnboardingOverlay {
         this.stepIndex = Mth.clamp(index, 0, steps.size() - 1);
         this.showingIndex = false;
         this.bodyScroll = 0;
-        listener.onStepEnter(currentTopic, steps.get(this.stepIndex));
+        host.onStepEnter(currentTopic, steps.get(this.stepIndex));
     }
 
     private void renderBackdrop(GuiGraphics guiGraphics, @Nullable Rect2i spotlight, int screenW, int screenH) {
@@ -496,7 +464,6 @@ public final class WcwtOnboardingOverlay {
 
     private void renderCard(GuiGraphics guiGraphics, Font font, Step step, List<Step> steps,
                             @Nullable Rect2i spotlight, ArrowSide arrowSide,
-                            List<FormattedCharSequence> hintLines, int hintBlockH,
                             List<FormattedCharSequence> demoLines, int demoBlockH,
                             List<FormattedCharSequence> bodyLines, int contentHeight,
                             int mouseX, int mouseY) {
@@ -539,23 +506,7 @@ public final class WcwtOnboardingOverlay {
             renderArrow(guiGraphics, spotlight, arrowSide);
         }
 
-        // 可选状态提示条
         int contentTop = y + HEADER_HEIGHT + PAD_Y;
-        if (!showingIndex && !hintLines.isEmpty()) {
-            int hx0 = x + PAD_X;
-            int hx1 = x + w - PAD_X;
-            int hy0 = contentTop - 1;
-            int hy1 = hy0 + hintBlockH - 2;
-            guiGraphics.fill(hx0, hy0, hx1, hy1, HINT_BG);
-            drawBorder(guiGraphics, hx0, hy0, hx1, hy1, HINT_BORDER);
-            int ly = hy0 + 3;
-            for (FormattedCharSequence line : hintLines) {
-                guiGraphics.drawString(font, line, hx0 + 4, ly, HINT_TEXT, false);
-                ly += LINE_H;
-            }
-            contentTop += hintBlockH;
-        }
-
         // 实时模拟演示条（无物品/无样板也能看清操作效果）
         if (!showingIndex && !demoLines.isEmpty()) {
             int dx0 = x + PAD_X;

@@ -29,7 +29,8 @@ public final class CrystalScienceCompat {
                 ItemStack encoded = io.github.lounode.ae2cs.common.me.crafting.ResonatingPatternDetails
                         .encode(sourcePattern);
                 return encoded == null ? ItemStack.EMPTY : encoded;
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("encode a resonating pattern", e);
                 return ItemStack.EMPTY;
             }
         }

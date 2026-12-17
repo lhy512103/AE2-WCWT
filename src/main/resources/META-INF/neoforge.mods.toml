@@ -12,6 +12,10 @@ description='''${mod_description}'''
 [[mixins]]
 config="wcwt.mixins.json"
 
+# 只影响性能的注入；目标改动时跳过，不影响启动。
+[[mixins]]
+config="wcwt.optional.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"

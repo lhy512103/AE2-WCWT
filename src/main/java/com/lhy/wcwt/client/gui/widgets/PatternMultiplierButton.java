@@ -3,6 +3,7 @@ package com.lhy.wcwt.client.gui.widgets;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.ITooltip;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.pattern.PatternMultiplier;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.renderer.Rect2i;
@@ -19,40 +20,13 @@ public class PatternMultiplierButton extends Button implements ITooltip {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/wcwt/wcwt_states.png");
 
-    public enum MultiplierType {
-        SWAP("⇄", "gui.wcwt.multiplier.swap"),       // 主副切换
-        TIMES_2("×2", "gui.wcwt.multiplier.times2"), // x2
-        TIMES_3("×3", "gui.wcwt.multiplier.times3"), // x3
-        TIMES_5("×5", "gui.wcwt.multiplier.times5"), // x5
-        EQUALS_1("=1", "gui.wcwt.multiplier.equals1"), // =1
-        DIVIDE_2("÷2", "gui.wcwt.multiplier.divide2"), // /2
-        DIVIDE_3("÷3", "gui.wcwt.multiplier.divide3"), // /3
-        DIVIDE_5("÷5", "gui.wcwt.multiplier.divide5"); // /5
+    private final PatternMultiplier type;
 
-        private final String display;
-        private final String translationKey;
-
-        MultiplierType(String display, String translationKey) {
-            this.display = display;
-            this.translationKey = translationKey;
-        }
-
-        public String getDisplay() {
-            return display;
-        }
-
-        public String getTranslationKey() {
-            return translationKey;
-        }
-    }
-
-    private final MultiplierType type;
-
-    public PatternMultiplierButton(MultiplierType type, OnPress onPress) {
+    public PatternMultiplierButton(PatternMultiplier type, OnPress onPress) {
         this(type, 17, 16, onPress);
     }
 
-    public PatternMultiplierButton(MultiplierType type, int width, int height, OnPress onPress) {
+    public PatternMultiplierButton(PatternMultiplier type, int width, int height, OnPress onPress) {
         super(0, 0, width, height, Component.empty(), onPress, Button.DEFAULT_NARRATION);
         this.type = type;
     }
@@ -88,37 +62,33 @@ public class PatternMultiplierButton extends Button implements ITooltip {
 
     private void renderMiniGlyph(GuiGraphics g, int x, int y, int w, int h, boolean hovered) {
         String[] glyph = miniGlyphPattern(type);
-        int glyphH = glyph.length;
-        int glyphW = glyph[0].length();
-        int color = hovered ? 0xFFF2F6FF : 0xFFFFFFFF;
-        int shadow = 0xAA2A2E3D;
+        // Two pixels of the glyph for each one of the interface make it small and still sharp.
+        float drawX = x + (w - glyph[0].length() * 0.5F) * 0.5F;
+        float drawY = y + (h - glyph.length * 0.5F) * 0.5F;
         var pose = g.pose();
         pose.pushPose();
-        // Draw at 0.5x GUI scale inside the 6x6 inner region -> 12x12 sub-pixel canvas for razor-sharp symbols.
-        float drawX = x + (w - glyphW * 0.5F) * 0.5F;
-        float drawY = y + (h - glyphH * 0.5F) * 0.5F;
         pose.translate(drawX, drawY, 0);
         pose.scale(0.5F, 0.5F, 1.0F);
-        for (int row = 0; row < glyphH; row++) {
-            String line = glyph[row];
-            for (int col = 0; col < glyphW; col++) {
-                if (line.charAt(col) == '#') {
-                    g.fill(col + 1, row + 1, col + 2, row + 2, shadow);
-                }
-            }
-        }
-        for (int row = 0; row < glyphH; row++) {
-            String line = glyph[row];
-            for (int col = 0; col < glyphW; col++) {
-                if (line.charAt(col) == '#') {
-                    g.fill(col, row, col + 1, row + 1, color);
-                }
-            }
-        }
+        g.drawManaged(() -> {
+            fillGlyph(g, glyph, 1, 0xAA2A2E3D);
+            fillGlyph(g, glyph, 0, hovered ? 0xFFF2F6FF : 0xFFFFFFFF);
+        });
         pose.popPose();
     }
 
-    private static String[] miniGlyphPattern(MultiplierType type) {
+    private static void fillGlyph(GuiGraphics g, String[] glyph, int offset, int color) {
+        for (int row = 0; row < glyph.length; row++) {
+            for (int col = 0; col < glyph[row].length(); col++) {
+                if (glyph[row].charAt(col) == '#') {
+                    int left = col + offset;
+                    int top = row + offset;
+                    g.fill(left, top, left + 1, top + 1, color);
+                }
+            }
+        }
+    }
+
+    private static String[] miniGlyphPattern(PatternMultiplier type) {
         return switch (type) {
             case EQUALS_1 -> new String[] {
                     "......#..",
@@ -195,7 +165,7 @@ public class PatternMultiplierButton extends Button implements ITooltip {
         return visible;
     }
 
-    public MultiplierType getType() {
+    public PatternMultiplier getType() {
         return type;
     }
 }

@@ -1,15 +1,17 @@
 package com.lhy.wcwt.client.gui.panels;
 
-import org.jetbrains.annotations.Nullable;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,7 +39,7 @@ public final class ExtendedPanelLayout {
 
     public static ExtendedPanelLayout load(ResourceLocation id) {
         try {
-            Optional<net.minecraft.server.packs.resources.Resource> resource =
+            Optional<Resource> resource =
                     Minecraft.getInstance().getResourceManager().getResource(id);
             if (resource.isEmpty()) {
                 return new ExtendedPanelLayout(new JsonObject());
@@ -45,7 +47,7 @@ public final class ExtendedPanelLayout {
             try (var reader = new InputStreamReader(resource.get().open(), StandardCharsets.UTF_8)) {
                 return new ExtendedPanelLayout(JsonParser.parseReader(reader).getAsJsonObject());
             }
-        } catch (RuntimeException | java.io.IOException ignored) {
+        } catch (RuntimeException | IOException ignored) {
             return new ExtendedPanelLayout(new JsonObject());
         }
     }

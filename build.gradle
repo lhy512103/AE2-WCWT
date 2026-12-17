@@ -396,3 +396,5 @@ if (practiceRun.isPresent() || uploadRun.isPresent()) {
 tasks.named('test', Test).configure {
     useJUnitPlatform()
 }
+
+apply from: "$rootDir/gametest.gradle"

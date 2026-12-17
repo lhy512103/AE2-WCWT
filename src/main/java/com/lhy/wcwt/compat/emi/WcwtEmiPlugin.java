@@ -17,16 +17,13 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.api.widget.Widget;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.function.Consumer;
 
 @EmiEntrypoint
 public class WcwtEmiPlugin implements EmiPlugin {
@@ -49,13 +46,10 @@ public class WcwtEmiPlugin implements EmiPlugin {
                 consumer.accept(new Bounds(hint.getX(), hint.getY(), hint.getWidth(), hint.getHeight()));
             }
         });
-        registry.addDragDropHandler(WirelessComprehensiveWorkTerminalScreen.class, new CellConfigDragDropHandler());
+        registry.addDragDropHandler(WirelessComprehensiveWorkTerminalScreen.class, new GhostDropHandler());
     }
 
-    private record DropTarget(Rect2i area, Consumer<AEKey> acceptor) {
-    }
-
-    private static final class CellConfigDragDropHandler
+    private static final class GhostDropHandler
             implements EmiDragDropHandler<WirelessComprehensiveWorkTerminalScreen> {
         private static final int DROP_HIGHLIGHT_COLOR = 0x8822BB33;
 
@@ -65,9 +59,8 @@ public class WcwtEmiPlugin implements EmiPlugin {
             if (key == null) {
                 return false;
             }
-            for (var target : collectTargets(screen)) {
-                var a = target.area();
-                if (x >= a.getX() && x < a.getX() + a.getWidth() && y >= a.getY() && y < a.getY() + a.getHeight()) {
+            for (var target : screen.getGhostTargets(key)) {
+                if (target.contains(x, y)) {
                     target.acceptor().accept(key);
                     return true;
                 }
@@ -78,37 +71,14 @@ public class WcwtEmiPlugin implements EmiPlugin {
         @Override
         public void render(WirelessComprehensiveWorkTerminalScreen screen, EmiIngredient dragged, GuiGraphics draw,
                            int mouseX, int mouseY, float delta) {
-            if (toAEKey(dragged) == null) {
+            AEKey key = toAEKey(dragged);
+            if (key == null) {
                 return;
             }
-            for (var target : collectTargets(screen)) {
+            for (var target : screen.getGhostTargets(key)) {
                 var a = target.area();
                 draw.fill(a.getX(), a.getY(), a.getX() + a.getWidth(), a.getY() + a.getHeight(), DROP_HIGHLIGHT_COLOR);
             }
-        }
-
-        private static List<DropTarget> collectTargets(WirelessComprehensiveWorkTerminalScreen screen) {
-            var targets = new ArrayList<DropTarget>();
-            var adv = screen.getAdvancedCodingPanel();
-            if (adv != null && adv.isVisible()) {
-                targets.add(new DropTarget(adv.getReplaceInputArea(), adv::setReplaceInputFromKey));
-                targets.add(new DropTarget(adv.getReplaceOutputArea(), adv::setReplaceOutputFromKey));
-                int total = adv.getCellConfigRows() * adv.getCellConfigCols();
-                int first = adv.getCellConfigScroll() * adv.getCellConfigCols();
-                for (int i = 0; i < total; i++) {
-                    int idx = first + i;
-                    targets.add(new DropTarget(adv.getCellConfigSlotArea(idx),
-                            k -> adv.setCellConfigSlotFromKey(idx, k)));
-                }
-            }
-            var drivePanel = screen.getDrivePanel();
-            if (drivePanel != null && drivePanel.isDrawerInteractive()) {
-                for (var drop : drivePanel.getConfigDropTargets()) {
-                    int idx = drop.slotIndex();
-                    targets.add(new DropTarget(drop.area(), k -> drivePanel.setConfigSlotFromKey(idx, k)));
-                }
-            }
-            return targets;
         }
 
         @Nullable

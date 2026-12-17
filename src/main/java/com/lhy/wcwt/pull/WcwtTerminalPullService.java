@@ -32,6 +32,7 @@ import appeng.menu.me.common.MEStorageMenu;
 import appeng.menu.me.crafting.CraftConfirmMenu;
 import appeng.util.prioritylist.IPartitionList;
 
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.helpers.WirelessComprehensiveWorkTerminalMenuHost;
 import com.lhy.wcwt.network.WcwtPacketThrottle;
@@ -83,14 +84,14 @@ public final class WcwtTerminalPullService {
                 : null;
         var playerInventory = menu.getPlayerInventory();
 
-        var targetMode = WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode
+        var targetMode = ManualWorkspaceMode
                 .fromOrdinal(payload.manualWorkspaceMode());
-        if (targetMode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+        if (targetMode == ManualWorkspaceMode.CRAFTING) {
             menu.rememberManualCraftingAlternatives(requestedIngredients);
         }
-        if (targetMode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+        if (targetMode == ManualWorkspaceMode.CRAFTING) {
             menu.moveManualWorkspaceToNetwork(targetMode);
-        } else if (targetMode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+        } else if (targetMode == ManualWorkspaceMode.STONECUTTER) {
             InternalInventory stonecutterInv = getPullTargetInventory(menu, targetMode);
             if (stonecutterInv != null && !stonecutterInv.getStackInSlot(0).isEmpty()
                     && !requestedIngredients.isEmpty()) {
@@ -197,7 +198,7 @@ public final class WcwtTerminalPullService {
 
     @Nullable
     private static InternalInventory getPullTargetInventory(WirelessComprehensiveWorkTerminalMenu menu,
-            WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
+            ManualWorkspaceMode mode) {
         return switch (mode) {
             case CRAFTING -> menu.getCraftingMatrix();
             case SMITHING -> menu.getMenuHost() == null ? null
@@ -224,9 +225,9 @@ public final class WcwtTerminalPullService {
     }
 
     private static int getMaxTransferSetsForTarget(
-            WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode targetMode,
+            ManualWorkspaceMode targetMode,
             List<RequestedIngredient> requestedIngredients) {
-        if (targetMode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+        if (targetMode == ManualWorkspaceMode.CRAFTING) {
             return 64;
         }
 
@@ -271,9 +272,9 @@ public final class WcwtTerminalPullService {
         return sanitized;
     }
 
-    private static int resolveRequestedSlot(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode targetMode,
+    private static int resolveRequestedSlot(ManualWorkspaceMode targetMode,
             int ingredientIndex, RequestedIngredient requested) {
-        if (targetMode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING && requested.slotIndex() >= 0) {
+        if (targetMode == ManualWorkspaceMode.CRAFTING && requested.slotIndex() >= 0) {
             return requested.slotIndex();
         }
         return ingredientIndex;
@@ -294,7 +295,7 @@ public final class WcwtTerminalPullService {
     private static int computeMaxTransferSets(MEStorageMenu menu, KeyCounter availableSnapshot, @Nullable IPartitionList filter,
             @Nullable ICraftingService craftingService, boolean craftMissing, List<RequestedIngredient> requestedIngredients,
             List<ItemStack> playerInventorySnapshot, List<ItemStack> craftingGridSnapshot,
-            WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode targetMode) {
+            ManualWorkspaceMode targetMode) {
         Map<AEItemKey, Long> availableByKey = new LinkedHashMap<>();
 
         for (int i = 0; i < playerInventorySnapshot.size(); i++) {

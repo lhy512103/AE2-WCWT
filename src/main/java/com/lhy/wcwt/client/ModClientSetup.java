@@ -74,7 +74,7 @@ public class ModClientSetup {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenMousePressedPre(ScreenEvent.MouseButtonPressed.Pre event) {
         if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen
-                && screen.handleOnboardingMouseClickPre(event.getMouseX(), event.getMouseY(), event.getButton())) {
+                && screen.guideClicked(event.getMouseX(), event.getMouseY(), event.getButton())) {
             event.setCanceled(true);
         }
     }
@@ -90,7 +90,7 @@ public class ModClientSetup {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenMouseScrolledPre(ScreenEvent.MouseScrolled.Pre event) {
         if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen
-                && screen.handleOnboardingMouseScrollPre(event.getMouseX(), event.getMouseY(), event.getScrollDeltaY())) {
+                && screen.guide().scrolled(event.getMouseX(), event.getMouseY(), event.getScrollDeltaY())) {
             event.setCanceled(true);
         }
     }
@@ -102,7 +102,7 @@ public class ModClientSetup {
                     GLFW.GLFW_MOUSE_BUTTON_LEFT);
             WcwtPracticeClient.renderOverlay(event.getScreen(), event.getGuiGraphics());
         } else if (event.getScreen() instanceof WirelessComprehensiveWorkTerminalScreen screen) {
-            screen.renderOnboardingOverlayPost(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
+            screen.guide().render(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
         }
     }
 
@@ -113,6 +113,9 @@ public class ModClientSetup {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        // The next server only sends restock amounts when a terminal asks for them.
+        WcwtRestockState.update(false, java.util.Map.of());
+        WcwtFavorites.unload();
         WcwtPracticeClient.clear();
     }
 
@@ -126,7 +129,7 @@ public class ModClientSetup {
         if (screen == null) {
             return;
         }
-        if (screen.handleOnboardingKeyPressPre(event.getKeyCode(), event.getScanCode(), event.getModifiers())) {
+        if (screen.guide().keyPressed(event.getKeyCode(), event.getScanCode(), event.getModifiers())) {
             event.setCanceled(true);
             return;
         }

@@ -21,24 +21,24 @@ public class WcwtMagnetScreen extends AEBaseScreen<WcwtMagnetMenu> {
                 Icon.YES) {
             @Override
             protected Icon getIcon() {
-                return icon(menu.getWcwtHost().getMagnetPickupMode());
+                return icon(menu.getWcwtHost().getPickupFilter().mode());
             }
 
             @Override
             public Component getMessage() {
-                return TextConstants.getPickupMode(menu.getWcwtHost().getMagnetPickupMode());
+                return TextConstants.getPickupMode(menu.getWcwtHost().getPickupFilter().mode());
             }
         });
         widgets.add("insert_mode", new IconButton(button -> menu.handleTopAction(TopActionPacket.Action.TOGGLE_INSERT_MODE),
                 Icon.YES) {
             @Override
             protected Icon getIcon() {
-                return icon(menu.getWcwtHost().getMagnetInsertMode());
+                return icon(menu.getWcwtHost().getInsertFilter().mode());
             }
 
             @Override
             public Component getMessage() {
-                return TextConstants.getInsertMode(menu.getWcwtHost().getMagnetInsertMode());
+                return TextConstants.getInsertMode(menu.getWcwtHost().getInsertFilter().mode());
             }
         });
         widgets.add("copy_up", new IconButton(button -> menu.handleTopAction(TopActionPacket.Action.COPY_UP), Icon.UP)

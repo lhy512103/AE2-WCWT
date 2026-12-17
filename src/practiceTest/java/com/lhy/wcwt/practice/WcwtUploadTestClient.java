@@ -146,7 +146,7 @@ public final class WcwtUploadTestClient {
                 require(captured != null && !captured.isBlank(), "Recipe transfer did not capture a search term");
                 require(search(terminal).getValue().equals(early ? captured : ""),
                         "Provider Search after transfer is " + search(terminal).getValue() + " with early fill " + early);
-                clickWidget(mc, terminal, "encodePatternButton");
+                clickWidget(mc, field(encoding(terminal), "encodeButton"));
                 require(!search(terminal).getValue().isBlank(), "Encoding did not fill Provider Search");
                 next();
             }
@@ -160,7 +160,7 @@ public final class WcwtUploadTestClient {
                 if (!hasPattern && ticks - phaseStart <= 40) return;
                 if (!hasPattern) failures.add("Provider did not receive " + expected);
                 if (phase == 6) {
-                    clickWidget(mc, terminal, "wirelessTerminalSettingsButton");
+                    clickWidget(mc, field(terminal, "settingsButton"));
                     next();
                 } else if (failures.isEmpty()) {
                     next();
@@ -184,7 +184,7 @@ public final class WcwtUploadTestClient {
             }
             case 8 -> {
                 if (terminal == null) return;
-                clickWidget(mc, terminal, "wirelessTerminalSettingsButton");
+                clickWidget(mc, field(terminal, "settingsButton"));
                 next();
             }
             case 14 -> {
@@ -217,16 +217,12 @@ public final class WcwtUploadTestClient {
         click(mc, back.getX() + 7, back.getY() + 7);
     }
 
-    @SuppressWarnings("unchecked")
-    private static List<PatternProviderListPacket.Entry> providers(WirelessComprehensiveWorkTerminalScreen screen)
-            throws ReflectiveOperationException {
-        var field = screen.getClass().getDeclaredField("patternProviders");
-        field.setAccessible(true);
-        return (List<PatternProviderListPacket.Entry>) field.get(screen);
+    private static List<PatternProviderListPacket.Entry> providers(WirelessComprehensiveWorkTerminalScreen screen) {
+        return screen.getMenu().getClientPatternProviders();
     }
 
     private static EditBox search(WirelessComprehensiveWorkTerminalScreen screen) throws Exception {
-        return (EditBox) field(screen, "patternManageSearchField");
+        return WcwtPracticeClientTest.toolbarField(screen, "searchField");
     }
 
     private static void require(boolean condition, String message) {

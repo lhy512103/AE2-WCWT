@@ -1,0 +1,91 @@
+// In-game regression tests and benchmarks. The test mod never ships: it is its own source set and mod id,
+// and only the runs below load it.
+//
+//   ./gradlew runGameTest        AE2 and AE2WTLib only. Also proves every optional integration is really optional.
+//   ./gradlew runGameTestFull    Every integration mod of the development environment.
+//   ./gradlew runBenchmark       Prints server-side timings for a large network; not part of any check.
+//   ./gradlew runClientBenchmark Opens a real client window, prints render timings and saves screenshots of every panel.
+
+configurations {
+    // Only what neoforge.mods.toml marks as required.
+    gametestMods
+}
+
+dependencies {
+    gametestMods "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    gametestMods "org.appliedenergistics:guideme:21.1.16"
+    gametestMods "de.mari_023:ae2wtlib:${ae2wtlib_version}"
+}
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.gametest)
+
+sourceSets {
+    gametest {
+        runtimeClasspath += sourceSets.main.output + configurations.gametestMods
+    }
+    gametestFull {
+        runtimeClasspath = sourceSets.gametest.runtimeClasspath + sourceSets.main.runtimeClasspath
+    }
+}
+
+neoForge {
+    mods {
+        wcwt_gametest {
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        // The test mod is opt-in; the ordinary runs keep loading the release mod only.
+        [client, clientEMI, server].each { it.loadedMods = [mods.named(mod_id).get()] }
+
+        gameTest {
+            type = "gameTestServer"
+            gameDirectory = file('run/gametest')
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods.named(mod_id).get(), mods.named('wcwt_gametest').get()]
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'wcwt_gametest'
+        }
+        gameTestFull {
+            type = "gameTestServer"
+            gameDirectory = file('run/gametestFull')
+            sourceSet = sourceSets.gametestFull
+            loadedMods = [mods.named(mod_id).get(), mods.named('wcwt_gametest').get()]
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'wcwt_gametest'
+        }
+        benchmark {
+            type = "gameTestServer"
+            gameDirectory = file('run/benchmark')
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods.named(mod_id).get(), mods.named('wcwt_gametest').get()]
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'wcwt_benchmark'
+            systemProperty 'wcwt.benchmark', 'true'
+        }
+        // -PclientMods=full adds every integration mod of the ordinary client run.
+        clientBenchmark {
+            client()
+            gameDirectory = file('run/clientBenchmark')
+            sourceSet = project.findProperty('clientMods') == 'full' ? sourceSets.gametestFull : sourceSets.gametest
+            loadedMods = [mods.named(mod_id).get(), mods.named('wcwt_gametest').get()]
+            systemProperty 'wcwt.clientBenchmark', 'true'
+            systemProperty 'wcwt.clientBenchmark.onlyClicks', project.hasProperty('onlyClicks').toString()
+            programArguments.addAll('--width', '1280', '--height', '720', '--username', 'Benchmark')
+        }
+        // Add -Pjfr=/path/to/out.jfr to record a Flight Recorder profile.
+        if (project.hasProperty('jfr')) {
+            [benchmark, clientBenchmark].each {
+                it.jvmArgument "-XX:StartFlightRecording=settings=profile,filename=${project.property('jfr')}"
+            }
+        }
+    }
+}
+
+['prepareGameTestRun', 'prepareGameTestFullRun', 'prepareBenchmarkRun',
+ 'prepareClientBenchmarkRun'].each { name ->
+    tasks.named(name).configure { dependsOn('sanitizeNeoEcoJar') }
+}

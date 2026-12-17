@@ -1,5 +1,105 @@
 # Changelog
 
+## v1.5.0
+
+### English
+
+1. Optimized: The terminal compares the network inventory only when it has been rescanned, which removes most of the server time an open terminal costs on large networks.
+2. Optimized: The terminal draws the items and amounts of the network slots together, which more than halves the draw calls of the terminal.
+3. Optimized: The drive panel draws its list layer by layer and reads the state of each storage cell once per tick instead of several times per frame.
+4. Fixed: Inventory Profiles Next no longer takes most of the render time of the terminal.
+5. Optimized: The drive panel only sends the storage cells that changed instead of the contents of all drives.
+6. Fixed: Drives can no longer be operated through the terminal without an installed Drive Card.
+7. Optimized: Only changed pattern providers are synchronized instead of the whole list, and open provider slots no longer search the network every tick.
+8. Fixed: Programmed circuits of GregTechCEu Modern recipes were missing from patterns encoded through JEI or EMI.
+9. Added: Client options choose whether inputs that GregTechCEu Modern machines do not consume, and their programmed circuits, are encoded.
+10. Fixed: Failures of integrations with other mods were hidden, and are now logged once with their cause.
+11. Fixed: A pattern could end up both uploaded and in the terminal if an integration failed after the upload.
+12. Fixed: Items in Curios slots could be lost in the practice room or carried out of it.
+13. Fixed: The practice room can no longer be entered during a fight or rebuilt without a pause, and does not heal the player.
+14. Fixed: The server now checks that the terminal has the upgrade card for an extended panel before it opens the panel.
+15. Fixed: Manual crafting with substitution lost containers such as empty bottles in recipes smaller than 3x3.
+16. Optimized: Storage updates only move the changed entries of the item list instead of filtering and sorting all of it.
+17. Optimized: Recipe previews in JEI and EMI share one index of the stored items and no longer search the whole network.
+18. Fixed: Editing the encoding area or the magnet filters could also change copies of the same terminal, and was not synced to the client.
+19. Optimized: Transferring a recipe saves the encoding area once instead of once per slot, and unchanged restock amounts are no longer sent.
+20. Fixed: Multiplying, swapping, replacing or converting a stack of encoded patterns left only a single pattern.
+21. Fixed: Favorites of mods that are missing in one world were deleted for all worlds as soon as another favorite changed.
+22. Optimized: The manual workspace only recalculates the workstation that is open.
+23. Optimized: Split pattern encoding, uploading, stored patterns and the cell workbench out of the terminal menu, and compute the pattern preview again only when the ingredients change.
+24. Fixed: Changing the filter of a storage cell that was already in the terminal was lost the first time after opening the terminal.
+25. Fixed: A terminal in the offhand could be taken out of its own offhand slot while open, which could corrupt empty slots in the whole game until a restart.
+26. Optimized: Split equipment slots, the toolkit, the cell workbench data, the magnet filters and the quantum connection out of the menu and its host.
+27. Removed: The perf, frameSync, slotHit, repo and providerUi debug switches.
+28. Optimized: The settings page, the amount page and the view cells of the terminal screen are classes of their own.
+29. Optimized: The pattern provider list and the toolkit of the terminal screen are classes of their own.
+30. Fixed: The search mode button of the pattern provider list was a black square without ExtendedAE, and now has its own icon and texts.
+31. Fixed: The button that shows or hides provider slots had no readable tooltip.
+32. Fixed: After encoding a pattern the provider list could be filtered by a different text than the one in Provider Search.
+33. Fixed: The provider list and the toolkit in its place shared one scroll position.
+34. Optimized: The small multiplier buttons are drawn in one step, which halves the draw calls in processing mode.
+35. Optimized: The manual workspace, the pattern cache and the encoding area of the terminal screen are classes of their own.
+36. Optimized: The extended panels, the guide, the type filters and the item list of the terminal screen are classes of their own.
+37. Fixed: Clicking an extension button or a free area of an extended panel dropped the item on the cursor.
+38. Fixed: One click on the result of the smithing table, the anvil or the stonecutter in the manual workspace crafted twice.
+39. Fixed: Right-clicking a setting button or the terminal switch button went forward instead of back to the previous option.
+40. Fixed: Clicking the inventory closed the cell editor of the drive panel, so upgrade cards could not be inserted there.
+41. Fixed: Releasing the dragged scrollbar of the cell editor over a filter slot cleared that slot.
+42. Optimized: Pattern directions and cell filters in the advanced coding panel are drawn in batches.
+43. Added: All buttons of the extended panels show a tooltip, including the one that closes a panel.
+44. Optimized: Dragging an ingredient from JEI or EMI only highlights the cell filter slots that accept it.
+45. Fixed: Ignoring components could not be switched off again for an item of an overload pattern of AE2 Lightning Tech.
+46. Updated: Client and server both need v1.5.0 because the synchronization changed, and an older version on one side is now refused when connecting instead of failing in the terminal.
+
+### 中文
+
+1. 优化：终端仓库同步，库存未变时不再逐 tick 整库复制与比对。
+2. 优化：网络物品区合批绘制，绘制调用减少一半以上。
+3. 优化：驱动器面板分层合批绘制，存储元件状态每刻只读取一次。
+4. 修复：安装 Inventory Profiles Next 时终端帧耗时大幅升高。
+5. 优化：驱动器面板只同步有变化的存储元件，不再重发全部驱动器内容。
+6. 修复：未安装驱动器卡时仍可通过终端操作驱动器。
+7. 优化：样板供应器列表只同步有变化的供应器，供应器槽不再逐刻搜索整个网络。
+8. 修复：通过 JEI 或 EMI 编码 GregTechCEu Modern 配方时丢失编程电路。
+9. 新增：可在客户端配置中选择是否编码 GregTechCEu Modern 配方的不消耗输入与编程电路。
+10. 修复：与其他模组的联动出错时没有任何日志，现在会记录一次原因。
+11. 修复：上传后联动出错时，样板可能既已上传又留在终端内。
+12. 修复：练习室中 Curios 饰品栏物品可能丢失或被带出。
+13. 修复：战斗中可进入练习室脱战、练习室可被无间隔重建、离开后生命值被回满。
+14. 修复：未安装对应升级卡时，服务端仍会打开扩展面板。
+15. 修复：开启替代后手动合成小于 3x3 的配方时，空瓶等返还物品会丢失。
+16. 优化：仓库更新时只移动物品列表中变动的条目，不再整表过滤和排序。
+17. 优化：JEI 与 EMI 的配方预览共用一份库存索引，不再逐个遍历全网物品。
+18. 修复：编辑编码区或磁力过滤器会改到同一终端的副本，且不会同步到客户端。
+19. 优化：填入配方时编码区只保存一次，补货数量未变化时不再重复发送。
+20. 修复：对叠放的已编码样板进行倍增、换位、替换或转换后只剩一张。
+21. 修复：某个世界缺少对应模组时，改动任一收藏会永久删除这些模组的收藏。
+22. 优化：手动工作区只重新计算当前打开的工作台。
+23. 优化：样板编码、上传、已存样板和元件工作台独立成类，原料变化时才重算样板预览。
+24. 修复：打开终端后首次修改已放入元件的过滤设置会丢失。
+25. 修复：终端在副手时可从自身界面取出，可能导致整个游戏的空槽数据损坏直到重启。
+26. 优化：装备槽、工具包、元件工作台数据、磁力过滤和量子连接独立成类。
+27. 移除：perf、frameSync、slotHit、repo、providerUi 调试开关。
+28. 优化：界面的设置页、数量页和显示元件拆成独立的类。
+29. 优化：样板供应器列表和工具包界面拆成独立的类。
+30. 修复：没有安装 ExtendedAE 时，样板供应器列表的搜索模式按钮是黑块，现在有自己的图标和文字。
+31. 修复：显示或隐藏供应器槽位的按钮没有可读的提示文字。
+32. 修复：编码样板后，供应器列表的筛选词可能和供应器搜索框里的文字不一致。
+33. 修复：供应器列表和显示在同一位置的工具包共用一个滚动位置。
+34. 优化：小号倍率按钮一次绘制完成，处理样板模式的绘制调用减少一半。
+35. 优化：手动工作区、样板缓存和编码区界面拆成独立的类。
+36. 优化：终端界面的扩展面板、新手引导、类型筛选和物品列表独立成类。
+37. 修复：点击扩展按钮或扩展面板空白处时，光标上的物品会被丢出。
+38. 修复：手动工作区中锻造台、铁砧和切石机的成品点一次会制作两次。
+39. 修复：右键点击设置按钮或终端切换按钮时不会切回上一个选项。
+40. 修复：驱动器面板编辑存储元件时点击背包会关闭编辑区，导致升级卡无法放入。
+41. 修复：拖动元件编辑区滚动条后在配置格上松开，会清空该格配置。
+42. 优化：高级编码面板的样板方向和元件配置合批绘制。
+43. 新增：扩展面板的全部按钮显示提示文字，包括返回按钮。
+44. 优化：从 JEI 或 EMI 拖动材料时，只高亮可接受该材料的元件配置格。
+45. 修复：AE2 Lightning Tech 过载样板的忽略组件开启后无法关闭。
+46. 更新：同步格式有变，客户端和服务端都需要 v1.5.0，版本不一致时在连接阶段就会提示。
+
 ## v1.4.1
 
 ### English

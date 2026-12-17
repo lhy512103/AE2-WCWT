@@ -21,6 +21,8 @@ public final class WcwtClientConfig {
     public static final ModConfigSpec.BooleanValue AUTO_FILL_PATTERN_PROVIDER_SEARCH_ON_RECIPE_TRANSFER;
     public static final ModConfigSpec.BooleanValue FILL_SEARCH_HOTKEY_SYNC_PATTERN_MANAGEMENT;
     public static final ModConfigSpec.BooleanValue ENABLE_RECIPE_PULL_TRANSFER;
+    public static final ModConfigSpec.BooleanValue FILTER_GTCEU_NON_CONSUMABLE_PATTERN_INPUTS;
+    public static final ModConfigSpec.BooleanValue KEEP_GTCEU_PROGRAMMED_CIRCUIT_WHEN_FILTERING_NON_CONSUMABLES;
     public static final ModConfigSpec.BooleanValue AUTO_SWITCH_MANUAL_WORKSPACE_ON_RECIPE_TRANSFER;
     public static final ModConfigSpec.BooleanValue PATTERN_MANAGEMENT_SHIFT_QUICK;
     public static final ModConfigSpec.BooleanValue PATTERN_MANAGEMENT_SEARCH_HIGHLIGHT;
@@ -58,6 +60,14 @@ public final class WcwtClientConfig {
                 .comment("If false: disable WCWT JEI/EMI recipe pull and encoding transfer handling, including preview highlights.")
                 .translation("wcwt.config.enableRecipePullTransfer")
                 .define("enableRecipePullTransfer", true);
+        FILTER_GTCEU_NON_CONSUMABLE_PATTERN_INPUTS = BUILDER
+                .comment("If true: GTCEu inputs that are not consumed, such as molds and lenses, are left out when JEI/EMI transfers processing recipes into the pattern encoding area.")
+                .translation("wcwt.config.filterGtceuNonConsumablePatternInputs")
+                .define("filterGtceuNonConsumablePatternInputs", true);
+        KEEP_GTCEU_PROGRAMMED_CIRCUIT_WHEN_FILTERING_NON_CONSUMABLES = BUILDER
+                .comment("If true: programmed circuits are still encoded when GTCEu inputs that are not consumed are left out.")
+                .translation("wcwt.config.keepGtceuProgrammedCircuitWhenFilteringNonConsumables")
+                .define("keepGtceuProgrammedCircuitWhenFilteringNonConsumables", true);
         AUTO_SWITCH_MANUAL_WORKSPACE_ON_RECIPE_TRANSFER = BUILDER
                 .comment("If true: JEI/EMI recipe transfers switch the manual workspace to crafting or smithing when the recipe type is known.")
                 .translation("wcwt.config.autoSwitchManualWorkspaceOnRecipeTransfer")
@@ -154,6 +164,14 @@ public final class WcwtClientConfig {
 
     public static boolean enableRecipePullTransfer() {
         return ENABLE_RECIPE_PULL_TRANSFER.get();
+    }
+
+    public static boolean filterGtceuNonConsumablePatternInputs() {
+        return FILTER_GTCEU_NON_CONSUMABLE_PATTERN_INPUTS.get();
+    }
+
+    public static boolean keepGtceuProgrammedCircuitWhenFilteringNonConsumables() {
+        return KEEP_GTCEU_PROGRAMMED_CIRCUIT_WHEN_FILTERING_NON_CONSUMABLES.get();
     }
 
     public static boolean patternMultiplierApplyToEditorProcessing() {

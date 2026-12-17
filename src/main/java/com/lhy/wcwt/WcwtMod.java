@@ -64,6 +64,10 @@ public class WcwtMod {
             Registries.CREATIVE_MODE_TAB,
             ResourceLocation.fromNamespaceAndPath("ae2wtlib", "main"));
 
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }
+
     public WcwtMod(IEventBus modEventBus, ModContainer modContainer) {
         WcwtSlotSemantics.init();
         ModComponents.DATA_COMPONENTS.register(modEventBus);

@@ -1,7 +1,6 @@
 package com.lhy.wcwt.helpers;
 
 import appeng.api.crafting.PatternDetailsHelper;
-import com.lhy.wcwt.config.WcwtServerConfig;
 import net.minecraft.world.item.ItemStack;
 
 /** Common validation for every toolkit slot. */
@@ -24,13 +23,4 @@ public final class ToolkitItemRules {
         return isBaseToolkitCandidate(stack);
     }
 
-    /** Returns every slot in visual order. */
-    public static int[] insertionIndexOrder(ItemStack ignored) {
-        int totalSlots = Math.max(WcwtServerConfig.MIN_TOOLKIT_SLOTS, WcwtServerConfig.toolkitSlotCount());
-        int[] result = new int[totalSlots];
-        for (int i = 0; i < totalSlots; i++) {
-            result[i] = i;
-        }
-        return result;
-    }
 }

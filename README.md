@@ -232,9 +232,6 @@ All default to off:
 | `-Dwcwt.debug.advanced=true` | Advanced-coding tracing |
 | `-Dwcwt.debug.magnet=true` | Magnet/restock tracing |
 | `-Dwcwt.debug.toolkit=true` | Toolkit hotkey tracing |
-| `-Dwcwt.debug.perf=true` | Slow menu/screen tick warnings |
-| `-Dwcwt.debug.frameSync=true` | Per-frame sync counters |
-| `-Dwcwt.debug.slotHit=true` | Pattern-management hitboxes |
 
 ## Build
 
@@ -390,7 +387,7 @@ Shift 快取/快放是客户端选项。服务端 `maxSyncedSlotsPerProvider`（
 
 ## 调试开关
 
-默认全部关闭。反射排查用 `-Dwcwt.debug.reflect=true`；其它还有 `patternUpload` / `encode` / `advanced` / `magnet` / `toolkit` / `perf` / `frameSync` / `slotHit`。
+默认全部关闭。反射排查用 `-Dwcwt.debug.reflect=true`；其它还有 `patternUpload` / `encode` / `advanced` / `magnet` / `toolkit`。
 
 ## 构建
 

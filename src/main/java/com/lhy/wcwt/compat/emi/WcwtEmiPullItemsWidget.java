@@ -10,6 +10,7 @@ import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
 import com.lhy.wcwt.compat.Ae2HelpersCompat;
 import com.lhy.wcwt.compat.WcwtManualWorkspaceRecipeSwitch;
 import com.lhy.wcwt.compat.WcwtPullItemsSupport;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket;
 import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket.RequestedIngredient;
@@ -143,7 +144,7 @@ final class WcwtEmiPullItemsWidget extends Widget {
         WcwtManualWorkspaceRecipeSwitch.switchForTransfer(menu, mode);
         List<RequestedIngredient> requested = WcwtEmiRecipeHandler.collectRequestedIngredients(menu, recipe);
         if (mode == EncodingMode.PROCESSING
-                && menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+                && menu.getManualWorkspaceMode() == ManualWorkspaceMode.CRAFTING) {
             requested = WcwtEmiRecipeHandler.mergeProcessingIngredients(requested);
         }
         if (requested.isEmpty()) {
@@ -154,7 +155,7 @@ final class WcwtEmiPullItemsWidget extends Widget {
         boolean craftMissing = Screen.hasControlDown();
         PacketDistributor.sendToServer(new WcwtPullRecipeInputsPacket(maxTransfer, craftMissing,
                 requested, menu.getManualWorkspaceMode().ordinal()));
-        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+        if (menu.getManualWorkspaceMode() == ManualWorkspaceMode.STONECUTTER) {
             var firstInput = requested.isEmpty() || requested.getFirst().alternatives().isEmpty()
                     ? net.minecraft.world.item.ItemStack.EMPTY
                     : requested.getFirst().alternatives().getFirst();

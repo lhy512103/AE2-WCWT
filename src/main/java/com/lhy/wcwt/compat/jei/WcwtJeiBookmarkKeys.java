@@ -1,5 +1,6 @@
 package com.lhy.wcwt.compat.jei;
 
+import com.lhy.wcwt.compat.CompatErrors;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
@@ -42,7 +43,8 @@ public final class WcwtJeiBookmarkKeys {
         try {
             var overlay = runtime.getIngredientListOverlay();
             return overlay != null && overlay.hasKeyboardFocus();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("check whether the JEI search is focused", e);
             return false;
         }
     }
@@ -77,7 +79,8 @@ public final class WcwtJeiBookmarkKeys {
                     .getIngredientHelper(ingredient.getType())
                     .getDisplayName(ingredient.getIngredient());
             return name == null || name.isBlank() ? null : name;
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the name of a JEI ingredient", e);
             return null;
         }
     }

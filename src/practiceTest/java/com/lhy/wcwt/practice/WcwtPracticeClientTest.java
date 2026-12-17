@@ -225,7 +225,7 @@ public final class WcwtPracticeClientTest {
             }
             case 5 -> {
                 if (terminal != null && state.step() == WcwtPracticeStep.FILL_INPUT) {
-                    clickWidget(mc, terminal, "tabProcessing");
+                    clickTab(mc, terminal, "PROCESSING");
                     advance();
                 }
             }
@@ -246,13 +246,13 @@ public final class WcwtPracticeClientTest {
                     var blank = terminal.getMenu().getSlots(SlotSemantics.BLANK_PATTERN).getFirst();
                     clickSlot(mc, terminal, playerSlot(mc, terminal, 3));
                     clickSlot(mc, terminal, blank);
-                    clickWidget(mc, terminal, "encodePatternButton");
+                    clickWidget(mc, field(encoding(terminal), "encodeButton"));
                     advance();
                 }
             }
             case 9 -> {
                 if (terminal != null && state.step() == WcwtPracticeStep.UPLOAD_MANUAL) {
-                    clickRect(mc, (net.minecraft.client.renderer.Rect2i) call(terminal, "practiceUploadTarget"));
+                    clickRect(mc, (net.minecraft.client.renderer.Rect2i) call(field(terminal, "practiceHints"), "uploadTarget"));
                     advance();
                 }
             }
@@ -260,7 +260,7 @@ public final class WcwtPracticeClientTest {
                 if (BASIC && state.step() == WcwtPracticeStep.FINISHED_BASIC) {
                     phase = 20;
                 } else if (!BASIC && terminal != null && state.step() == WcwtPracticeStep.ENABLE_UPLOAD) {
-                    clickManagement(mc, terminal, "patternManagementAutoUploadButton");
+                    clickToolbar(mc, terminal, "AUTO_UPLOAD");
                     advance();
                 }
             }
@@ -326,7 +326,7 @@ public final class WcwtPracticeClientTest {
                 var needed = phase == 13 ? WcwtPracticeStep.ENCODE_IRON : WcwtPracticeStep.ENCODE_GOLD;
                 if (terminal != null && state.step() == needed && providerNames(terminal).contains(state.target())) {
                     check(search(terminal).equals(WcwtPractice.SMELTING_KEY), "Recipe transfer did not fill Provider Search");
-                    clickWidget(mc, terminal, "encodePatternButton");
+                    clickWidget(mc, field(encoding(terminal), "encodeButton"));
                     advance();
                 }
             }
@@ -334,13 +334,13 @@ public final class WcwtPracticeClientTest {
                 if (terminal != null && state.step() == WcwtPracticeStep.SAVE_MAPPING
                         && providerNames(terminal).isEmpty()) {
                     check(search(terminal).equals(WcwtPractice.SMELTING_KEY), "Missing mapping did not retain the source key");
-                    var field = (EditBox) field(terminal, "patternManageMappingField");
+                    var field = toolbarField(terminal, "mappingField");
                     click(mc, field.getX() + 4, field.getY() + 4);
                     for (char character : WcwtPractice.SECOND_PROVIDER.toCharArray()) {
                         terminal.charTyped(character, 0);
                     }
                     check(field.getValue().equals(WcwtPractice.SECOND_PROVIDER), "Could not type in Mapping Edit");
-                    clickManagement(mc, terminal, "patternManagementAddButton");
+                    clickToolbar(mc, terminal, "ADD_MAPPING");
                     advance();
                 }
             }
@@ -362,7 +362,7 @@ public final class WcwtPracticeClientTest {
                         furnace.setItem(0, new ItemStack(Items.RAW_COPPER, 4));
                         return outputs;
                     });
-                    clickWidget(mc, terminal, "onboardingGuideButton");
+                    clickWidget(mc, field(terminal, "guideButton"));
                     advance();
                 }
             }
@@ -443,7 +443,7 @@ public final class WcwtPracticeClientTest {
             case 34 -> {
                 if (terminal != null && providerSlotCheck.isDone()) {
                     providerSlotCheck.join();
-                    clickWidget(mc, terminal, "onboardingGuideButton");
+                    clickWidget(mc, field(terminal, "guideButton"));
                     phase = 24;
                     lastAction = tick;
                 }
@@ -460,7 +460,7 @@ public final class WcwtPracticeClientTest {
                         check(providerNames(terminal).stream().noneMatch(WcwtPractice.SECOND_PROVIDER::equals),
                                 "Renamed provider survived re-entry");
                         check(mc.player.getInventory().getItem(3).getCount() == 16, "Re-entry did not restock blank patterns");
-                        clickWidget(mc, terminal, "onboardingGuideButton");
+                        clickWidget(mc, field(terminal, "guideButton"));
                         advance();
                     } else if (mc.screen == null) {
                         mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
@@ -486,7 +486,7 @@ public final class WcwtPracticeClientTest {
                 } else if (terminal != null && state.step() == expected && overlay.focusBounds(terminal) != null) {
                     if (BASIC) {
                         if (terminal.getMenu().getPatternEncodingMode() != appeng.parts.encoding.EncodingMode.PROCESSING) {
-                            clickWidget(mc, terminal, "tabProcessing");
+                            clickTab(mc, terminal, "PROCESSING");
                         } else {
                             var ghost = terminal.getMenu().getSlots(WcwtSlotSemantics.WCWT_PATTERN_PROCESSING_INPUTS).getFirst();
                             var slot = terminal.getMenu().getCarried().isEmpty() || ghost.getItem().is(Items.RAW_COPPER)
@@ -616,11 +616,11 @@ public final class WcwtPracticeClientTest {
     }
 
     private static List<String> providerNames(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
-        var rows = (List<?>) field(terminal, "patternManagementRows");
+        var rows = (List<?>) call(field(field(terminal, "providers"), "rows"), "rows");
         var result = new java.util.ArrayList<String>();
         for (Object row : rows) {
-            if (row.getClass().getSimpleName().equals("PatternManagementHeaderRow")) {
-                var entry = (com.lhy.wcwt.network.PatternProviderListPacket.Entry) call(row, "firstEntry");
+            if (row.getClass().getSimpleName().equals("GroupRow")) {
+                var entry = (com.lhy.wcwt.network.PatternProviderListPacket.Entry) call(row, "provider");
                 result.add(entry.group().name().getString());
             }
         }
@@ -628,7 +628,15 @@ public final class WcwtPracticeClientTest {
     }
 
     private static String search(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
-        return ((EditBox) field(terminal, "patternManageSearchField")).getValue();
+        return toolbarField(terminal, "searchField").getValue();
+    }
+
+    static EditBox toolbarField(WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
+        return (EditBox) field(toolbar(terminal), key);
+    }
+
+    private static Object toolbar(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
+        return field(field(terminal, "providers"), "toolbar");
     }
 
     private static void fillGhost(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, int i, Slot ghost) throws Exception {
@@ -662,13 +670,25 @@ public final class WcwtPracticeClientTest {
         click(mc, button.getX() + button.getWidth() / 2, button.getY() + button.getHeight() / 2);
     }
 
-    static void clickWidget(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
-        var widget = (AbstractWidget) field(terminal, key);
+    static Object encoding(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
+        return field(terminal, "encoding");
+    }
+
+    private static void clickTab(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String mode) throws Exception {
+        clickWidget(mc, ((java.util.Map<?, ?>) field(encoding(terminal), "tabs"))
+                .get(appeng.parts.encoding.EncodingMode.valueOf(mode)));
+    }
+
+    static void clickWidget(Minecraft mc, Object target) throws Exception {
+        var widget = (AbstractWidget) target;
         click(mc, widget.getX() + widget.getWidth() / 2, widget.getY() + widget.getHeight() / 2);
     }
 
-    private static void clickManagement(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
-        var button = (com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect) field(terminal, key);
+    private static void clickToolbar(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
+        var button = ((java.util.Map<?, ?>) field(toolbar(terminal), "buttons")).entrySet().stream()
+                .filter(entry -> entry.getKey().toString().equals(key))
+                .map(entry -> (com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect) entry.getValue())
+                .findFirst().orElseThrow();
         click(mc, terminal.getGuiLeft() + button.left() + button.width() / 2,
                 terminal.getGuiTop() + button.top() + button.height() / 2);
     }

@@ -5,15 +5,13 @@ import appeng.api.inventories.InternalInventory;
 import appeng.api.networking.IGrid;
 import appeng.helpers.patternprovider.PatternContainer;
 import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.compat.CompatErrors;
 import com.lhy.wcwt.compat.ExtendedAePlusMatrixUploadCompat;
 import com.lhy.wcwt.compat.LightningTechCraftingUploadCompat;
 import com.lhy.wcwt.compat.NeoEcoApiCompat;
 import com.lhy.wcwt.compat.plus.PlusEncodingUpload;
 import com.lhy.wcwt.compat.plus.PlusPresence;
-import com.lhy.wcwt.config.WcwtServerConfig;
-import com.lhy.wcwt.network.PatternProviderListPacket;
 import com.lhy.wcwt.util.PatternProviderIds;
-import com.lhy.wcwt.util.PatternProviderSorts;
 import com.lhy.wcwt.util.PatternUploadMetadata;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,135 +19,28 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 
 /**
- * Pattern providers reachable from a terminal menu, and uploading a freshly encoded pattern to them:
- * Lightning Tech's Tianshu array, ECO storage, the ExtendedAE Plus assembler matrix, or a uniquely
- * matching provider.
+ * Uploads a freshly encoded pattern to a pattern provider of the terminal's network: Lightning Tech's Tianshu array,
+ * ECO storage, the ExtendedAE Plus assembler matrix, or a uniquely matching provider.
  */
 final class WcwtPatternUploadTargets {
     private static final boolean DEBUG_PATTERN_UPLOAD = Boolean.getBoolean("wcwt.debug.patternUpload");
 
     private final Supplier<@Nullable IGrid> grid;
     private final Supplier<Player> player;
-    private final BooleanSupplier serverSide;
+    private final NetworkPatternProviders providers;
     private final IntPredicate returnBlankPatterns;
 
-    /**
-     * Vanilla {@code broadcastChanges} reads every provider slot each tick and each read resolves its
-     * provider, so a network-wide scan is reused for the rest of the server tick. The scan itself is cheap;
-     * sorting needs every provider's terminal group, so the sorted view is only built once something asks for
-     * it, and slot lookups go through an id map instead.
-     */
-    private long cachedScanTick = Long.MIN_VALUE;
-    @Nullable
-    private List<PatternContainer> cachedScan;
-    @Nullable
-    private Map<Long, PatternContainer> cachedById;
-    @Nullable
-    private List<PatternContainer> cachedSorted;
-
-    WcwtPatternUploadTargets(Supplier<@Nullable IGrid> grid, Supplier<Player> player, BooleanSupplier serverSide,
+    WcwtPatternUploadTargets(Supplier<@Nullable IGrid> grid, Supplier<Player> player, NetworkPatternProviders providers,
                              IntPredicate returnBlankPatterns) {
         this.grid = grid;
         this.player = player;
-        this.serverSide = serverSide;
+        this.providers = providers;
         this.returnBlankPatterns = returnBlankPatterns;
-    }
-
-    /** Visible providers in terminal order. */
-    List<PatternContainer> providers() {
-        if (!refreshScanForTick()) {
-            return sortedCopy(scanProviders());
-        }
-        if (cachedSorted == null) {
-            cachedSorted = sortedCopy(cachedScan);
-        }
-        return cachedSorted;
-    }
-
-    /** The provider a client slot mapping refers to, or {@code null} once it is gone. */
-    @Nullable
-    PatternContainer providerById(long id) {
-        if (id <= 0) {
-            return null;
-        }
-        if (!refreshScanForTick()) {
-            return PatternProviderIds.find(scanProviders(), id);
-        }
-        if (cachedById == null) {
-            var byId = new HashMap<Long, PatternContainer>(cachedScan.size() * 2);
-            for (var provider : cachedScan) {
-                byId.put(PatternProviderIds.idOf(provider), provider);
-            }
-            cachedById = byId;
-        }
-        return cachedById.get(id);
-    }
-
-    /** @return whether the per-tick cache applies; {@code cachedScan} is current when it does */
-    private boolean refreshScanForTick() {
-        Player currentPlayer = player.get();
-        if (!serverSide.getAsBoolean() || currentPlayer == null) {
-            return false;
-        }
-        long tick = currentPlayer.level().getGameTime();
-        if (cachedScan == null || cachedScanTick != tick) {
-            cachedScan = scanProviders();
-            cachedScanTick = tick;
-            cachedById = null;
-            cachedSorted = null;
-        }
-        return true;
-    }
-
-    private static List<PatternContainer> sortedCopy(List<PatternContainer> scanned) {
-        var sorted = new ArrayList<PatternContainer>(scanned.size());
-        for (var provider : scanned) {
-            if (provider.getTerminalGroup() != null) {
-                sorted.add(provider);
-            }
-        }
-        PatternProviderSorts.sortStable(sorted);
-        return sorted;
-    }
-
-    /**
-     * Hash the provider identity, display metadata and pattern contents without copying or serializing stacks.
-     */
-    long signature() {
-        var providers = providers();
-        long hash = 1469598103934665603L;
-        hash = hash * 1099511628211L + providers.size();
-        hash = hash * 1099511628211L + WcwtServerConfig.maxSyncedSlotsPerProvider();
-        hash = hash * 1099511628211L + WcwtServerConfig.maxSyncedSlotsTotal();
-        for (var provider : providers) {
-            hash = hash * 1099511628211L + PatternProviderIds.idOf(provider);
-            hash = hash * 1099511628211L + PatternProviderListPacket.providerMetadataHash(provider);
-            InternalInventory inv = provider.getTerminalPatternInventory();
-            if (inv == null) {
-                hash = hash * 1099511628211L + 17L;
-                continue;
-            }
-            hash = hash * 1099511628211L + inv.size();
-            for (int i = 0; i < inv.size(); i++) {
-                var stack = inv.getStackInSlot(i);
-                if (stack.isEmpty()) {
-                    continue;
-                }
-                hash = hash * 1099511628211L + i;
-                hash = hash * 1099511628211L + stack.getCount();
-                hash = hash * 1099511628211L + ItemStack.hashItemAndComponents(stack);
-            }
-        }
-        return hash;
     }
 
     MatrixUploadResult uploadToMatrix(ItemStack encodedPattern) {
@@ -176,7 +67,8 @@ final class WcwtPatternUploadTargets {
         boolean tianshuCrafting = false;
         try {
             tianshuCrafting = LightningTechCraftingUploadCompat.isCraftingPattern(pattern, player.level());
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("check a pattern with AE2 Lightning Tech", e);
             systems.markUncertain();
         }
         // EAEP also uploads to hidden matrix inventories, so terminal visibility must not hide ambiguity.
@@ -205,7 +97,8 @@ final class WcwtPatternUploadTargets {
                                     systems.add(system);
                                 }
                             }
-                        } catch (Throwable ignored) {
+                        } catch (Throwable e) {
+                            CompatErrors.report("find the Tianshu arrays of the network", e);
                             systems.markUncertain();
                         }
                     }
@@ -219,17 +112,20 @@ final class WcwtPatternUploadTargets {
                                 systems.add(system);
                             }
                         }
-                    } catch (Throwable ignored) {
+                    } catch (Throwable e) {
+                        CompatErrors.report("find the ECO pattern storage of the network", e);
                         systems.markUncertain();
                     }
                     try {
                         systems.add(ExtendedAePlusMatrixUploadCompat.assemblerMatrixSystem(provider));
-                    } catch (Throwable ignored) {
+                    } catch (Throwable e) {
+                        CompatErrors.report("find the assembler matrices of the network", e);
                         systems.markUncertain();
                     }
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("look for pattern storages on the network", e);
             systems.markUncertain();
         }
         return systems;
@@ -237,36 +133,63 @@ final class WcwtPatternUploadTargets {
 
     private MatrixUploadResult uploadToOnlyCraftingSystem(ItemStack uploadStack, ServerPlayer serverPlayer,
                                                           IGrid currentGrid) {
-        try {
-            MatrixUploadResult tianshuUpload = uploadToTianshuCraftingArray(uploadStack, serverPlayer);
-            if (tianshuUpload.state() != MatrixUploadState.FAILURE) {
-                return tianshuUpload;
-            }
-        } catch (Throwable ignored) {
+        var result = tryUpload("upload a pattern to a Tianshu array",
+                () -> uploadToTianshuCraftingArray(uploadStack, serverPlayer));
+        if (result == MatrixUploadResult.FAILURE) {
+            result = tryUpload("upload a pattern to the ECO pattern storage",
+                    () -> uploadToEcoStorage(uploadStack, serverPlayer, currentGrid));
         }
-        try {
-            EcoUploadDuplicateResult ecoDuplicate = findEcoDuplicatePattern(uploadStack);
-            if (ecoDuplicate.duplicate()) {
-                serverPlayer.sendSystemMessage(Component.translatable("message.wcwt.eco_pattern_duplicate"));
-                return duplicateResult(uploadStack);
-            }
-            if (NeoEcoApiCompat.uploadPatternToEcoStorage(currentGrid, uploadStack.copy())) {
-                serverPlayer.sendSystemMessage(Component.translatable("message.wcwt.eco_pattern_uploaded"));
-                return findEcoUploadResult(uploadStack);
-            }
-        } catch (Throwable ignored) {
+        if (result == MatrixUploadResult.FAILURE) {
+            result = tryUpload("upload a pattern to an assembler matrix",
+                    () -> uploadToAssemblerMatrix(uploadStack, serverPlayer, currentGrid));
         }
+        return result;
+    }
+
+    /** An integration that fails must not keep the pattern from the next one. */
+    private static MatrixUploadResult tryUpload(String action, Supplier<MatrixUploadResult> upload) {
         try {
-            if (assemblerMatrixContainsPattern(uploadStack)) {
-                serverPlayer.sendSystemMessage(Component.translatable("extendedae_plus.message.matrix.duplicate"));
-                return duplicateResult(uploadStack);
-            }
-            if (ExtendedAePlusMatrixUploadCompat.uploadPatternToMatrix(serverPlayer, uploadStack.copy(), currentGrid)) {
-                return findMatrixUploadResult(uploadStack);
-            }
-        } catch (Throwable ignored) {
+            return upload.get();
+        } catch (Throwable e) {
+            CompatErrors.report(action, e);
+            return MatrixUploadResult.FAILURE;
         }
-        return MatrixUploadResult.FAILURE;
+    }
+
+    /**
+     * The pattern is stored already and only its place is still looked up. A failure here must not make the upload
+     * look like one that did not happen, because the player would then keep a second copy of the pattern.
+     */
+    private static MatrixUploadResult locate(Supplier<MatrixUploadResult> lookup) {
+        try {
+            return lookup.get();
+        } catch (Throwable e) {
+            CompatErrors.report("find an uploaded pattern", e);
+            return MatrixUploadResult.UPLOADED;
+        }
+    }
+
+    private MatrixUploadResult uploadToEcoStorage(ItemStack uploadStack, ServerPlayer serverPlayer,
+                                                  IGrid currentGrid) {
+        if (ecoStorageContainsPattern(uploadStack)) {
+            serverPlayer.sendSystemMessage(Component.translatable("message.wcwt.eco_pattern_duplicate"));
+            return duplicateResult(uploadStack);
+        }
+        if (!NeoEcoApiCompat.uploadPatternToEcoStorage(currentGrid, uploadStack.copy())) {
+            return MatrixUploadResult.FAILURE;
+        }
+        serverPlayer.sendSystemMessage(Component.translatable("message.wcwt.eco_pattern_uploaded"));
+        return locate(() -> findEcoUploadResult(uploadStack));
+    }
+
+    private MatrixUploadResult uploadToAssemblerMatrix(ItemStack uploadStack, ServerPlayer serverPlayer,
+                                                       IGrid currentGrid) {
+        if (assemblerMatrixContainsPattern(uploadStack)) {
+            serverPlayer.sendSystemMessage(Component.translatable("extendedae_plus.message.matrix.duplicate"));
+            return duplicateResult(uploadStack);
+        }
+        return ExtendedAePlusMatrixUploadCompat.uploadPatternToMatrix(serverPlayer, uploadStack.copy(), currentGrid)
+                ? locate(() -> findMatrixUploadResult(uploadStack)) : MatrixUploadResult.FAILURE;
     }
 
     /** Nothing was inserted for a duplicate, so the blank pattern spent on encoding is handed back. */
@@ -291,49 +214,21 @@ final class WcwtPatternUploadTargets {
         long providerId = -1L;
         int slot = -1;
         if (result.uploaded()) {
-            MatrixUploadResult located = findMatrixUploadResult(uploadStack);
+            MatrixUploadResult located = locate(() -> findMatrixUploadResult(uploadStack));
             providerId = located.providerId();
             slot = result.slot() >= 0 ? result.slot() : located.slot();
         }
         return new UploadAttemptResult(result.status(), result.providerName(), providerId, slot);
     }
 
-    private List<PatternContainer> scanProviders() {
-        var currentGrid = grid.get();
-        if (currentGrid == null) {
-            return List.of();
-        }
-
-        var providers = new ArrayList<PatternContainer>();
-        for (var machineClass : currentGrid.getMachineClasses()) {
-            if (!PatternContainer.class.isAssignableFrom(machineClass)) {
-                continue;
-            }
-            @SuppressWarnings("unchecked")
-            Class<? extends PatternContainer> containerClass = (Class<? extends PatternContainer>) machineClass;
-            for (var container : currentGrid.getActiveMachines(containerClass)) {
-                if (container != null
-                        && container.isVisibleInTerminal()
-                        && container.getTerminalPatternInventory() != null
-                        && container.getTerminalPatternInventory().size() > 0) {
-                    providers.add(container);
-                }
+    private boolean ecoStorageContainsPattern(ItemStack encodedPattern) {
+        for (var provider : providers.sorted()) {
+            if (NeoEcoApiCompat.isEcoPatternProvider(provider)
+                    && findMatchingPatternSlot(provider, encodedPattern) >= 0) {
+                return true;
             }
         }
-        return providers;
-    }
-
-    private EcoUploadDuplicateResult findEcoDuplicatePattern(ItemStack encodedPattern) {
-        for (var provider : providers()) {
-            if (!NeoEcoApiCompat.isEcoPatternProvider(provider)) {
-                continue;
-            }
-            int duplicateSlot = findMatchingPatternSlot(provider, encodedPattern);
-            if (duplicateSlot >= 0) {
-                return new EcoUploadDuplicateResult(true, PatternProviderIds.idOf(provider), duplicateSlot, provider);
-            }
-        }
-        return EcoUploadDuplicateResult.NONE;
+        return false;
     }
 
     private MatrixUploadResult uploadToTianshuCraftingArray(ItemStack encodedPattern, ServerPlayer serverPlayer) {
@@ -342,7 +237,7 @@ final class WcwtPatternUploadTargets {
             return MatrixUploadResult.FAILURE;
         }
         PatternContainer target = null;
-        for (var provider : providers()) {
+        for (var provider : providers.sorted()) {
             if (!LightningTechCraftingUploadCompat.isTianshuCraftingArray(provider)) {
                 continue;
             }
@@ -360,13 +255,16 @@ final class WcwtPatternUploadTargets {
             return MatrixUploadResult.FAILURE;
         }
         serverPlayer.sendSystemMessage(Component.translatable("message.wcwt.tianshu_pattern_uploaded"));
-        int insertedSlot = findLastInsertedPatternSlot(target, encodedPattern);
-        recordEaepProviderUpload(target, insertedSlot);
-        return MatrixUploadResult.uploaded(PatternProviderIds.idOf(target), insertedSlot);
+        var filled = target;
+        return locate(() -> {
+            int insertedSlot = findLastInsertedPatternSlot(filled, encodedPattern);
+            recordEaepProviderUpload(filled, insertedSlot);
+            return MatrixUploadResult.uploaded(PatternProviderIds.idOf(filled), insertedSlot);
+        });
     }
 
     private MatrixUploadResult findEcoUploadResult(ItemStack encodedPattern) {
-        for (var provider : providers()) {
+        for (var provider : providers.sorted()) {
             if (!NeoEcoApiCompat.isEcoPatternProvider(provider)) {
                 continue;
             }
@@ -380,7 +278,7 @@ final class WcwtPatternUploadTargets {
     }
 
     private MatrixUploadResult findMatrixUploadResult(ItemStack encodedPattern) {
-        for (var provider : providers()) {
+        for (var provider : providers.sorted()) {
             int insertedSlot = findLastInsertedPatternSlot(provider, encodedPattern);
             if (insertedSlot >= 0) {
                 return MatrixUploadResult.uploaded(PatternProviderIds.idOf(provider), insertedSlot);
@@ -393,7 +291,7 @@ final class WcwtPatternUploadTargets {
         if (!ExtendedAePlusMatrixUploadCompat.isAssemblerMatrixAvailable()) {
             return false;
         }
-        for (var provider : providers()) {
+        for (var provider : providers.sorted()) {
             if (ExtendedAePlusMatrixUploadCompat.isAssemblerMatrix(provider)
                     && findMatchingPatternSlot(provider, encodedPattern) >= 0) {
                 return true;
@@ -435,11 +333,6 @@ final class WcwtPatternUploadTargets {
             }
         }
         return -1;
-    }
-
-    private record EcoUploadDuplicateResult(boolean duplicate, long providerId, int slot,
-                                            @Nullable PatternContainer provider) {
-        private static final EcoUploadDuplicateResult NONE = new EcoUploadDuplicateResult(false, -1, -1, null);
     }
 
     record MatrixUploadResult(MatrixUploadState state, long providerId, int slot) {
