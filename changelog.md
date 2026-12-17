@@ -1,3 +1,15 @@
+# 1.20.1.13
+
+### English
+
+1. Fixed: Encoded patterns are uploaded to the storage of Neo ECO AE Extension 20.5.10 and later again, and older versions keep working.
+2. Fixed: A pattern that an ordinary provider already contains is no longer reported as a duplicate in the assembler matrix.
+
+### 中文
+
+1. 修复：编码后的样板可以重新上传到 Neo ECO AE Extension 20.5.10 及以上版本，旧版本仍可使用。
+2. 修复：普通供应器里已有的样板不再被误报为装配矩阵中重复。
+
 # 1.20.1.12
 
 ### English

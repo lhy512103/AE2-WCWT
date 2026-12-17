@@ -2525,7 +2525,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             if (ExtendedAePlusUploadBridge.uploadPatternToMatrix(serverPlayer, uploadStack.copy(), grid)) {
                 return findMatrixUploadResult(uploadStack);
             }
-        } catch (Throwable ignored) {
+        } catch (Exception | LinkageError e) {
+            // Most likely an incompatible version of the other mod. The pattern then goes to the pattern cache.
+            WcwtMod.LOGGER.error("Could not upload a pattern to an assembler matrix or pattern storage", e);
         }
         return MatrixUploadResult.FAILURE;
     }
@@ -2534,6 +2536,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         var providers = listUploadProviders(false);
         for (int i = 0; i < providers.size(); i++) {
             var provider = providers.get(i);
+            if (!isAssemblerMatrix(provider)) {
+                continue;
+            }
             int duplicateSlot = findMatchingPatternSlot(provider, encodedPattern);
             if (duplicateSlot >= 0) {
                 return new MatrixDuplicateResult(true, i + 1L, duplicateSlot);
@@ -2557,6 +2562,16 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return EcoUploadDuplicateResult.NONE;
     }
 
+    /** Pattern cores of ExtendedAE and ExtendedAE Plus; an ordinary pattern provider is no assembler matrix. */
+    private static boolean isAssemblerMatrix(PatternContainer provider) {
+        for (Class<?> type = provider.getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getName().contains("AssemblerMatrix") || type.getName().contains("PatternCorePlus")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private MatrixUploadResult findEcoUploadResult(ItemStack encodedPattern) {
         var providers = listUploadProviders(false);
         for (int i = 0; i < providers.size(); i++) {
@@ -2576,6 +2591,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         var providers = listUploadProviders(false);
         for (int i = 0; i < providers.size(); i++) {
             var provider = providers.get(i);
+            if (!isAssemblerMatrix(provider)) {
+                continue;
+            }
             int insertedSlot = findLastInsertedPatternSlot(provider, encodedPattern);
             if (insertedSlot >= 0) {
                 return MatrixUploadResult.uploaded(i + 1L, insertedSlot);
