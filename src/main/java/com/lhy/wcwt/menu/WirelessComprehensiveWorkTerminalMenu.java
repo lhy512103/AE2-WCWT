@@ -283,21 +283,18 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private final List<List<ItemStack>> manualCraftingSlotAlternatives = createEmptyManualCraftingAlternatives();
     private boolean manualCraftingItemSubstitution;
     private boolean manualCraftingFluidSubstitution;
+    private final NetworkPatternProviders patternProviders = new NetworkPatternProviders(
+            this::getMenuGrid, () -> getPlayer().level().getGameTime());
     private final WcwtPatternUploadTargets uploadTargets = new WcwtPatternUploadTargets(
-            this::getMenuGrid, this::getPlayer, this::isServerSide, this::returnBlankPatternFromMatrixUpload);
-    /**
-     * 上一次推送给客户端的样板供应器内容签名。
-     * 订阅期间原本每 20 tick 雷打不动全量推一次，无论内容是否变化——这会在网络线程上重复序列化
-     * 上千个带 NBT 的样板 ItemStack（profiler 中 MapCodec.encode 占 ~20%）。
-     * 改为：先算一个轻量签名（遍历供应器槽做哈希，不拷贝/不序列化），与上次相同就整包跳过，
-     * 内容变化时才构建并即时推送。客户端可见数据与刷新及时性完全不变，纯去掉重复推送的浪费。
-     * {@link Long#MIN_VALUE} 表示「本会话尚未推送过」，用于保证订阅后至少推一次。
-     */
-    private long lastSyncedProviderSignature = Long.MIN_VALUE;
+            this::getMenuGrid, this::getPlayer, patternProviders, this::returnBlankPatternFromMatrixUpload);
+    private final PatternProviderListSync patternProviderList = new PatternProviderListSync();
     /** Set by management actions; the next {@code broadcastChanges} pushes one list for all of them. */
     private boolean pendingProviderListRefresh;
+    /** Client: the providers as the server last described them, whether or not a screen shows them. */
+    private List<PatternProviderListPacket.Entry> clientPatternProviders = List.of();
+    /** Client: the search text of an update that no screen has shown yet. */
     @Nullable
-    private PatternProviderListPacket deferredClientProviderList;
+    private String unseenProviderSearchText;
     @Nullable
     private String pendingProviderListSearchText;
     private boolean initializingMenu = true;
@@ -1085,10 +1082,15 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         @Nullable
         private InternalInventory resolveInventory() {
+            return inventoryOf(patternProviders::byId);
+        }
+
+        @Nullable
+        private InternalInventory inventoryOf(java.util.function.LongFunction<PatternContainer> lookup) {
             if (providerId <= 0 || providerSlot < 0 || isClientSide()) {
                 return null;
             }
-            var provider = uploadTargets.providerById(providerId);
+            var provider = lookup.apply(providerId);
             if (provider == null) {
                 return null;
             }
@@ -1098,7 +1100,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
         @Override
         public ItemStack getItem() {
-            var inv = resolveInventory();
+            var inv = inventoryOf(patternProviders::byIdForDisplay);
             if (inv == null) {
                 return clientDisplayStack;
             }
@@ -2220,7 +2222,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private void syncPatternProviders(ServerPlayer player) {
         if (pendingProviderListRefresh) {
             pendingProviderListRefresh = false;
-            sendPatternProviderList(player, pendingProviderListSearchText, true);
+            sendPatternProviderChanges(player, pendingProviderListSearchText, true);
             patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         }
         if (!shouldSyncPatternProviders(player)) {
@@ -2228,7 +2230,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         } else if (patternProviderSyncCooldown > 0) {
             patternProviderSyncCooldown--;
         } else {
-            sendPatternProviderList(player, "", false);
+            sendPatternProviderChanges(player, "", false);
             patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         }
     }
@@ -2276,40 +2278,58 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         // The regular sync already checks for changes while the subscription is active.
         if ((!onlyWhenChanged || !shouldSyncPatternProviders(player)) && canServePatternProviderRequest(gameTime)) {
             lastPatternProviderRequestTick = gameTime;
-            sendPatternProviderList(player, searchText, !onlyWhenChanged);
+            if (onlyWhenChanged) {
+                sendPatternProviderChanges(player, searchText, false);
+            } else {
+                sendPatternProviders(player, searchText);
+            }
             patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         }
     }
 
-    private boolean sendPatternProviderList(ServerPlayer player, @Nullable String searchText, boolean force) {
-        long signature = uploadTargets.signature();
-        if (!force && signature == lastSyncedProviderSignature) {
-            return false;
+    /** Sends the whole provider list together with the answer to a search text. */
+    public void sendPatternProviders(ServerPlayer player, @Nullable String searchText) {
+        patternProviderList.reset();
+        sendPatternProviderChanges(player, searchText, true);
+    }
+
+    /** @param always whether the search text has to reach the client even if no provider changed */
+    private void sendPatternProviderChanges(ServerPlayer player, @Nullable String searchText, boolean always) {
+        var changes = patternProviderList.update(patternProviders);
+        if (changes == null) {
+            if (!always) {
+                return;
+            }
+            changes = PatternProviderListPacket.unchanged();
         }
-        PacketDistributor.sendToPlayer(player,
-                PatternProviderListPacket.buildForPlayer(player, searchText, uploadTargets.providers()));
-        lastSyncedProviderSignature = signature;
-        return true;
+        PacketDistributor.sendToPlayer(player, changes.withSearchText(searchText == null ? "" : searchText.trim()));
     }
 
-    public void deferClientPatternProviderList(PatternProviderListPacket packet) {
-        deferredClientProviderList = packet;
+    public void receivePatternProviders(PatternProviderListPacket packet) {
+        clientPatternProviders = packet.applyTo(clientPatternProviders);
+        unseenProviderSearchText = packet.resolvedSearchText();
     }
 
-    public @Nullable PatternProviderListPacket takeDeferredClientPatternProviderList() {
-        var packet = deferredClientProviderList;
-        deferredClientProviderList = null;
-        return packet;
+    public List<PatternProviderListPacket.Entry> getClientPatternProviders() {
+        return clientPatternProviders;
+    }
+
+    /** Returns the search text of the last provider update once, then null until the next one. */
+    @Nullable
+    public String takeProviderUpdate() {
+        var searchText = unseenProviderSearchText;
+        unseenProviderSearchText = null;
+        return searchText;
     }
 
     /** Visible pattern providers in terminal order, scanned at most once per server tick. */
     public List<PatternContainer> getPatternProviders() {
-        return uploadTargets.providers();
+        return patternProviders.sorted();
     }
 
     @Nullable
     public PatternContainer findPatternProvider(long providerId) {
-        return uploadTargets.providerById(providerId);
+        return patternProviders.byId(providerId);
     }
 
     /** Pushes a fresh provider list on the next {@code broadcastChanges}, coalescing several actions per tick. */
@@ -2711,7 +2731,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             serverPlayer.sendSystemMessage(Component.translatable(
                     "extendedae_plus.screen.upload.auto_upload_success", providerName));
         }
-        sendPatternProviderList(serverPlayer, resolvedProviderSearchText, true);
+        sendPatternProviderChanges(serverPlayer, resolvedProviderSearchText, true);
         patternProviderSyncCooldown = PATTERN_PROVIDER_SYNC_INTERVAL_TICKS;
         if (providerId > 0 && slot >= 0) {
             PacketDistributor.sendToPlayer(serverPlayer, new PatternProviderFocusPacket(providerId, slot));

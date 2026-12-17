@@ -133,13 +133,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import com.google.common.primitives.Longs;
 
@@ -2883,10 +2883,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return;
         }
         super.updateBeforeRender();
-        var deferredProviderList = menu.takeDeferredClientPatternProviderList();
-        if (deferredProviderList != null) {
-            updatePatternProviders(deferredProviderList.entries(), deferredProviderList.resolvedSearchText());
-        }
+        takePatternProviders();
         if (multiplierButtons != null) {
             for (var btn : multiplierButtons) {
                 if (btn != null) {
@@ -3246,12 +3243,19 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                         .map(drive -> drive.pos() == pos ? drive.withPriority(value) : drive).toList())));
     }
 
-    public void updatePatternProviders(List<PatternProviderListPacket.Entry> entries, String resolvedSearchText) {
+    /** Shows the providers the menu has received since the last call. */
+    public void takePatternProviders() {
+        var searchText = menu.takeProviderUpdate();
+        if (searchText != null) {
+            updatePatternProviders(menu.getClientPatternProviders(), searchText);
+        }
+    }
+
+    private void updatePatternProviders(List<PatternProviderListPacket.Entry> entries, String resolvedSearchText) {
         long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
         patternProviders.clear();
         patternProviders.addAll(entries);
         sortedPatternProviders = null;
-        patternSearchTextsByStack.clear();
         String incomingResolvedSearchText = resolvedSearchText == null ? "" : resolvedSearchText.trim();
         if (WcwtPracticeClient.inRoom()) {
             resolvedPatternManagementSearchText = resolveClientProviderSearchText(currentPatternManagementSearchText());
@@ -3741,7 +3745,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return size() > 4096;
         }
     };
-    private final Map<ItemStack, PatternSearchText> patternSearchTextsByStack = new IdentityHashMap<>();
+    private final Map<ItemStack, PatternSearchText> patternSearchTextsByStack = new WeakHashMap<>();
 
     private void rebuildPatternManagementRows() {
         long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
@@ -3845,10 +3849,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private String providerDisplayText(PatternProviderListPacket.Entry entry) {
-        String mappedName = entry.mappedDisplayName();
-        if (mappedName != null && !mappedName.isBlank()) {
-            return mappedName;
-        }
         return entry.group().name().getString();
     }
 
@@ -7763,10 +7763,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
 
         private Component displayName() {
-            String mappedName = firstEntry().mappedDisplayName();
-            if (mappedName != null && !mappedName.isBlank()) {
-                return Component.literal(mappedName);
-            }
             return group.name();
         }
 

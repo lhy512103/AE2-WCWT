@@ -11,7 +11,6 @@ import com.lhy.wcwt.compat.plus.PlusEncodingUpload;
 import com.lhy.wcwt.compat.plus.PlusPresence;
 import com.lhy.wcwt.config.WcwtServerConfig;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
-import com.lhy.wcwt.network.PatternProviderListPacket;
 import com.lhy.wcwt.network.WcwtPracticePacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -184,8 +183,7 @@ public final class WcwtPractice {
                 room(player, player.serverLevel()).renameProvider(SECOND_PROVIDER);
                 next(player, session, WcwtPracticeStep.SAVE_MAPPING);
                 if (player.containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu) {
-                    PacketDistributor.sendToPlayer(player, PatternProviderListPacket.buildForPlayer(
-                            player, SMELTING_KEY, menu.getPatternProviders()));
+                    menu.sendPatternProviders(player, SMELTING_KEY);
                 }
             } else if (step == WcwtPracticeStep.TRANSFER_AGAIN) {
                 next(player, session, WcwtPracticeStep.ENCODE_GOLD);

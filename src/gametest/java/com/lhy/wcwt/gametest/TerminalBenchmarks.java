@@ -101,6 +101,18 @@ public final class TerminalBenchmarks {
         }, s -> { }));
         scenarios.add(new Scenario("collapsed, one type changes every tick", s -> s.openTerminal(true),
                 s -> s.network.insert(s.keys.get((int) (s.helper.getTick() % 600)), 1)));
+        scenarios.add(new Scenario("busy network, drive panel and provider list", s -> {
+            s.openTerminal(false);
+            s.terminalMenu().getMenuHost().setCurrentExtendedUI(IExtendedUIHost.ExtendedUIType.DRIVE);
+        }, s -> {
+            long tick = s.helper.getTick();
+            s.network.insert(s.keys.get((int) (tick % 600)), 1);
+            if (tick % 40 == 0) {
+                s.terminalMenu().requestPatternProviderSyncSubscription();
+                var patterns = s.network.providers().get((int) (tick / 40 % 300)).getLogic().getPatternInv();
+                patterns.setItemDirect((int) (tick / 40 % 8), patterns.getStackInSlot(8).copy());
+            }
+        }));
 
         var sequence = helper.startSequence().thenIdle(40);
         // The first pass only lets the JIT see every scenario, so the order does not decide the numbers.

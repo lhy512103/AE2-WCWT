@@ -1,5 +1,6 @@
 package com.lhy.wcwt.util;
 
+import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.helpers.patternprovider.PatternContainer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 public final class PatternProviderSorts {
     private static final Comparator<SortKey> ORDER = Comparator
@@ -29,12 +31,17 @@ public final class PatternProviderSorts {
      * so a comparator that re-derives it on every comparison costs N log N such lookups.
      */
     public static void sortStable(List<PatternContainer> providers) {
+        sortStable(providers, PatternContainer::getTerminalGroup);
+    }
+
+    public static void sortStable(List<PatternContainer> providers,
+                                  Function<PatternContainer, PatternContainerGroup> groups) {
         if (providers.size() < 2) {
             return;
         }
         List<SortKey> keys = new ArrayList<>(providers.size());
         for (PatternContainer provider : providers) {
-            keys.add(new SortKey(provider, groupNameKey(provider), dimensionKey(provider), blockPosKey(provider),
+            keys.add(new SortKey(provider, groupNameKey(groups.apply(provider)), dimensionKey(provider), blockPosKey(provider),
                     faceKey(provider), provider.getClass().getName()));
         }
         keys.sort(ORDER);
@@ -43,8 +50,7 @@ public final class PatternProviderSorts {
         }
     }
 
-    private static String groupNameKey(PatternContainer provider) {
-        var group = provider.getTerminalGroup();
+    private static String groupNameKey(PatternContainerGroup group) {
         return group == null ? "" : group.name().getString().toLowerCase(Locale.ROOT);
     }
 

@@ -10,6 +10,7 @@
 4. Fixed: Inventory Profiles Next no longer takes most of the render time of the terminal.
 5. Optimized: The drive panel only sends the storage cells that changed instead of the contents of all drives.
 6. Fixed: Drives can no longer be operated through the terminal without an installed Drive Card.
+7. Optimized: Only changed pattern providers are synchronized instead of the whole list, and open provider slots no longer search the network every tick.
 
 ### 中文
 
@@ -19,6 +20,7 @@
 4. 修复：安装 Inventory Profiles Next 时终端帧耗时大幅升高。
 5. 优化：驱动器面板只同步有变化的存储元件，不再重发全部驱动器内容。
 6. 修复：未安装驱动器卡时仍可通过终端操作驱动器。
+7. 优化：样板供应器列表只同步有变化的供应器，供应器槽不再逐刻搜索整个网络。
 
 ## v1.4.1
 
