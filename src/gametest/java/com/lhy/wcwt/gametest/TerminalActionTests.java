@@ -16,7 +16,7 @@ import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
 import com.lhy.wcwt.init.ModItems;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
-import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.pattern.PatternMultiplier;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -165,6 +165,89 @@ public final class TerminalActionTests {
             session.assertCount("Levels left", session.player().get().experienceLevel, 29);
             helper.assertTrue(session.slot(WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT, 0).getItem().isEmpty(),
                     "The anvil input was not used up");
+        });
+    }
+
+    private static void selectSlab(Session session) {
+        var menu = session.menu();
+        menu.setManualStonecutterRecipeId(menu.getManualStonecutterRecipes().stream()
+                .filter(holder -> holder.value().getResultItem(session.helper().getLevel().registryAccess())
+                        .is(Items.STONE_SLAB)).findFirst().orElseThrow().id());
+    }
+
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void stonecutterStopsWhenTheInventoryIsFull(GameTestHelper helper) {
+        withTerminal(helper, (network, player) -> {
+            network.insert(AEItemKey.of(Items.STONE), 5000);
+        }, session -> {
+            var menu = session.menu();
+            menu.setManualWorkspaceMode(ManualWorkspaceMode.STONECUTTER);
+            put(session, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT, 0, Items.STONE, 10);
+            selectSlab(session);
+
+            session.act(InventoryAction.CRAFT_STACK, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT);
+            session.assertStack("A stack in the hand", menu.getCarried(), Items.STONE_SLAB, 64);
+            menu.quickMoveStack(session.player().get(),
+                    session.slot(WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT, 0).index);
+            session.assertCount("Slabs after shift-clicking", session.carriedByPlayer(Items.STONE_SLAB), 64);
+
+            var inventory = session.player().get().getInventory();
+            int free = (int) inventory.items.stream().filter(ItemStack::isEmpty).count();
+            session.act(InventoryAction.CRAFT_ALL, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT);
+            int slabs = 64 * (free + 1);
+            session.assertCount("Slabs in a full inventory", session.carriedByPlayer(Items.STONE_SLAB), slabs);
+            session.assertCount("Stone left", session.stored(Items.STONE)
+                    + session.slot(WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT, 0).getItem().getCount(),
+                    5010 - (slabs + 64) / 2);
+
+            session.act(InventoryAction.CRAFT_ALL, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT);
+            session.assertCount("Slabs after another try", session.carriedByPlayer(Items.STONE_SLAB), slabs);
+        });
+    }
+
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void substitutionTakesOtherItemsOfTheRecipe(GameTestHelper helper) {
+        withTerminal(helper, (network, player) -> {
+            network.insert(AEItemKey.of(Items.OAK_PLANKS), 2);
+            network.insert(AEItemKey.of(Items.BIRCH_PLANKS), 6);
+            network.insert(AEItemKey.of(Items.COBBLESTONE), 100);
+        }, session -> {
+            session.menu().setManualCraftingItemSubstitution(true);
+            for (int index = 0; index < 4; index++) {
+                put(session, SlotSemantics.CRAFTING_GRID, index < 2 ? index : index + 1, Items.OAK_PLANKS, 1);
+            }
+            session.act(InventoryAction.CRAFT_STACK, SlotSemantics.CRAFTING_RESULT);
+            session.assertStack("Crafting tables", session.menu().getCarried(), Items.CRAFTING_TABLE, 3);
+            session.assertCount("Oak planks left", session.stored(Items.OAK_PLANKS), 0);
+            session.assertCount("Birch planks left", session.stored(Items.BIRCH_PLANKS), 0);
+            session.assertCount("Cobblestone left", session.stored(Items.COBBLESTONE), 100);
+        });
+    }
+
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void onlyTheOpenWorkstationCrafts(GameTestHelper helper) {
+        withTerminal(helper, (network, player) -> player.get().giveExperienceLevels(30), session -> {
+            var menu = session.menu();
+            menu.setManualWorkspaceMode(ManualWorkspaceMode.ANVIL);
+            put(session, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT, 0, Items.DIAMOND_SWORD, 1);
+            menu.setManualAnvilName("Test");
+            menu.setManualWorkspaceMode(ManualWorkspaceMode.STONECUTTER);
+            session.act(InventoryAction.CRAFT_ITEM, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RESULT);
+            helper.assertTrue(menu.getCarried().isEmpty(), "A hidden anvil renamed something");
+
+            put(session, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT, 0, Items.STONE, 10);
+            menu.moveManualWorkspaceToNetwork(ManualWorkspaceMode.STONECUTTER);
+            session.assertCount("Stored stone", session.stored(Items.STONE), 10);
+
+            menu.setManualWorkspaceMode(ManualWorkspaceMode.ANVIL);
+            session.act(InventoryAction.CRAFT_SHIFT, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RESULT);
+            session.assertCount("Renamed swords", session.carriedByPlayer(Items.DIAMOND_SWORD), 1);
+
+            put(session, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT, 0, Items.DIAMOND_AXE, 1);
+            menu.clearToPlayerInventory();
+            session.assertCount("Axes taken back", session.carriedByPlayer(Items.DIAMOND_AXE), 1);
+            helper.assertTrue(session.slot(WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT, 0).getItem().isEmpty(),
+                    "The anvil was not cleared");
         });
     }
 

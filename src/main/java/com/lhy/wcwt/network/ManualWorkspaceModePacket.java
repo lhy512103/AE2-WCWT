@@ -1,6 +1,7 @@
 package com.lhy.wcwt.network;
 
 import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -26,7 +27,7 @@ public record ManualWorkspaceModePacket(int mode) implements CustomPacketPayload
     public static void handle(ManualWorkspaceModePacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().containerMenu instanceof WirelessComprehensiveWorkTerminalMenu menu) {
-                menu.setManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.fromOrdinal(
+                menu.setManualWorkspaceMode(ManualWorkspaceMode.fromOrdinal(
                         packet.mode()));
             }
         });

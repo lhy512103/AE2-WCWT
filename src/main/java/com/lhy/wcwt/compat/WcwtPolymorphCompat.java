@@ -13,6 +13,7 @@ import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,8 +26,15 @@ public final class WcwtPolymorphCompat {
 
     public static Optional<RecipeHolder<CraftingRecipe>> getCraftingRecipe(
             AbstractContainerMenu menu, CraftingInput input, Level level, Player player) {
+        return getCraftingRecipe(menu, input, level, player, null);
+    }
+
+    /** Looks no further if the last recipe still matches. */
+    public static Optional<RecipeHolder<CraftingRecipe>> getCraftingRecipe(
+            AbstractContainerMenu menu, CraftingInput input, Level level, Player player,
+            @Nullable RecipeHolder<CraftingRecipe> lastRecipe) {
         if (!ModList.get().isLoaded(MOD_ID)) {
-            return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+            return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level, lastRecipe);
         }
         return Impl.getPlayerRecipe(menu, RecipeType.CRAFTING, input, level, player, List.of());
     }

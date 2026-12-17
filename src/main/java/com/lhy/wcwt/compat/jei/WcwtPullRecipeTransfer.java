@@ -30,6 +30,7 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
 
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket;
 import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket.RequestedIngredient;
@@ -69,7 +70,7 @@ public final class WcwtPullRecipeTransfer {
 
         List<RequestedIngredient> requestedIngredients = collectRequestedIngredients(menu, recipeSlots,
                 allowShiftMaxTransfer);
-        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING
+        if (menu.getManualWorkspaceMode() == ManualWorkspaceMode.CRAFTING
                 && WcwtRecipeTransferHandler.getTransferMode(recipeIgnored, recipeSlots) == EncodingMode.PROCESSING) {
             requestedIngredients = mergeProcessingIngredients(requestedIngredients);
         }
@@ -80,7 +81,7 @@ public final class WcwtPullRecipeTransfer {
 
         PacketDistributor.sendToServer(new WcwtPullRecipeInputsPacket(effectiveMaxTransfer, craftMissing, requestedIngredients,
                 menu.getManualWorkspaceMode().ordinal()));
-        if (menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+        if (menu.getManualWorkspaceMode() == ManualWorkspaceMode.STONECUTTER) {
             ItemStack firstInput = requestedIngredients.isEmpty() || requestedIngredients.getFirst().alternatives().isEmpty()
                     ? ItemStack.EMPTY
                     : requestedIngredients.getFirst().alternatives().getFirst();

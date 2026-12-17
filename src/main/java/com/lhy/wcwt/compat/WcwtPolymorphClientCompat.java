@@ -7,6 +7,7 @@ import com.illusivesoulworks.polymorph.api.client.widgets.PlayerRecipesWidget;
 import com.illusivesoulworks.polymorph.api.common.base.IRecipePair;
 import com.lhy.wcwt.client.WirelessComprehensiveWorkTerminalScreen;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import appeng.menu.SlotSemantics;
 import appeng.parts.encoding.EncodingMode;
@@ -241,9 +242,9 @@ public final class WcwtPolymorphClientCompat {
                 case PATTERN_PREVIEW -> menu.getPatternEncodingMode() == EncodingMode.CRAFTING
                         || menu.getPatternEncodingMode() == EncodingMode.SMITHING_TABLE;
                 case MANUAL_CRAFTING ->
-                        menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
+                        menu.getManualWorkspaceMode() == ManualWorkspaceMode.CRAFTING;
                 case MANUAL_SMITHING ->
-                        menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING;
+                        menu.getManualWorkspaceMode() == ManualWorkspaceMode.SMITHING;
             };
         }
 

@@ -30,7 +30,6 @@ import appeng.client.gui.widgets.AECheckbox;
 import appeng.client.gui.widgets.TabButton;
 import appeng.client.gui.widgets.ToggleButton;
 import appeng.client.gui.style.PaletteColor;
-import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.style.StyleManager;
 import appeng.client.gui.widgets.Scrollbar;
 import appeng.client.gui.widgets.NumberEntryWidget;
@@ -66,6 +65,7 @@ import com.lhy.wcwt.client.gui.WcwtSlotBatch;
 import com.lhy.wcwt.client.gui.panels.*;
 import com.lhy.wcwt.client.gui.widgets.*;
 import com.lhy.wcwt.client.gui.widgets.IconButton;
+import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.EncodePatternPacket;
 import com.lhy.wcwt.network.ExtendedUIPacket;
@@ -94,7 +94,7 @@ import com.lhy.wcwt.client.gui.WcwtPracticeGuideScreen;
 import com.lhy.wcwt.client.gui.WcwtPracticeOverlay.Hint;
 import com.lhy.wcwt.util.PatternUploadMetadata;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
-import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu.WcwtActivatableSlot;
+import com.lhy.wcwt.menu.WcwtActivatableSlot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.gui.GuiGraphics;
@@ -678,7 +678,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 32, 48, 32, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.ae2.CraftingTerminal"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING))
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.SMITHING))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button0", manualCraftingButton);
@@ -687,7 +687,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 64, 48, 64, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.smithing"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL))
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.ANVIL))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button1", manualSmithingButton);
@@ -696,7 +696,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 48, 48, 48, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.anvil"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER))
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.STONECUTTER))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button2", manualAnvilButton);
@@ -705,33 +705,33 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 80, 48, 80, 48, 9, 7,
                 WCWT_STATES_TEXTURE,
                 Component.translatable("gui.wcwt.manual_workspace.stonecutter"),
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING))
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.CRAFTING))
                 .drawIconOverToolbarBackground()
                 .disableHoverPressOffset();
         widgets.add("manual_mode_button3", manualStonecutterButton);
 
         manualTabCrafting = new ManualModeTabButton(32, 48,
                 Component.translatable("gui.ae2.CraftingTerminal"),
-                () -> menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING,
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING));
+                () -> menu.getManualWorkspaceMode() == ManualWorkspaceMode.CRAFTING,
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.CRAFTING));
         widgets.add("manual_tab_button0", manualTabCrafting);
 
         manualTabAnvil = new ManualModeTabButton(48, 48,
                 Component.translatable("gui.wcwt.manual_workspace.anvil"),
-                () -> menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL,
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL));
+                () -> menu.getManualWorkspaceMode() == ManualWorkspaceMode.ANVIL,
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.ANVIL));
         widgets.add("manual_tab_button1", manualTabAnvil);
 
         manualTabSmithing = new ManualModeTabButton(64, 48,
                 Component.translatable("gui.wcwt.manual_workspace.smithing"),
-                () -> menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING,
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING));
+                () -> menu.getManualWorkspaceMode() == ManualWorkspaceMode.SMITHING,
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.SMITHING));
         widgets.add("manual_tab_button2", manualTabSmithing);
 
         manualTabStonecutting = new ManualModeTabButton(80, 48,
                 Component.translatable("gui.wcwt.manual_workspace.stonecutter"),
-                () -> menu.getManualWorkspaceMode() == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER,
-                btn -> switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER));
+                () -> menu.getManualWorkspaceMode() == ManualWorkspaceMode.STONECUTTER,
+                btn -> switchManualWorkspaceMode(ManualWorkspaceMode.STONECUTTER));
         widgets.add("manual_tab_button3", manualTabStonecutting);
 
         manualAnvilNameField = new TransparentEditBox(font, 0, 0, 88, 12, Component.empty());
@@ -2551,21 +2551,21 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         updateManualWorkspaceButtons(mode);
         updateManualCraftingControls(mode);
-        updateManualCraftingSlots(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING);
-        updateManualSmithingSlots(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING);
-        updateManualAnvilSlots(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL);
-        updateManualStonecutterSlots(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER);
-        updateManualStonecutterScrollbar(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER);
-        updateManualAnvilField(mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL);
+        updateManualCraftingSlots(mode == ManualWorkspaceMode.CRAFTING);
+        updateManualSmithingSlots(mode == ManualWorkspaceMode.SMITHING);
+        updateManualAnvilSlots(mode == ManualWorkspaceMode.ANVIL);
+        updateManualStonecutterSlots(mode == ManualWorkspaceMode.STONECUTTER);
+        updateManualStonecutterScrollbar(mode == ManualWorkspaceMode.STONECUTTER);
+        updateManualAnvilField(mode == ManualWorkspaceMode.ANVIL);
     }
 
-    private void switchManualWorkspaceMode(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
+    private void switchManualWorkspaceMode(ManualWorkspaceMode mode) {
         menu.setManualWorkspaceMode(mode);
         updateManualWorkspaceUi();
         PacketDistributor.sendToServer(new ManualWorkspaceModePacket(mode.ordinal()));
     }
 
-    private void updateManualWorkspaceButtons(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
+    private void updateManualWorkspaceButtons(ManualWorkspaceMode mode) {
         if (collapsedLayout) {
             hideManualCycleButton(manualCraftingButton);
             hideManualCycleButton(manualSmithingButton);
@@ -2597,7 +2597,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             manualCraftingButton.setY(topPos + first.top());
             manualCraftingButton.setWidth(first.width());
             manualCraftingButton.setHeight(first.height());
-            manualCraftingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
+            manualCraftingButton.visible = mode == ManualWorkspaceMode.CRAFTING;
             manualCraftingButton.active = manualCraftingButton.visible;
         }
         if (manualSmithingButton != null) {
@@ -2605,7 +2605,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             manualSmithingButton.setY(topPos + second.top());
             manualSmithingButton.setWidth(second.width());
             manualSmithingButton.setHeight(second.height());
-            manualSmithingButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING;
+            manualSmithingButton.visible = mode == ManualWorkspaceMode.SMITHING;
             manualSmithingButton.active = manualSmithingButton.visible;
         }
         if (manualAnvilButton != null) {
@@ -2613,7 +2613,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             manualAnvilButton.setY(topPos + third.top());
             manualAnvilButton.setWidth(third.width());
             manualAnvilButton.setHeight(third.height());
-            manualAnvilButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL;
+            manualAnvilButton.visible = mode == ManualWorkspaceMode.ANVIL;
             manualAnvilButton.active = manualAnvilButton.visible;
         }
         if (manualStonecutterButton != null) {
@@ -2621,7 +2621,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             manualStonecutterButton.setY(topPos + fourth.top());
             manualStonecutterButton.setWidth(fourth.width());
             manualStonecutterButton.setHeight(fourth.height());
-            manualStonecutterButton.visible = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER;
+            manualStonecutterButton.visible = mode == ManualWorkspaceMode.STONECUTTER;
             manualStonecutterButton.active = manualStonecutterButton.visible;
         }
     }
@@ -2648,7 +2648,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         button.active = true;
     }
 
-    private void updateManualCraftingControls(WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode mode) {
+    private void updateManualCraftingControls(ManualWorkspaceMode mode) {
         var clearGridRect = mainLayout.widget("clearCraftingGrid",
                 new ExtendedPanelLayout.Rect(134, imageHeight - 214, 8, 8), imageWidth, imageHeight);
         var clearToPlayerRect = mainLayout.widget("clearToPlayerInv",
@@ -2691,7 +2691,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             clearToPlayerInvButton.active = true;
         }
 
-        boolean showManualPatternOptions = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING;
+        boolean showManualPatternOptions = mode == ManualWorkspaceMode.CRAFTING;
         if (manualPatternSubstitutionButton != null) {
             manualPatternSubstitutionButton.setX(leftPos + manualPatternSubstitutionsRect.left());
             manualPatternSubstitutionButton.setY(topPos + manualPatternSubstitutionsRect.top());
@@ -4755,10 +4755,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private void renderManualWorkspaceBackground(GuiGraphics guiGraphics, int offsetX, int offsetY) {
         var mode = menu.getManualWorkspaceMode();
-        if (mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.CRAFTING) {
+        if (mode == ManualWorkspaceMode.CRAFTING) {
             return;
         }
-        if (mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+        if (mode == ManualWorkspaceMode.STONECUTTER) {
             var rect = mainLayout.widget("manual_stonecutter_background",
                     new ExtendedPanelLayout.Rect(78, imageHeight - (collapsedLayout ? 174 : 218), 88, 61),
                     imageWidth, imageHeight);
@@ -4771,7 +4771,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         var rect = mainLayout.widget("manual_workspace_background",
                 new ExtendedPanelLayout.Rect(78, imageHeight - 213, 88, 58), imageWidth, imageHeight);
-        int srcY = mode == WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.SMITHING ? 0 : 59;
+        int srcY = mode == ManualWorkspaceMode.SMITHING ? 0 : 59;
         int renderHeight = Math.min(rect.height(), 58);
         guiGraphics.blit(WCWT_EXTENDED_CRAFTING_TEXTURE,
                 offsetX + rect.left(), offsetY + rect.top(),
@@ -4834,7 +4834,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Nullable
     private RecipeHolder<StonecutterRecipe> getManualStonecutterRecipeAt(int relX, int relY) {
-        if (menu.getManualWorkspaceMode() != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+        if (menu.getManualWorkspaceMode() != ManualWorkspaceMode.STONECUTTER) {
             return null;
         }
         var recipes = menu.getManualStonecutterRecipes();
@@ -4854,7 +4854,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private boolean isMouseOverManualStonecutter(double mouseX, double mouseY) {
-        if (menu.getManualWorkspaceMode() != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.STONECUTTER) {
+        if (menu.getManualWorkspaceMode() != ManualWorkspaceMode.STONECUTTER) {
             return false;
         }
         int relX = (int) Math.round(mouseX - leftPos);
@@ -4972,7 +4972,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void renderManualAnvilCost(GuiGraphics guiGraphics) {
-        if (menu.getManualWorkspaceMode() != WirelessComprehensiveWorkTerminalMenu.ManualWorkspaceMode.ANVIL) {
+        if (menu.getManualWorkspaceMode() != ManualWorkspaceMode.ANVIL) {
             return;
         }
         int cost = menu.getManualAnvilCost();

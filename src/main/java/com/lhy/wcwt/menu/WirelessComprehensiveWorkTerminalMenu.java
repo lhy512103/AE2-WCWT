@@ -4,21 +4,16 @@ import appeng.helpers.patternprovider.PatternContainer;
 import appeng.api.config.CopyMode;
 import appeng.api.config.Actionable;
 import appeng.api.crafting.PatternDetailsHelper;
-import appeng.api.behaviors.ContainerItemStrategies;
 import appeng.api.inventories.InternalInventory;
-import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
-import appeng.api.stacks.AEKeyType;
 import appeng.api.stacks.GenericStack;
-import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.StorageCells;
 import appeng.api.storage.StorageHelper;
 import appeng.api.storage.cells.ICellWorkbenchItem;
 import appeng.core.network.serverbound.FillCraftingGridFromRecipePacket;
 import appeng.core.definitions.AEItems;
 import appeng.helpers.InventoryAction;
-import appeng.items.storage.ViewCellItem;
 import appeng.menu.MenuOpener;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.items.CraftingTermMenu;
@@ -31,11 +26,6 @@ import appeng.menu.slot.RestrictedInputSlot;
 import appeng.parts.encoding.EncodingMode;
 import appeng.parts.encoding.PatternEncodingLogic;
 import appeng.util.ConfigInventory;
-import appeng.util.CraftingRecipeUtil;
-import appeng.util.Platform;
-import appeng.util.inv.CarriedItemInventory;
-import appeng.util.inv.PlayerInternalInventory;
-import appeng.util.prioritylist.IPartitionList;
 import de.mari_023.ae2wtlib.api.gui.AE2wtlibSlotSemantics;
 import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.WcwtMod;
@@ -48,7 +38,6 @@ import com.lhy.wcwt.compat.CrystalScienceCompat;
 import com.lhy.wcwt.compat.LightningTechOverloadCompat;
 import com.lhy.wcwt.compat.WcwtMegaCellsCompat;
 import com.lhy.wcwt.compat.WcwtPolymorphCompat;
-import com.lhy.wcwt.compat.reflect.WcwtReflect;
 import com.lhy.wcwt.config.WcwtServerConfig;
 import com.lhy.wcwt.helpers.ToolkitItemRules;
 import com.lhy.wcwt.helpers.WirelessComprehensiveWorkTerminalMenuHost;
@@ -65,17 +54,12 @@ import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket.RequestedIngredient;
 import com.lhy.wcwt.pattern.EncodedPatternEdits;
 import com.lhy.wcwt.pattern.PatternMultiplier;
 import com.lhy.wcwt.pattern.ProcessingStacks;
-import com.lhy.wcwt.pull.WcwtIngredientPriorities;
-import com.lhy.wcwt.pull.WcwtMeIngredientExtraction;
-import com.lhy.wcwt.pull.WcwtStackMatching;
 import com.lhy.wcwt.util.PatternUploadMetadata;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -87,25 +71,17 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AnvilMenu;
-import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.inventory.ResultContainer;
-import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.anti_ad.mc.ipn.api.IPNIgnore;
@@ -119,7 +95,6 @@ import com.google.common.math.LongMath;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -167,24 +142,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             InventoryMenu.EMPTY_ARMOR_SLOT_HELMET
     };
 
-    public interface WcwtActivatableSlot {
-        void setWcwtActive(boolean active);
-    }
-
-    public enum ManualWorkspaceMode {
-        CRAFTING,
-        SMITHING,
-        ANVIL,
-        STONECUTTER;
-
-        public static ManualWorkspaceMode fromOrdinal(int ordinal) {
-            if (ordinal < 0 || ordinal >= values().length) {
-                return CRAFTING;
-            }
-            return values()[ordinal];
-        }
-    }
-
     /**
      * 元件工作台复制模式，通过自定义 DataSlot 同步给客户端。
      * 客户端读取此字段来更新复制模式按钮图标。
@@ -198,6 +155,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private int syncedPatternManagementSearchMode = 2;
 
     private final WirelessComprehensiveWorkTerminalMenuHost menuHost;
+    private final TerminalNetwork network;
+    /** Null until AE2's part of the menu is set up, which already reports changed slots. */
+    private final ManualWorkspaces workspaces;
     private final PatternEncodingLogic patternEncodingLogic;
     @Nullable
     private com.lhy.wcwt.compat.UselessModCompat.Selection pendingOmniversalRecipe;
@@ -208,29 +168,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private FakeSlot smithingTableBaseSlot;
     private FakeSlot smithingTableAdditionSlot;
     private FakeSlot stonecuttingInputSlot;
-    private AppEngSlot manualSmithingTemplateSlot;
-    private AppEngSlot manualSmithingBaseSlot;
-    private AppEngSlot manualSmithingAdditionSlot;
-    private Slot manualSmithingResultSlot;
-    private AppEngSlot manualAnvilLeftSlot;
-    private AppEngSlot manualAnvilRightSlot;
-    private Slot manualAnvilResultSlot;
-    private AppEngSlot manualStonecutterInputSlot;
-    private Slot manualStonecutterResultSlot;
-    private final ResultContainer manualStonecutterResultContainer = new ResultContainer();
-    private final List<RecipeHolder<StonecutterRecipe>> manualStonecutterRecipes = new ArrayList<>();
-    @Nullable
-    private AEItemKey manualStonecutterRecipesInputKey;
-    @Nullable
-    private RecipeManager manualStonecutterRecipesManager;
-    @Nullable
-    private ResourceLocation manualStonecutterRecipeId;
-    private int manualStonecutterSelectedIndex = -1;
-    private int manualStonecutterPendingSyncedIndex = -1;
     private boolean syncedTerminalCollapsed = true;
-    private long lastManualStonecutterSoundTime = Long.MIN_VALUE;
-    private long lastManualSmithingSoundTime = Long.MIN_VALUE;
-    private long lastManualAnvilSoundTime = Long.MIN_VALUE;
     private PatternTermSlot patternPreviewSlot;
     private RestrictedInputSlot blankPatternSlot;
     private RestrictedInputSlot encodedPatternSlot;
@@ -260,9 +198,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private ConfigInventory cachedCellConfigInventory;
     private boolean cachedCellConfigIsCell;
     private boolean cachedCellConfigResolved;
-    /** Network snapshot shared by every craft of one manual crafting action; {@code null} outside an action. */
-    @Nullable
-    private WcwtMeIngredientExtraction.AvailableItems manualCraftingActionSnapshot;
     /** Encoding inputs the processing merge last saw; it runs every server tick while merging is on. */
     @Nullable
     private List<GenericStack> lastMergedProcessingInputs;
@@ -283,9 +218,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private long patternProviderSyncSubscriptionUntilTick;
     private long lastPatternProviderRequestTick = Long.MIN_VALUE;
     private long lastInventorySyncTick = Long.MIN_VALUE;
-    private final List<List<ItemStack>> manualCraftingSlotAlternatives = createEmptyManualCraftingAlternatives();
-    private boolean manualCraftingItemSubstitution;
-    private boolean manualCraftingFluidSubstitution;
     private final NetworkPatternProviders patternProviders = new NetworkPatternProviders(
             this::getMenuGrid, () -> getPlayer().level().getGameTime());
     private final WcwtPatternUploadTargets uploadTargets = new WcwtPatternUploadTargets(
@@ -301,23 +233,15 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     @Nullable
     private String pendingProviderListSearchText;
     private boolean initializingMenu = true;
-    private final ManualSmithingMenuBridge manualSmithingBridge;
-    private final ManualAnvilMenuBridge manualAnvilBridge;
-    private int manualAnvilCost;
-    private String manualAnvilName = "";
-    private int syncedManualWorkspaceMode = ManualWorkspaceMode.CRAFTING.ordinal();
-    private int syncedManualAnvilCost;
 
     public WirelessComprehensiveWorkTerminalMenu(int id, Inventory ip, WirelessComprehensiveWorkTerminalMenuHost host) {
         super(com.lhy.wcwt.init.ModMenus.WCWT_MENU_TYPE, id, ip, host, false);
         this.menuHost = host;
+        this.network = new TerminalNetwork(getPlayer(), storage, energySource, this::getActionSource,
+                this::getViewCells);
         this.patternEncodingLogic = host.getLogic();
         this.syncedPatternSubstitution = patternEncodingLogic != null && patternEncodingLogic.isSubstitution();
         this.syncedPatternFluidSubstitution = patternEncodingLogic != null && patternEncodingLogic.isFluidSubstitution();
-        this.manualSmithingBridge = new ManualSmithingMenuBridge();
-        this.manualAnvilBridge = new ManualAnvilMenuBridge();
-        this.manualCraftingItemSubstitution = host.isManualCraftingItemSubstitution();
-        this.manualCraftingFluidSubstitution = host.isManualCraftingFluidSubstitution();
         this.processingMaterialsMerge = host.isProcessingMaterialsMerge();
         // 注意：不要在这里 new ToolboxMenu(this)！
         // 父类 MEStorageMenu 的构造器已经 new ToolboxMenu(this) 并添加了 9 个 TOOLBOX 槽，
@@ -327,7 +251,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         addCosmeticArmorSlots(ip);
         
         addCuriosSlots(ip);
-        addManualWorkspaceSlots();
+        workspaces = new ManualWorkspaces(this, host, network);
 
         addPatternEncodingSlots();
         tryFillBlankPatternFromNetwork();
@@ -544,48 +468,45 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         addDataSlot(new net.minecraft.world.inventory.DataSlot() {
             @Override
             public int get() {
-                return menuHost != null ? menuHost.getManualWorkspaceMode() : syncedManualWorkspaceMode;
+                return workspaces.mode().ordinal();
             }
 
             @Override
             public void set(int value) {
-                syncedManualWorkspaceMode = value;
-                if (isClientSide() && menuHost != null) {
-                    menuHost.setManualWorkspaceMode(value);
-                }
+                workspaces.setMode(ManualWorkspaceMode.fromOrdinal(value));
             }
         });
         addDataSlot(new net.minecraft.world.inventory.DataSlot() {
             @Override
             public int get() {
-                return manualCraftingItemSubstitution ? 1 : 0;
+                return workspaces.crafting.substitutesItems() ? 1 : 0;
             }
 
             @Override
             public void set(int value) {
-                manualCraftingItemSubstitution = value != 0;
+                workspaces.crafting.setSubstituteItems(value != 0);
             }
         });
         addDataSlot(new net.minecraft.world.inventory.DataSlot() {
             @Override
             public int get() {
-                return manualCraftingFluidSubstitution ? 1 : 0;
+                return workspaces.crafting.substitutesFluids() ? 1 : 0;
             }
 
             @Override
             public void set(int value) {
-                manualCraftingFluidSubstitution = value != 0;
+                workspaces.crafting.setSubstituteFluids(value != 0);
             }
         });
         addDataSlot(new net.minecraft.world.inventory.DataSlot() {
             @Override
             public int get() {
-                return manualAnvilCost;
+                return workspaces.anvil.cost();
             }
 
             @Override
             public void set(int value) {
-                syncedManualAnvilCost = value;
+                workspaces.anvil.setSyncedCost(value);
             }
         });
         addDataSlot(new net.minecraft.world.inventory.DataSlot() {
@@ -607,31 +528,22 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         addDataSlot(new net.minecraft.world.inventory.DataSlot() {
             @Override
             public int get() {
-                return manualStonecutterSelectedIndex;
+                return workspaces.stonecutter.selectedIndex();
             }
 
             @Override
             public void set(int value) {
-                manualStonecutterPendingSyncedIndex = value;
-                if (manualStonecutterSelectedIndex != value) {
-                    manualStonecutterSelectedIndex = value;
-                    syncManualStonecutterRecipeIdFromIndex();
-                    updateManualStonecutterResult();
-                }
+                workspaces.stonecutter.setSyncedIndex(value);
             }
         });
         registerClientAction(TOP_ACTION, TopActionPacket.Action.class, this::handleTopAction);
-        registerClientAction(ACTION_CLEAR_MANUAL_TO_PLAYER, this::clearManualWorkspaceToPlayerInventory);
+        registerClientAction(ACTION_CLEAR_MANUAL_TO_PLAYER, workspaces::moveIngredientsToPlayer);
 
         // 创建玩家物品栏槽位
         this.createPlayerInventorySlots(ip);
-        if (menuHost != null) {
-            manualAnvilName = menuHost.getManualAnvilName();
-            syncedManualWorkspaceMode = menuHost.getManualWorkspaceMode();
-            syncedTerminalCollapsed = menuHost.isTerminalCollapsed();
-        }
-        applyManualWorkspaceSlotActivation(ManualWorkspaceMode.fromOrdinal(syncedManualWorkspaceMode));
-        updateManualWorkspaceResults();
+        syncedTerminalCollapsed = menuHost.isTerminalCollapsed();
+        workspaces.activateSlots();
+        workspaces.updateResult();
         initializingMenu = false;
     }
 
@@ -778,57 +690,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 addSlot(new WcwtCurioSlot(spec), WcwtSlotSemantics.AE_CURIOS);
             }
         }
-    }
-
-    private void addManualWorkspaceSlots() {
-        if (menuHost == null) {
-            return;
-        }
-
-        var smithingInv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_SMITHING);
-        if (smithingInv != null) {
-            manualSmithingTemplateSlot = new ManualWorkspaceAppEngSlot(smithingInv, 0,
-                    stack -> manualSmithingBridge.mayPlaceInInputSlot(0, stack));
-            manualSmithingTemplateSlot.setActive(false);
-            addSlot(manualSmithingTemplateSlot, WcwtSlotSemantics.WCWT_MANUAL_SMITHING_TEMPLATE);
-
-            manualSmithingBaseSlot = new ManualWorkspaceAppEngSlot(smithingInv, 1,
-                    stack -> manualSmithingBridge.mayPlaceInInputSlot(1, stack));
-            manualSmithingBaseSlot.setActive(false);
-            addSlot(manualSmithingBaseSlot, WcwtSlotSemantics.WCWT_MANUAL_SMITHING_BASE);
-
-            manualSmithingAdditionSlot = new ManualWorkspaceAppEngSlot(smithingInv, 2,
-                    stack -> manualSmithingBridge.mayPlaceInInputSlot(2, stack));
-            manualSmithingAdditionSlot.setActive(false);
-            addSlot(manualSmithingAdditionSlot, WcwtSlotSemantics.WCWT_MANUAL_SMITHING_ADDITION);
-        }
-
-        manualSmithingResultSlot = new ManualSmithingResultSlot();
-        addSlot(manualSmithingResultSlot, WcwtSlotSemantics.WCWT_MANUAL_SMITHING_RESULT);
-
-        var anvilInv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_ANVIL);
-        if (anvilInv != null) {
-            manualAnvilLeftSlot = new ManualWorkspaceAppEngSlot(anvilInv, 0, stack -> true);
-            manualAnvilLeftSlot.setActive(false);
-            addSlot(manualAnvilLeftSlot, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT);
-
-            manualAnvilRightSlot = new ManualWorkspaceAppEngSlot(anvilInv, 1, stack -> true);
-            manualAnvilRightSlot.setActive(false);
-            addSlot(manualAnvilRightSlot, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT);
-        }
-
-        manualAnvilResultSlot = new ManualAnvilResultSlot();
-        addSlot(manualAnvilResultSlot, WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RESULT);
-
-        var stonecutterInv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
-        if (stonecutterInv != null) {
-            manualStonecutterInputSlot = new ManualWorkspaceAppEngSlot(stonecutterInv, 0, stack -> true);
-            manualStonecutterInputSlot.setActive(false);
-            addSlot(manualStonecutterInputSlot, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT);
-        }
-
-        manualStonecutterResultSlot = new ManualStonecutterResultSlot();
-        addSlot(manualStonecutterResultSlot, WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_RESULT);
     }
 
     private static class PlayerArmorSlot extends Slot implements WcwtActivatableSlot {
@@ -1178,299 +1039,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
-    private static final class ManualWorkspaceAppEngSlot extends AppEngSlot {
-        private final java.util.function.Predicate<ItemStack> mayPlacePredicate;
-
-        private ManualWorkspaceAppEngSlot(InternalInventory inventory, int invSlot,
-                                          java.util.function.Predicate<ItemStack> mayPlacePredicate) {
-            super(inventory, invSlot);
-            this.mayPlacePredicate = mayPlacePredicate;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return super.mayPlace(stack) && mayPlacePredicate.test(stack);
-        }
-    }
-
-    private final class ManualSmithingResultSlot extends Slot implements WcwtActivatableSlot {
-        private boolean active;
-
-        private ManualSmithingResultSlot() {
-            super(manualSmithingBridge.getResultContainer(), 0, 0, 0);
-            this.active = false;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        private boolean canCraft(Player player) {
-            return active && !getItem().isEmpty() && manualSmithingBridge.mayPickupResult(player);
-        }
-
-        @Override
-        public void onTake(Player player, ItemStack stack) {
-            manualSmithingBridge.takeResult(player, stack);
-            updateManualWorkspaceResults();
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-        }
-    }
-
-    private final class ManualAnvilResultSlot extends Slot implements WcwtActivatableSlot {
-        private boolean active;
-
-        private ManualAnvilResultSlot() {
-            super(manualAnvilBridge.getResultContainer(), 0, 0, 0);
-            this.active = false;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        private boolean canCraft(Player player) {
-            return active && !getItem().isEmpty() && manualAnvilBridge.mayPickupResult(player);
-        }
-
-        @Override
-        public void onTake(Player player, ItemStack stack) {
-            manualAnvilBridge.takeResult(player, stack);
-            updateManualWorkspaceResults();
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-        }
-    }
-
-    private final class ManualStonecutterResultSlot extends Slot implements WcwtActivatableSlot {
-        private boolean active;
-
-        private ManualStonecutterResultSlot() {
-            super(manualStonecutterResultContainer, 0, 0, 0);
-            this.active = false;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            return false;
-        }
-
-        private boolean canCraft(Player player) {
-            return active && !getItem().isEmpty();
-        }
-
-        @Override
-        public void onTake(Player player, ItemStack stack) {
-            takeManualStonecutterResult(player, stack);
-            updateManualWorkspaceResults();
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-        }
-    }
-
-    private final class ManualSmithingMenuBridge extends SmithingMenu {
-        private ManualSmithingMenuBridge() {
-            super(-1, WirelessComprehensiveWorkTerminalMenu.this.getPlayerInventory(), ContainerLevelAccess.NULL);
-        }
-
-        private ResultContainer getResultContainer() {
-            return this.resultSlots;
-        }
-
-        private boolean mayPlaceInInputSlot(int slotIndex, ItemStack stack) {
-            return slotIndex >= 0 && slotIndex < 3 && this.slots.get(slotIndex).mayPlace(stack);
-        }
-
-        private void syncFrom(InternalInventory inventory) {
-            this.inputSlots.setItem(0, inventory.getStackInSlot(0).copy());
-            this.inputSlots.setItem(1, inventory.getStackInSlot(1).copy());
-            this.inputSlots.setItem(2, inventory.getStackInSlot(2).copy());
-            this.createResult();
-        }
-
-        private void setSelectedRecipe(@Nullable RecipeHolder<SmithingRecipe> recipe) {
-            setSmithingMenuSelectedRecipe(this, recipe);
-        }
-
-        private boolean mayPickupResult(Player player) {
-            return this.getSlot(3).mayPickup(player);
-        }
-
-        private void takeResult(Player player, ItemStack stack) {
-            var inv = menuHost == null ? null
-                    : menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_SMITHING);
-            ItemStack[] before = new ItemStack[3];
-            if (inv != null) {
-                for (int i = 0; i < before.length; i++) {
-                    before[i] = inv.getStackInSlot(i).copy();
-                }
-            }
-            var resultSlot = this.getSlot(3);
-            this.resultSlots.setItem(0, stack.copy());
-            resultSlot.remove(stack.getCount());
-            resultSlot.onTake(player, stack);
-            long gameTime = player.level().getGameTime();
-            if (lastManualSmithingSoundTime != gameTime) {
-                lastManualSmithingSoundTime = gameTime;
-                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1.0F,
-                        player.level().random.nextFloat() * 0.1F + 0.9F);
-            }
-            if (inv != null) {
-                for (int i = 0; i < 3; i++) {
-                    inv.setItemDirect(i, this.inputSlots.getItem(i).copy());
-                }
-                restockManualWorkspaceInputsAeStyle(inv, before);
-                this.syncFrom(inv);
-            }
-        }
-    }
-
-    private final class ManualAnvilMenuBridge extends AnvilMenu {
-        ManualAnvilMenuBridge() {
-            super(-1, WirelessComprehensiveWorkTerminalMenu.this.getPlayerInventory(), ContainerLevelAccess.NULL);
-        }
-
-        @Override
-        protected boolean isValidBlock(net.minecraft.world.level.block.state.BlockState state) {
-            return true;
-        }
-
-        @Override
-        protected boolean mayPickup(Player player, boolean hasStack) {
-            return super.mayPickup(player, hasStack);
-        }
-
-        @Override
-        protected void onTake(Player player, ItemStack stack) {
-            super.onTake(player, stack);
-        }
-
-        private void syncFrom(ItemStack left, ItemStack right, String name) {
-            this.inputSlots.setItem(0, left.copy());
-            this.inputSlots.setItem(1, right.copy());
-            this.setItemName(name);
-            this.createResult();
-        }
-
-        private ResultContainer getResultContainer() {
-            return this.resultSlots;
-        }
-
-        private boolean mayPickupResult(Player player) {
-            return this.getSlot(2).mayPickup(player);
-        }
-
-        private void takeResult(Player player, ItemStack stack) {
-            var inv = menuHost == null ? null
-                    : menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_ANVIL);
-            ItemStack[] before = new ItemStack[2];
-            if (inv != null) {
-                for (int i = 0; i < before.length; i++) {
-                    before[i] = inv.getStackInSlot(i).copy();
-                }
-            }
-            // 直接走 AnvilMenu.onTake，确保原版经验消耗与输入扣除逻辑生效。
-            this.onTake(player, stack);
-            long gameTime = player.level().getGameTime();
-            if (lastManualAnvilSoundTime != gameTime) {
-                lastManualAnvilSoundTime = gameTime;
-                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F,
-                        player.level().random.nextFloat() * 0.1F + 0.9F);
-            }
-            if (inv != null) {
-                inv.setItemDirect(0, this.inputSlots.getItem(0).copy());
-                inv.setItemDirect(1, this.inputSlots.getItem(1).copy());
-                restockManualWorkspaceInputsAeStyle(inv, before);
-                this.syncFrom(inv.getStackInSlot(0), inv.getStackInSlot(1), manualAnvilName);
-            }
-            manualAnvilCost = this.getCost();
-        }
-    }
-    
-    public WirelessComprehensiveWorkTerminalMenu(MenuType<?> menuType, int id, Inventory ip, ITerminalHost host) {
-        super(menuType, id, ip, host, true);
-        this.menuHost = null;
-        this.patternEncodingLogic = host instanceof appeng.helpers.IPatternTerminalMenuHost patternHost
-                ? patternHost.getLogic()
-                : null;
-        this.manualSmithingBridge = new ManualSmithingMenuBridge();
-        this.manualAnvilBridge = new ManualAnvilMenuBridge();
-    }
-    
     public WirelessComprehensiveWorkTerminalMenuHost getMenuHost() {
         return menuHost;
     }
 
-    private static List<List<ItemStack>> createEmptyManualCraftingAlternatives() {
-        List<List<ItemStack>> result = new ArrayList<>(9);
-        for (int i = 0; i < 9; i++) {
-            result.add(List.of());
-        }
-        return result;
-    }
-
     public void rememberManualCraftingAlternatives(List<RequestedIngredient> requestedIngredients) {
-        if (isClientSide()) {
-            return;
-        }
-        for (int i = 0; i < manualCraftingSlotAlternatives.size(); i++) {
-            manualCraftingSlotAlternatives.set(i, List.of());
-        }
-        for (RequestedIngredient requested : requestedIngredients) {
-            if (requested == null || requested.slotIndex() < 0 || requested.slotIndex() >= 9) {
-                continue;
-            }
-            List<ItemStack> alternatives = WcwtIngredientPriorities.deduplicateItemAlternatives(
-                    requested.alternatives().stream()
-                            .filter(stack -> stack != null && !stack.isEmpty())
-                            .map(stack -> stack.copyWithCount(1))
-                            .toList());
-            manualCraftingSlotAlternatives.set(requested.slotIndex(), alternatives);
-        }
+        workspaces.crafting.rememberAlternatives(requestedIngredients);
     }
 
     public ItemStack getToolkitMemoryStack(int toolkitIndex) {
@@ -1549,66 +1123,39 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     public ManualWorkspaceMode getManualWorkspaceMode() {
-        if (!isClientSide() && menuHost != null) {
-            return ManualWorkspaceMode.fromOrdinal(menuHost.getManualWorkspaceMode());
-        }
-        return ManualWorkspaceMode.fromOrdinal(syncedManualWorkspaceMode);
+        return workspaces.mode();
     }
 
-    public void setManualWorkspaceMode(ManualWorkspaceMode mode) {
-        if (mode == null) {
-            mode = ManualWorkspaceMode.CRAFTING;
+    public void setManualWorkspaceMode(@Nullable ManualWorkspaceMode mode) {
+        workspaces.setMode(mode == null ? ManualWorkspaceMode.CRAFTING : mode);
+        if (!isClientSide()) {
+            broadcastChanges();
         }
-        syncedManualWorkspaceMode = mode.ordinal();
-        applyManualWorkspaceSlotActivation(mode);
-        if (isClientSide()) {
-            if (menuHost != null) {
-                menuHost.setManualWorkspaceMode(syncedManualWorkspaceMode);
-            }
-            updateManualWorkspaceResults();
-            return;
-        }
-        if (menuHost != null) {
-            menuHost.setManualWorkspaceMode(mode.ordinal());
-        }
-        updateManualWorkspaceResults();
-        broadcastChanges();
     }
 
     public String getManualAnvilName() {
-        return manualAnvilName;
+        return workspaces.anvil.name();
     }
 
     public boolean setManualAnvilName(String name) {
-        String normalized = normalizeManualAnvilName(name);
-        if (Objects.equals(normalized, manualAnvilName)) {
+        if (!workspaces.anvil.setName(name)) {
             return false;
         }
-        manualAnvilName = normalized;
-        if (menuHost != null) {
-            menuHost.setManualAnvilName(normalized);
-        }
-        manualAnvilBridge.setItemName(normalized);
-        updateManualAnvilResult();
+        menuHost.setManualAnvilName(workspaces.anvil.name());
+        workspaces.anvil.updateResult();
         broadcastChanges();
         return true;
     }
 
     public int getManualAnvilCost() {
-        return isClientSide() ? syncedManualAnvilCost : manualAnvilCost;
+        return workspaces.anvil.cost();
     }
 
     @Override
     public void doAction(ServerPlayer player, InventoryAction action, int slot, long id) {
-        if (shouldHandleManualCraftingResultAction(action, slot)) {
-            handleManualCraftingResultAction(player, action);
-            return;
+        if (!workspaces.craft(player, action, slot)) {
+            super.doAction(player, action, slot, id);
         }
-        if (shouldHandleManualWorkspaceResultAction(action, slot)) {
-            handleManualWorkspaceResultAction(player, action, this.slots.get(slot));
-            return;
-        }
-        super.doAction(player, action, slot, id);
     }
 
     @Override
@@ -1617,7 +1164,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (getManualWorkspaceMode() == ManualWorkspaceMode.CRAFTING) {
             return super.hasIngredient(ingredient, reservedAmounts);
         }
-        for (var slot : getCurrentManualWorkspaceInputSlots()) {
+        for (var slot : workspaces.ingredientSlots()) {
             var stackInSlot = slot.getItem();
             if (!stackInSlot.isEmpty() && ingredient.test(stackInSlot)) {
                 var reservedAmount = reservedAmounts.getOrDefault(slot, 0);
@@ -1638,30 +1185,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
         }
         return false;
-    }
-
-    private List<Slot> getCurrentManualWorkspaceInputSlots() {
-        List<Slot> slots = new ArrayList<>();
-        switch (getManualWorkspaceMode()) {
-            case CRAFTING -> slots.addAll(getSlots(SlotSemantics.CRAFTING_GRID));
-            case SMITHING -> {
-                addIfNotNull(slots, manualSmithingTemplateSlot);
-                addIfNotNull(slots, manualSmithingBaseSlot);
-                addIfNotNull(slots, manualSmithingAdditionSlot);
-            }
-            case ANVIL -> {
-                addIfNotNull(slots, manualAnvilLeftSlot);
-                addIfNotNull(slots, manualAnvilRightSlot);
-            }
-            case STONECUTTER -> addIfNotNull(slots, manualStonecutterInputSlot);
-        }
-        return slots;
-    }
-
-    private static void addIfNotNull(List<Slot> slots, @Nullable Slot slot) {
-        if (slot != null) {
-            slots.add(slot);
-        }
     }
 
     public EncodingMode getPatternEncodingMode() {
@@ -1714,139 +1237,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Override
     public void slotsChanged(Container inventory) {
-        updateManualWorkspaceResults();
-        updatePatternPreview(getPatternEncodingMode());
         super.slotsChanged(inventory);
-    }
-
-    private void updateManualWorkspaceResults() {
-        updateManualCraftingResult();
-        updateManualSmithingResult();
-        updateManualAnvilResult();
-        updateManualStonecutterResult();
-    }
-
-
-    private void applyManualWorkspaceSlotActivation(ManualWorkspaceMode mode) {
-        boolean crafting = mode == ManualWorkspaceMode.CRAFTING;
-        boolean smithing = mode == ManualWorkspaceMode.SMITHING;
-        boolean anvil = mode == ManualWorkspaceMode.ANVIL;
-        boolean stonecutter = mode == ManualWorkspaceMode.STONECUTTER;
-
-        setManualSlotActive(manualSmithingTemplateSlot, smithing);
-        setManualSlotActive(manualSmithingBaseSlot, smithing);
-        setManualSlotActive(manualSmithingAdditionSlot, smithing);
-        setManualSlotActive(manualSmithingResultSlot, smithing);
-
-        setManualSlotActive(manualAnvilLeftSlot, anvil);
-        setManualSlotActive(manualAnvilRightSlot, anvil);
-        setManualSlotActive(manualAnvilResultSlot, anvil);
-
-        setManualSlotActive(manualStonecutterInputSlot, stonecutter);
-        setManualSlotActive(manualStonecutterResultSlot, stonecutter);
-
-        for (var slot : getSlots(SlotSemantics.CRAFTING_GRID)) {
-            setManualSlotActive(slot, crafting);
+        if (workspaces != null) {
+            workspaces.updateResult();
+            updatePatternPreview(getPatternEncodingMode());
         }
-        for (var slot : getSlots(SlotSemantics.CRAFTING_RESULT)) {
-            setManualSlotActive(slot, crafting);
-        }
-    }
-
-    private static void setManualSlotActive(@Nullable Slot slot, boolean active) {
-        if (slot == null) {
-            return;
-        }
-        if (slot instanceof AppEngSlot appEngSlot) {
-            appEngSlot.setActive(active);
-        } else if (slot instanceof WcwtActivatableSlot activatableSlot) {
-            activatableSlot.setWcwtActive(active);
-        }
-    }
-
-    private void updateManualCraftingResult() {
-        if (getManualWorkspaceMode() != ManualWorkspaceMode.CRAFTING) {
-            return;
-        }
-
-        var ingredients = new ArrayList<ItemStack>(9);
-        for (Slot slot : getSlots(SlotSemantics.CRAFTING_GRID)) {
-            ingredients.add(slot.getItem().copy());
-        }
-
-        var input = CraftingInput.of(3, 3, ingredients);
-        var level = getPlayer().level();
-        RecipeHolder<CraftingRecipe> recipe =
-                WcwtPolymorphCompat.getCraftingRecipe(this, input, level, getPlayer()).orElse(null);
-        setCraftingTermCurrentRecipe(this, recipe);
-
-        ItemStack result = recipe == null
-                ? ItemStack.EMPTY
-                : recipe.value().assemble(input, level.registryAccess());
-        for (Slot slot : getSlots(SlotSemantics.CRAFTING_RESULT)) {
-            slot.set(result.copy());
-        }
-    }
-
-    private void updateManualSmithingResult() {
-        if (menuHost == null) {
-            return;
-        }
-        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_SMITHING);
-        if (inv == null) {
-            return;
-        }
-        manualSmithingBridge.syncFrom(inv);
-        updateManualSmithingPolymorphResult(inv);
-    }
-
-    private void updateManualSmithingPolymorphResult(InternalInventory inventory) {
-        if (getManualWorkspaceMode() != ManualWorkspaceMode.SMITHING) {
-            return;
-        }
-        var input = new SmithingRecipeInput(
-                inventory.getStackInSlot(0).copy(),
-                inventory.getStackInSlot(1).copy(),
-                inventory.getStackInSlot(2).copy());
-        var level = getPlayer().level();
-        RecipeHolder<SmithingRecipe> recipe =
-                WcwtPolymorphCompat.getSmithingRecipe(this, input, level, getPlayer()).orElse(null);
-        if (recipe == null) {
-            manualSmithingBridge.setSelectedRecipe(null);
-            manualSmithingBridge.getResultContainer().setItem(0, ItemStack.EMPTY);
-            return;
-        }
-
-        ItemStack result = recipe.value().assemble(input, level.registryAccess());
-        if (!result.isItemEnabled(level.enabledFeatures())) {
-            manualSmithingBridge.setSelectedRecipe(null);
-            manualSmithingBridge.getResultContainer().setItem(0, ItemStack.EMPTY);
-            return;
-        }
-        manualSmithingBridge.setSelectedRecipe(recipe);
-        manualSmithingBridge.getResultContainer().setRecipeUsed(recipe);
-        manualSmithingBridge.getResultContainer().setItem(0, result);
-    }
-
-    private void updateManualAnvilResult() {
-        if (menuHost == null) {
-            return;
-        }
-        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_ANVIL);
-        if (inv == null) {
-            return;
-        }
-
-        var left = inv.getStackInSlot(0);
-        var right = inv.getStackInSlot(1);
-        if (left.isEmpty()) {
-            manualAnvilBridge.syncFrom(ItemStack.EMPTY, ItemStack.EMPTY, manualAnvilName);
-            manualAnvilCost = 0;
-            return;
-        }
-
-        manualAnvilBridge.syncFrom(left, right, manualAnvilName);
-        manualAnvilCost = manualAnvilBridge.getCost();
     }
 
     public boolean isTerminalCollapsed() {
@@ -1872,171 +1267,19 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     public List<RecipeHolder<StonecutterRecipe>> getManualStonecutterRecipes() {
-        updateManualStonecutterRecipes();
-        return manualStonecutterRecipes;
+        return workspaces.stonecutter.recipes();
     }
 
     @Nullable
     public ResourceLocation getManualStonecutterRecipeId() {
-        updateManualStonecutterRecipes();
-        return manualStonecutterRecipeId;
+        return workspaces.stonecutter.recipeId();
     }
 
     public void setManualStonecutterRecipeId(@Nullable ResourceLocation recipeId) {
-        manualStonecutterPendingSyncedIndex = -1;
-        updateManualStonecutterRecipes();
-        if (recipeId == null) {
-            manualStonecutterRecipeId = null;
-            manualStonecutterSelectedIndex = -1;
-        } else {
-            int found = -1;
-            for (int i = 0; i < manualStonecutterRecipes.size(); i++) {
-                if (manualStonecutterRecipes.get(i).id().equals(recipeId)) {
-                    found = i;
-                    break;
-                }
-            }
-            manualStonecutterSelectedIndex = found;
-            manualStonecutterRecipeId = found >= 0 ? manualStonecutterRecipes.get(found).id() : null;
-        }
-        updateManualStonecutterResult();
+        workspaces.stonecutter.selectRecipe(recipeId);
         if (!isClientSide()) {
             broadcastChanges();
         }
-    }
-
-    private void syncManualStonecutterRecipeIdFromIndex() {
-        updateManualStonecutterRecipes();
-        if (manualStonecutterSelectedIndex >= 0 && manualStonecutterSelectedIndex < manualStonecutterRecipes.size()) {
-            manualStonecutterRecipeId = manualStonecutterRecipes.get(manualStonecutterSelectedIndex).id();
-        } else {
-            manualStonecutterRecipeId = null;
-        }
-    }
-
-    private void updateManualStonecutterRecipes() {
-        ItemStack inputStack = ItemStack.EMPTY;
-        if (menuHost != null) {
-            var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
-            if (inv != null) {
-                inputStack = inv.getStackInSlot(0);
-            }
-        }
-        AEItemKey inputKey = inputStack.isEmpty() ? null : AEItemKey.of(inputStack);
-        RecipeManager recipeManager = inputKey == null ? null : getPlayer().level().getRecipeManager();
-        if (Objects.equals(inputKey, manualStonecutterRecipesInputKey)
-                && recipeManager == manualStonecutterRecipesManager) {
-            validateManualStonecutterSelection();
-            return;
-        }
-        manualStonecutterRecipesInputKey = inputKey;
-        manualStonecutterRecipesManager = recipeManager;
-        manualStonecutterRecipes.clear();
-        if (inputKey == null) {
-            manualStonecutterRecipeId = null;
-            manualStonecutterSelectedIndex = -1;
-            return;
-        }
-        var level = getPlayer().level();
-        var recipeInput = new SingleRecipeInput(inputStack.copyWithCount(1));
-        manualStonecutterRecipes.addAll(
-                level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING, recipeInput, level));
-        if (manualStonecutterRecipeId == null && manualStonecutterSelectedIndex < 0
-                && manualStonecutterPendingSyncedIndex >= 0
-                && manualStonecutterPendingSyncedIndex < manualStonecutterRecipes.size()) {
-            manualStonecutterSelectedIndex = manualStonecutterPendingSyncedIndex;
-            manualStonecutterPendingSyncedIndex = -1;
-        }
-        validateManualStonecutterSelection();
-    }
-
-    private void validateManualStonecutterSelection() {
-        if (manualStonecutterRecipes.isEmpty()) {
-            manualStonecutterRecipeId = null;
-            manualStonecutterSelectedIndex = -1;
-            return;
-        }
-        if (manualStonecutterRecipeId != null) {
-            for (int i = 0; i < manualStonecutterRecipes.size(); i++) {
-                if (manualStonecutterRecipes.get(i).id().equals(manualStonecutterRecipeId)) {
-                    manualStonecutterSelectedIndex = i;
-                    return;
-                }
-            }
-        }
-        if (manualStonecutterSelectedIndex >= 0 && manualStonecutterSelectedIndex < manualStonecutterRecipes.size()) {
-            manualStonecutterRecipeId = manualStonecutterRecipes.get(manualStonecutterSelectedIndex).id();
-            return;
-        }
-        manualStonecutterRecipeId = null;
-        manualStonecutterSelectedIndex = -1;
-    }
-
-    private void updateManualStonecutterResult() {
-        updateManualStonecutterRecipes();
-        if (menuHost == null) {
-            manualStonecutterResultContainer.setItem(0, ItemStack.EMPTY);
-            return;
-        }
-        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
-        if (inv == null || inv.getStackInSlot(0).isEmpty()
-                || manualStonecutterSelectedIndex < 0
-                || manualStonecutterSelectedIndex >= manualStonecutterRecipes.size()) {
-            manualStonecutterResultContainer.setItem(0, ItemStack.EMPTY);
-            return;
-        }
-        var recipe = manualStonecutterRecipes.get(manualStonecutterSelectedIndex);
-        var level = getPlayer().level();
-        ItemStack result = recipe.value().assemble(
-                new SingleRecipeInput(inv.getStackInSlot(0).copyWithCount(1)), level.registryAccess());
-        if (!result.isItemEnabled(level.enabledFeatures())) {
-            manualStonecutterResultContainer.setItem(0, ItemStack.EMPTY);
-            return;
-        }
-        manualStonecutterResultContainer.setRecipeUsed(recipe);
-        manualStonecutterResultContainer.setItem(0, result);
-    }
-
-    private void takeManualStonecutterResult(Player player, ItemStack stack) {
-        var inv = menuHost == null ? null
-                : menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
-        if (inv == null) {
-            return;
-        }
-        ItemStack current = inv.getStackInSlot(0);
-        if (current.isEmpty()) {
-            return;
-        }
-        ItemStack[] before = new ItemStack[] { current.copy() };
-        stack.onCraftedBy(player.level(), player, stack.getCount());
-        manualStonecutterResultContainer.awardUsedRecipes(player, List.of(current.copy()));
-        ItemStack remaining = current.copy();
-        remaining.shrink(1);
-        inv.setItemDirect(0, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
-        playManualStonecutterSound(player);
-        if (remaining.isEmpty()) {
-            restockManualWorkspaceInputsAeStyle(inv, before);
-        }
-        updateManualStonecutterResult();
-    }
-
-    private void playManualStonecutterSound(Player player) {
-        long gameTime = player.level().getGameTime();
-        if (lastManualStonecutterSoundTime != gameTime) {
-            lastManualStonecutterSoundTime = gameTime;
-            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.UI_STONECUTTER_TAKE_RESULT, SoundSource.BLOCKS, 1.0F, 1.0F);
-        }
-    }
-
-    private static String normalizeManualAnvilName(String name) {
-        if (name == null) {
-            return "";
-        }
-        String filtered = net.minecraft.util.StringUtil.filterText(name);
-        return filtered.length() <= AnvilMenu.MAX_NAME_LENGTH
-                ? filtered
-                : filtered.substring(0, AnvilMenu.MAX_NAME_LENGTH);
     }
 
     public List<RecipeHolder<StonecutterRecipe>> getStonecuttingRecipes() {
@@ -2124,29 +1367,25 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     public boolean isManualCraftingItemSubstitution() {
-        return manualCraftingItemSubstitution;
+        return workspaces.crafting.substitutesItems();
     }
 
     public void setManualCraftingItemSubstitution(boolean substitute) {
-        if (manualCraftingItemSubstitution != substitute) {
-            manualCraftingItemSubstitution = substitute;
-            if (menuHost != null) {
-                menuHost.setManualCraftingItemSubstitution(substitute);
-            }
+        if (workspaces.crafting.substitutesItems() != substitute) {
+            workspaces.crafting.setSubstituteItems(substitute);
+            menuHost.setManualCraftingItemSubstitution(substitute);
             broadcastChanges();
         }
     }
 
     public boolean isManualCraftingFluidSubstitution() {
-        return manualCraftingFluidSubstitution;
+        return workspaces.crafting.substitutesFluids();
     }
 
     public void setManualCraftingFluidSubstitution(boolean substitute) {
-        if (manualCraftingFluidSubstitution != substitute) {
-            manualCraftingFluidSubstitution = substitute;
-            if (menuHost != null) {
-                menuHost.setManualCraftingFluidSubstitution(substitute);
-            }
+        if (workspaces.crafting.substitutesFluids() != substitute) {
+            workspaces.crafting.setSubstituteFluids(substitute);
+            menuHost.setManualCraftingFluidSubstitution(substitute);
             broadcastChanges();
         }
     }
@@ -2823,13 +2062,13 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 slotStack.grow(toInsert);
                 blankPatternSlot.set(slotStack);
             } else {
-                returnExtracted(energySource, storage, blankKey, extracted);
+                network.giveBack(blankKey, extracted);
                 return;
             }
 
             long leftover = extracted - toInsert;
             if (leftover > 0) {
-                returnExtracted(energySource, storage, blankKey, leftover);
+                network.giveBack(blankKey, leftover);
             }
             if (initializingMenu) {
                 forceInventorySyncOnNextBroadcast();
@@ -2847,7 +2086,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
      * 这里强制下一次 broadcastChanges 走完整 AE 菜单同步，避免库存同步节流让客户端 repo/link 状态滞后一拍，
      * 出现“空白样板已补回，但主网络区仍整片发灰”的假断线显示。
      */
-    private void forceInventorySyncOnNextBroadcast() {
+    void forceInventorySyncOnNextBroadcast() {
         lastInventorySyncTick = Long.MIN_VALUE;
     }
 
@@ -2866,7 +2105,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             case SWITCH_FILTERS -> menuHost.switchMagnetFilters();
             case OPEN_MAGNET_MENU -> openWcwtSubMenu(ModMenus.WCWT_MAGNET_MENU.get());
             case OPEN_TRASH_MENU -> openWcwtSubMenu(ModMenus.WCWT_TRASH_MENU.get());
-            case CLEAR_MANUAL_WORKSPACE -> clearManualWorkspaceToNetwork();
+            case CLEAR_MANUAL_WORKSPACE -> workspaces.moveIngredientsToNetwork(workspaces.mode());
             default -> {
             }
         }
@@ -2882,7 +2121,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             PacketDistributor.sendToServer(new TopActionPacket(containerId, TopActionPacket.Action.CLEAR_MANUAL_WORKSPACE));
             return;
         }
-        clearManualWorkspaceToNetwork();
+        workspaces.moveIngredientsToNetwork(workspaces.mode());
     }
 
     @Override
@@ -2895,158 +2134,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             sendClientAction(ACTION_CLEAR_MANUAL_TO_PLAYER);
             return;
         }
-        clearManualWorkspaceToPlayerInventory();
-    }
-
-    private void clearManualWorkspaceToNetwork() {
-        moveManualWorkspaceToNetwork(getManualWorkspaceMode());
-    }
-
-    private void clearManualWorkspaceToPlayerInventory() {
-        if (menuHost == null) {
-            return;
-        }
-        var target = getCurrentManualWorkspaceInputInventory();
-        if (target == null) {
-            return;
-        }
-        var playerInv = new PlayerInternalInventory(getPlayerInventory());
-        for (int i = 0; i < target.size(); ++i) {
-            for (int emptyLoop = 0; emptyLoop < 2; ++emptyLoop) {
-                boolean allowEmpty = emptyLoop == 1;
-                final int hotbarSize = 9;
-                for (int j = hotbarSize; j-- > 0;) {
-                    if (playerInv.getStackInSlot(j).isEmpty() == allowEmpty) {
-                        target.setItemDirect(i, playerInv.getSlotInv(j).addItems(target.getStackInSlot(i)));
-                    }
-                }
-                for (int j = hotbarSize; j < Inventory.INVENTORY_SIZE; ++j) {
-                    if (playerInv.getStackInSlot(j).isEmpty() == allowEmpty) {
-                        target.setItemDirect(i, playerInv.getSlotInv(j).addItems(target.getStackInSlot(i)));
-                    }
-                }
-            }
-        }
-        updateManualWorkspaceResults();
-        broadcastChanges();
-    }
-
-    /**
-     * Puts back something this menu already took out of the network. A powered insert can fall short when
-     * energy runs out, so the rest goes in unpowered (the energy was paid on extraction), and whatever the
-     * network still refuses goes to the player rather than vanishing.
-     */
-    private void returnExtracted(appeng.api.networking.energy.IEnergySource energy,
-                                 appeng.api.storage.MEStorage storage, AEKey key, long amount) {
-        if (amount <= 0) {
-            return;
-        }
-        long remaining = amount - StorageHelper.poweredInsert(energy, storage, key, amount, getActionSource());
-        if (remaining > 0) {
-            remaining -= storage.insert(key, remaining, Actionable.MODULATE, getActionSource());
-        }
-        if (remaining <= 0) {
-            return;
-        }
-        if (key instanceof AEItemKey itemKey) {
-            while (remaining > 0) {
-                int count = (int) Math.min(remaining, itemKey.getMaxStackSize());
-                ItemStack stack = itemKey.toStack(count);
-                if (!getPlayer().getInventory().add(stack)) {
-                    getPlayer().drop(stack, false);
-                }
-                remaining -= count;
-            }
-        } else {
-            WcwtMod.LOGGER.warn("WCWT could not return {} x {} to the network", remaining, key);
-        }
-    }
-
-    private void restockManualWorkspaceInputsAeStyle(InternalInventory inventory, ItemStack[] before) {
-        if (isClientSide() || menuHost == null || before == null) {
-            return;
-        }
-        var filter = ViewCellItem.createItemFilter(getViewCells());
-        for (int slot = 0; slot < Math.min(inventory.size(), before.length); slot++) {
-            ItemStack previous = before[slot];
-            if (previous == null || previous.isEmpty()) {
-                continue;
-            }
-            ItemStack current = inventory.getStackInSlot(slot);
-            // 对齐 AE 工作台结果槽逻辑：
-            // 只有当本次操作把该输入槽真正耗空时，才从网络补回 1 个相同材料；
-            // 不维持输入槽原有堆叠数量。
-            if (!current.isEmpty()) {
-                continue;
-            }
-            AEItemKey key = AEItemKey.of(previous);
-            if (key == null || filter != null && !filter.isListed(key)) {
-                continue;
-            }
-            long extracted = StorageHelper.poweredExtraction(energySource, storage, key, 1, getActionSource());
-            if (extracted <= 0) {
-                continue;
-            }
-            ItemStack remainder = inventory.insertItem(slot, key.toStack(1), false);
-            if (!remainder.isEmpty()) {
-                returnExtracted(energySource, storage, key, remainder.getCount());
-            }
-        }
-    }
-
-    @Nullable
-    private InternalInventory getCurrentManualWorkspaceInputInventory() {
-        return getManualWorkspaceInputInventory(getManualWorkspaceMode());
-    }
-
-    @Nullable
-    private InternalInventory getManualWorkspaceInputInventory(ManualWorkspaceMode mode) {
-        if (menuHost == null) {
-            return null;
-        }
-        return switch (mode) {
-            case CRAFTING -> getCraftingMatrix();
-            case SMITHING -> menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_SMITHING);
-            case ANVIL -> menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_ANVIL);
-            case STONECUTTER -> menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
-        };
+        workspaces.moveIngredientsToPlayer();
     }
 
     public boolean moveManualWorkspaceToNetwork(ManualWorkspaceMode mode) {
-        if (menuHost == null || mode == null) {
-            return false;
-        }
-        var target = getManualWorkspaceInputInventory(mode);
-        if (target == null) {
-            return false;
-        }
-        boolean changed = false;
-        var storage = menuHost.getInventory();
-        var energy = getEnergySource();
-        var source = getActionSource();
-        for (int i = 0; i < target.size(); i++) {
-            ItemStack stack = target.getStackInSlot(i);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            var key = AEItemKey.of(stack);
-            if (key == null) {
-                continue;
-            }
-            long inserted = StorageHelper.poweredInsert(energy, storage, key, stack.getCount(), source);
-            if (inserted <= 0) {
-                continue;
-            }
-            ItemStack remaining = stack.copy();
-            remaining.shrink((int) Math.min(inserted, Integer.MAX_VALUE));
-            target.setItemDirect(i, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
-            changed = true;
-        }
-        if (changed) {
-            updateManualWorkspaceResults();
-            broadcastChanges();
-        }
-        return changed;
+        return workspaces.moveIngredientsToNetwork(mode);
     }
 
     private void openWcwtSubMenu(MenuType<?> menuType) {
@@ -3553,20 +2645,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             if (isPlayerArmorSlot(sourceSlot)) {
                 return quickMovePlayerEquipmentToInventory(player, sourceSlot);
             }
-            if (sourceSlot == manualAnvilResultSlot) {
-                ItemStack result = quickMoveManualAnvilResult(player);
-                updateManualAnvilResult();
-                return result;
-            }
-            if (sourceSlot == manualSmithingResultSlot) {
-                ItemStack result = quickMoveManualSmithingResult(player);
-                updateManualSmithingResult();
-                return result;
-            }
-            if (sourceSlot == manualStonecutterResultSlot) {
-                ItemStack result = quickMoveManualStonecutterResult(player);
-                updateManualStonecutterResult();
-                return result;
+            if (workspaces.isResult(sourceSlot)) {
+                return workspaces.quickMoveResult(player, sourceSlot);
             }
             if (sourceSlot instanceof PatternProviderSlot patternProviderSlot) {
                 return quickMovePatternProviderSlot(player, patternProviderSlot);
@@ -3663,137 +2743,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return original;
     }
 
-    private ItemStack quickMoveManualSmithingResult(Player player) {
-        if (!canCraftManualWorkspaceResult(player, manualSmithingResultSlot)) {
-            return ItemStack.EMPTY;
-        }
-
-        ItemStack resultStack = manualSmithingResultSlot.getItem().copy();
-        if (!moveWholeStackToPlayerInventory(resultStack)) {
-            return ItemStack.EMPTY;
-        }
-
-        manualSmithingBridge.takeResult(player, resultStack.copy());
-        return resultStack;
-    }
-
-    private ItemStack quickMoveManualAnvilResult(Player player) {
-        if (!canCraftManualWorkspaceResult(player, manualAnvilResultSlot)) {
-            return ItemStack.EMPTY;
-        }
-
-        ItemStack resultStack = manualAnvilResultSlot.getItem().copy();
-        if (!moveWholeStackToPlayerInventory(resultStack)) {
-            return ItemStack.EMPTY;
-        }
-
-        manualAnvilBridge.takeResult(player, resultStack.copy());
-        return resultStack;
-    }
-
-    private ItemStack quickMoveManualStonecutterResult(Player player) {
-        if (!canCraftManualWorkspaceResult(player, manualStonecutterResultSlot)
-                || menuHost == null) {
-            return ItemStack.EMPTY;
-        }
-        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
-        if (inv == null) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack input = inv.getStackInSlot(0);
-        if (input.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-
-        ItemStack unitResult = manualStonecutterResultSlot.getItem().copy();
-        int perCraft = Math.max(1, unitResult.getCount());
-        int maxStackSize = Math.max(1, unitResult.getMaxStackSize());
-        int roomInPlayer = countInventoryCapacityFor(player, unitResult);
-        int maxCraftsByRoom = roomInPlayer / perCraft;
-        if (maxCraftsByRoom <= 0) {
-            return ItemStack.EMPTY;
-        }
-
-        // Batch up to one full output stack (at least 1 craft) per quickMoveStack call so shift-clicking
-        // a full inventory avoids thousands of per-item inventory snapshots and AE extractions.
-        int targetCrafts = Math.min(maxCraftsByRoom, Math.max(1, maxStackSize / perCraft));
-        int fromSlot = Math.min(input.getCount(), targetCrafts);
-        int fromNetwork = 0;
-        AEItemKey inputKey = AEItemKey.of(input);
-        if (fromSlot < targetCrafts && !isClientSide() && inputKey != null) {
-            var filter = ViewCellItem.createItemFilter(getViewCells());
-            if (filter == null || filter.isListed(inputKey)) {
-                long extracted = StorageHelper.poweredExtraction(energySource, storage, inputKey,
-                        targetCrafts - fromSlot, getActionSource());
-                fromNetwork = (int) Math.min(extracted, targetCrafts - fromSlot);
-            }
-        }
-
-        int totalCrafts = fromSlot + fromNetwork;
-        if (totalCrafts <= 0) {
-            return ItemStack.EMPTY;
-        }
-
-        int totalOutputs = totalCrafts * perCraft;
-        var playerTarget = new PlayerInternalInventory(player.getInventory());
-        int remainingOutputs = totalOutputs;
-        while (remainingOutputs > 0) {
-            int chunk = Math.min(maxStackSize, remainingOutputs);
-            ItemStack chunkStack = unitResult.copyWithCount(chunk);
-            chunkStack.onCraftedBy(player.level(), player, chunk);
-            ItemStack leftover = playerTarget.addItems(chunkStack);
-            remainingOutputs -= (chunk - leftover.getCount());
-            if (!leftover.isEmpty()) {
-                // Unexpectedly ran out of room; return any excess we couldn't insert.
-                int uncraftedOutputs = remainingOutputs + leftover.getCount();
-                int refundCrafts = uncraftedOutputs / perCraft;
-                if (refundCrafts > 0 && inputKey != null && !isClientSide()) {
-                    returnExtracted(energySource, storage, inputKey, refundCrafts);
-                }
-                totalCrafts -= refundCrafts;
-                break;
-            }
-        }
-        if (totalCrafts <= 0) {
-            return ItemStack.EMPTY;
-        }
-
-        int consumeFromSlot = Math.min(fromSlot, totalCrafts);
-        ItemStack[] before = new ItemStack[] { input.copy() };
-        manualStonecutterResultContainer.awardUsedRecipes(player, List.of(input.copy()));
-        ItemStack remainingInput = input.copy();
-        remainingInput.shrink(consumeFromSlot);
-        inv.setItemDirect(0, remainingInput.isEmpty() ? ItemStack.EMPTY : remainingInput);
-        playManualStonecutterSound(player);
-        if (remainingInput.isEmpty()) {
-            restockManualWorkspaceInputsAeStyle(inv, before);
-        }
-        return unitResult;
-    }
-
-    private int countInventoryCapacityFor(Player player, ItemStack template) {
-        if (player == null || template.isEmpty()) {
-            return 0;
-        }
-        var items = player.getInventory().items;
-        int maxStack = Math.max(1, template.getMaxStackSize());
-        int capacity = 0;
-        for (int i = 0; i < items.size(); i++) {
-            ItemStack existing = items.get(i);
-            if (existing.isEmpty()) {
-                capacity += maxStack;
-            } else if (ItemStack.isSameItemSameComponents(existing, template) && existing.getCount() < maxStack) {
-                capacity += maxStack - existing.getCount();
-            }
-        }
-        return capacity;
-    }
-
     /**
      * Moves a whole crafted result into the player inventory, or nothing at all. Workspace results consume
      * their inputs as one unit, so a partial insert would either lose the remainder or skip the consumption.
      */
-    private boolean moveWholeStackToPlayerInventory(ItemStack stack) {
+    boolean moveWholeStackToPlayerInventory(ItemStack stack) {
         int start = getPlayerInventoryStartMenuIndex();
         if (start < 0 || stack.isEmpty()) {
             return false;
@@ -3963,707 +2917,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return getSlots(WcwtSlotSemantics.AE2WTLIB_OFFHAND).contains(slot);
     }
 
-    private boolean isInactiveManualWorkspaceInputSemantic(@Nullable appeng.menu.SlotSemantic semantic) {
-        var mode = getManualWorkspaceMode();
-        if (semantic == SlotSemantics.CRAFTING_GRID) {
-            return mode != ManualWorkspaceMode.CRAFTING;
-        }
-        if (semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_TEMPLATE
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_BASE
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_ADDITION) {
-            return mode != ManualWorkspaceMode.SMITHING;
-        }
-        if (semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT) {
-            return mode != ManualWorkspaceMode.ANVIL;
-        }
-        if (semantic == WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT) {
-            return mode != ManualWorkspaceMode.STONECUTTER;
-        }
-        return false;
-    }
-
-    private static boolean isManualSmithingOrAnvilInputSemantic(@Nullable appeng.menu.SlotSemantic semantic) {
-        return semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_TEMPLATE
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_BASE
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_SMITHING_ADDITION
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_LEFT
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_ANVIL_RIGHT
-                || semantic == WcwtSlotSemantics.WCWT_MANUAL_STONECUTTER_INPUT;
-    }
-
     public boolean isManualWorkspaceResultSlot(@Nullable Slot slot) {
-        return slot != null && (slot == manualStonecutterResultSlot
-                || slot == manualSmithingResultSlot
-                || slot == manualAnvilResultSlot);
+        return workspaces.isResult(slot);
     }
 
-    private boolean shouldHandleManualWorkspaceResultAction(InventoryAction action, int slotIndex) {
-        return isCraftingResultAction(action)
-                && slotIndex >= 0
-                && slotIndex < slots.size()
-                && isManualWorkspaceResultSlot(slots.get(slotIndex));
-    }
-
-    private boolean canCraftManualWorkspaceResult(Player player, @Nullable Slot resultSlot) {
-        if (resultSlot == null) {
-            return false;
-        }
-        if (resultSlot instanceof ManualStonecutterResultSlot s) {
-            return s.canCraft(player);
-        }
-        if (resultSlot instanceof ManualSmithingResultSlot s) {
-            return s.canCraft(player);
-        }
-        if (resultSlot instanceof ManualAnvilResultSlot s) {
-            return s.canCraft(player);
-        }
-        return resultSlot.isActive() && resultSlot.hasItem() && resultSlot.mayPickup(player);
-    }
-
-    private void handleManualWorkspaceResultAction(ServerPlayer player, InventoryAction action, Slot resultSlot) {
-        if (!canCraftManualWorkspaceResult(player, resultSlot)) {
-            return;
-        }
-        if (resultSlot == manualStonecutterResultSlot) {
-            handleManualStonecutterAction(player, action);
-            updateManualStonecutterResult();
-            forceInventorySyncOnNextBroadcast();
-            broadcastChanges();
-            return;
-        }
-        if (resultSlot == manualSmithingResultSlot) {
-            handleManualBridgeAction(player, action, manualSmithingResultSlot,
-                    () -> manualSmithingBridge.takeResult(player, manualSmithingResultSlot.getItem().copy()),
-                    this::updateManualSmithingResult);
-            forceInventorySyncOnNextBroadcast();
-            broadcastChanges();
-            return;
-        }
-        if (resultSlot == manualAnvilResultSlot) {
-            handleManualBridgeAction(player, action, manualAnvilResultSlot,
-                    () -> manualAnvilBridge.takeResult(player, manualAnvilResultSlot.getItem().copy()),
-                    this::updateManualAnvilResult);
-            forceInventorySyncOnNextBroadcast();
-            broadcastChanges();
-        }
-    }
-
-    private void handleManualStonecutterAction(ServerPlayer player, InventoryAction action) {
-        if (menuHost == null) {
-            return;
-        }
-        var inv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER);
-        if (inv == null) {
-            return;
-        }
-        ItemStack unitResult = manualStonecutterResultSlot.getItem().copy();
-        if (unitResult.isEmpty()) {
-            return;
-        }
-        int perCraft = Math.max(1, unitResult.getCount());
-        int maxStackSize = Math.max(1, unitResult.getMaxStackSize());
-        int craftsPerStack = Math.max(1, maxStackSize / perCraft);
-
-        if (action == InventoryAction.CRAFT_ITEM || action == InventoryAction.CRAFT_STACK) {
-            ItemStack carried = getCarried();
-            if (!carried.isEmpty() && !ItemStack.isSameItemSameComponents(carried, unitResult)) {
-                return;
-            }
-            int roomInHand = carried.isEmpty() ? maxStackSize : Math.max(0, maxStackSize - carried.getCount());
-            int maxByHand = roomInHand / perCraft;
-            int requested = action == InventoryAction.CRAFT_STACK ? Math.min(craftsPerStack, maxByHand) : (maxByHand > 0 ? 1 : 0);
-            if (requested <= 0) {
-                return;
-            }
-            int crafted = consumeManualStonecutterInputs(player, inv, requested);
-            if (crafted <= 0) {
-                return;
-            }
-            int totalOut = crafted * perCraft;
-            ItemStack out = unitResult.copyWithCount(carried.isEmpty() ? totalOut : carried.getCount() + totalOut);
-            out.onCraftedBy(player.level(), player, totalOut);
-            setCarried(out);
-            return;
-        }
-
-        // CRAFT_SHIFT -> up to 1 stack into player inventory; CRAFT_ALL (Space) -> fill player inventory.
-        int roomInInv = countInventoryCapacityFor(player, unitResult);
-        int maxByInv = roomInInv / perCraft;
-        int requested = action == InventoryAction.CRAFT_ALL
-                ? maxByInv
-                : Math.min(craftsPerStack, maxByInv);
-        if (requested <= 0) {
-            return;
-        }
-        int crafted = consumeManualStonecutterInputs(player, inv, requested);
-        if (crafted <= 0) {
-            return;
-        }
-        var playerTarget = new PlayerInternalInventory(player.getInventory());
-        int remainingOutputs = crafted * perCraft;
-        while (remainingOutputs > 0) {
-            int chunk = Math.min(maxStackSize, remainingOutputs);
-            ItemStack chunkStack = unitResult.copyWithCount(chunk);
-            chunkStack.onCraftedBy(player.level(), player, chunk);
-            ItemStack leftover = playerTarget.addItems(chunkStack);
-            remainingOutputs -= chunk;
-            if (!leftover.isEmpty()) {
-                Platform.spawnDrops(player.level(), player.blockPosition(), List.of(leftover));
-            }
-        }
-    }
-
-    private int consumeManualStonecutterInputs(Player player, InternalInventory inv, int requestedCrafts) {
-        ItemStack input = inv.getStackInSlot(0);
-        if (input.isEmpty() || requestedCrafts <= 0) {
-            return 0;
-        }
-        int fromSlot = Math.min(input.getCount(), requestedCrafts);
-        int fromNetwork = 0;
-        AEItemKey inputKey = AEItemKey.of(input);
-        if (fromSlot < requestedCrafts && !isClientSide() && inputKey != null) {
-            var filter = ViewCellItem.createItemFilter(getViewCells());
-            if (filter == null || filter.isListed(inputKey)) {
-                long extracted = StorageHelper.poweredExtraction(energySource, storage, inputKey,
-                        requestedCrafts - fromSlot, getActionSource());
-                fromNetwork = (int) Math.min(extracted, requestedCrafts - fromSlot);
-            }
-        }
-        int totalCrafts = fromSlot + fromNetwork;
-        if (totalCrafts <= 0) {
-            return 0;
-        }
-        ItemStack[] before = new ItemStack[] { input.copy() };
-        manualStonecutterResultContainer.awardUsedRecipes(player, List.of(input.copy()));
-        ItemStack remainingInput = input.copy();
-        remainingInput.shrink(fromSlot);
-        inv.setItemDirect(0, remainingInput.isEmpty() ? ItemStack.EMPTY : remainingInput);
-        playManualStonecutterSound(player);
-        if (remainingInput.isEmpty()) {
-            restockManualWorkspaceInputsAeStyle(inv, before);
-        }
-        return totalCrafts;
-    }
-
-    private void handleManualBridgeAction(ServerPlayer player, InventoryAction action, Slot resultSlot,
-                                          Runnable takeOne, Runnable refreshResult) {
-        ItemStack template = resultSlot.getItem().copy();
-        if (template.isEmpty()) {
-            return;
-        }
-        int perCraft = Math.max(1, template.getCount());
-        int maxStackSize = Math.max(1, template.getMaxStackSize());
-        int craftsPerStack = Math.max(1, maxStackSize / perCraft);
-        int maxCrafts = switch (action) {
-            case CRAFT_ITEM -> 1;
-            case CRAFT_STACK, CRAFT_SHIFT -> craftsPerStack;
-            case CRAFT_ALL -> craftsPerStack * Inventory.INVENTORY_SIZE;
-            default -> 0;
-        };
-        boolean toHand = action == InventoryAction.CRAFT_ITEM || action == InventoryAction.CRAFT_STACK;
-        for (int i = 0; i < maxCrafts; i++) {
-            if (!canCraftManualWorkspaceResult(player, resultSlot)) {
-                break;
-            }
-            ItemStack current = resultSlot.getItem().copy();
-            if (!ItemStack.isSameItemSameComponents(template, current)) {
-                break;
-            }
-            if (toHand) {
-                ItemStack carried = getCarried();
-                if (!carried.isEmpty()
-                        && (!ItemStack.isSameItemSameComponents(carried, current)
-                                || carried.getCount() + current.getCount() > current.getMaxStackSize())) {
-                    break;
-                }
-                takeOne.run();
-                if (carried.isEmpty()) {
-                    setCarried(current);
-                } else {
-                    ItemStack merged = carried.copy();
-                    merged.grow(current.getCount());
-                    setCarried(merged);
-                }
-            } else {
-                if (!moveWholeStackToPlayerInventory(current)) {
-                    break;
-                }
-                takeOne.run();
-            }
-            refreshResult.run();
-        }
-    }
-
-    private boolean shouldHandleManualCraftingResultAction(InventoryAction action, int slotIndex) {
-        if (getManualWorkspaceMode() != ManualWorkspaceMode.CRAFTING
-                || !isCraftingResultAction(action)
-                || !isManualCraftingReplacementEnabled()
-                || slotIndex < 0
-                || slotIndex >= slots.size()) {
-            return false;
-        }
-        return getSlots(SlotSemantics.CRAFTING_RESULT).contains(slots.get(slotIndex));
-    }
-
-    private static boolean isCraftingResultAction(InventoryAction action) {
-        return action == InventoryAction.CRAFT_SHIFT
-                || action == InventoryAction.CRAFT_ALL
-                || action == InventoryAction.CRAFT_ITEM
-                || action == InventoryAction.CRAFT_STACK;
-    }
-
-    private boolean isManualCraftingReplacementEnabled() {
-        return isManualCraftingItemSubstitution() || isManualCraftingFluidSubstitution();
-    }
-
-    private void handleManualCraftingResultAction(ServerPlayer player, InventoryAction action) {
-        InternalInventory craftingMatrix = getCraftingMatrix();
-        ItemStack initialOutput = getManualCraftingOutput();
-        if (initialOutput.isEmpty()) {
-            return;
-        }
-
-        int howManyPerCraft = Math.max(1, initialOutput.getCount());
-        int maxTimesToCraft;
-        InternalInventory target;
-        if (action == InventoryAction.CRAFT_SHIFT || action == InventoryAction.CRAFT_ALL) {
-            target = new PlayerInternalInventory(player.getInventory());
-            if (action == InventoryAction.CRAFT_SHIFT) {
-                maxTimesToCraft = Math.max(1, initialOutput.getMaxStackSize() / howManyPerCraft);
-            } else {
-                maxTimesToCraft = Math.max(1,
-                        initialOutput.getMaxStackSize() / howManyPerCraft * Inventory.INVENTORY_SIZE);
-            }
-        } else {
-            target = new CarriedItemInventory(this);
-            maxTimesToCraft = action == InventoryAction.CRAFT_STACK
-                    ? Math.max(1, initialOutput.getMaxStackSize() / howManyPerCraft)
-                    : 1;
-        }
-
-        boolean craftedAny = false;
-        RecipeHolder<CraftingRecipe> cachedAlternativesRecipe = null;
-        ManualCraftingRecipeAlternatives cachedAlternatives = null;
-        manualCraftingActionSnapshot = null;
-        try {
-            for (int crafted = 0; crafted < maxTimesToCraft; crafted++) {
-                CraftingInput input = createManualCraftingInput(craftingMatrix);
-                RecipeHolder<CraftingRecipe> recipe = getCurrentRecipe();
-                if (recipe == null || !recipe.value().matches(input, player.level())) {
-                    updateManualCraftingResult();
-                    recipe = getCurrentRecipe();
-                    input = createManualCraftingInput(craftingMatrix);
-                    if (recipe == null || !recipe.value().matches(input, player.level())) {
-                        return;
-                    }
-                }
-
-                ItemStack output = recipe.value().assemble(input, player.level().registryAccess());
-                if (output.isEmpty() || !ItemStack.isSameItemSameComponents(initialOutput, output)) {
-                    return;
-                }
-                if (!target.simulateAdd(output).isEmpty()) {
-                    return;
-                }
-
-                ManualCraftingRecipeAlternatives recipeAlternatives = null;
-                if (isManualCraftingItemSubstitution()) {
-                    if (cachedAlternatives == null || cachedAlternativesRecipe != recipe) {
-                        cachedAlternativesRecipe = recipe;
-                        cachedAlternatives = new ManualCraftingRecipeAlternatives(recipe);
-                    }
-                    recipeAlternatives = cachedAlternatives;
-                }
-
-                ItemStack craftedStack = craftManualCraftingItem(player, recipe, output, recipeAlternatives);
-                if (craftedStack.isEmpty()) {
-                    return;
-                }
-                craftedAny = true;
-
-                ItemStack extra = target.addItems(craftedStack);
-                if (!extra.isEmpty()) {
-                    Platform.spawnDrops(player.level(), player.blockPosition(), List.of(extra));
-                    return;
-                }
-            }
-        } finally {
-            manualCraftingActionSnapshot = null;
-            if (craftedAny) {
-                slotsChanged(craftingMatrix.toContainer());
-                // Let the normal server menu tick perform the full inventory broadcast once for the whole action.
-                forceInventorySyncOnNextBroadcast();
-            }
-        }
-    }
-
-    private ItemStack getManualCraftingOutput() {
-        for (Slot resultSlot : getSlots(SlotSemantics.CRAFTING_RESULT)) {
-            ItemStack stack = resultSlot.getItem();
-            if (!stack.isEmpty()) {
-                return stack.copy();
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private CraftingInput createManualCraftingInput(InternalInventory craftingMatrix) {
-        List<ItemStack> items = new ArrayList<>(9);
-        for (int i = 0; i < Math.min(9, craftingMatrix.size()); i++) {
-            items.add(craftingMatrix.getStackInSlot(i).copy());
-        }
-        while (items.size() < 9) {
-            items.add(ItemStack.EMPTY);
-        }
-        return CraftingInput.of(3, 3, items);
-    }
-
-    private ItemStack craftManualCraftingItem(Player player, RecipeHolder<CraftingRecipe> recipe, ItemStack output,
-            @Nullable ManualCraftingRecipeAlternatives recipeAlternatives) {
-        InternalInventory craftingMatrix = getCraftingMatrix();
-        ItemStack[] before = snapshotManualCraftingGrid(craftingMatrix);
-        ItemStack crafted = output.copy();
-
-        crafted.onCraftedBy(player.level(), player, crafted.getCount());
-        EventHooks.firePlayerCraftingEvent(player, crafted, craftingMatrix.toContainer());
-
-        consumeManualCraftingIngredients(player, craftingMatrix, recipe);
-        restockManualCraftingInputs(craftingMatrix, before, recipe, crafted, recipeAlternatives);
-        return crafted;
-    }
-
-    private static ItemStack[] snapshotManualCraftingGrid(InternalInventory craftingMatrix) {
-        ItemStack[] before = new ItemStack[Math.min(9, craftingMatrix.size())];
-        for (int i = 0; i < before.length; i++) {
-            before[i] = craftingMatrix.getStackInSlot(i).copy();
-        }
-        return before;
-    }
-
-    private void consumeManualCraftingIngredients(Player player, InternalInventory craftingMatrix,
-            RecipeHolder<CraftingRecipe> recipe) {
-        NonNullList<ItemStack> items = NonNullList.withSize(9, ItemStack.EMPTY);
-        for (int i = 0; i < Math.min(9, craftingMatrix.size()); i++) {
-            items.set(i, craftingMatrix.getStackInSlot(i).copy());
-        }
-        var positioned = CraftingInput.ofPositioned(3, 3, items);
-
-        CommonHooks.setCraftingPlayer(player);
-        NonNullList<ItemStack> remainingItems;
-        try {
-            remainingItems = recipe.value().getRemainingItems(positioned.input());
-        } finally {
-            CommonHooks.setCraftingPlayer(null);
-        }
-
-        for (int y = 0; y < 3; y++) {
-            for (int x = 0; x < 3; x++) {
-                int slotIndex = y * 3 + x;
-                if (slotIndex >= craftingMatrix.size()) {
-                    continue;
-                }
-                craftingMatrix.extractItem(slotIndex, 1, false);
-                // The recipe only sees the part of the grid that has items in it, so its rows can be shorter than 3.
-                int inputX = x - positioned.left();
-                int inputY = y - positioned.top();
-                if (inputX < 0 || inputX >= positioned.input().width()
-                        || inputY < 0 || inputY >= positioned.input().height()) {
-                    continue;
-                }
-                int remainderIndex = inputY * positioned.input().width() + inputX;
-                if (remainderIndex >= remainingItems.size()) {
-                    continue;
-                }
-                ItemStack remainingInSlot = remainingItems.get(remainderIndex);
-                if (remainingInSlot.isEmpty()) {
-                    continue;
-                }
-                if (craftingMatrix.getStackInSlot(slotIndex).isEmpty()) {
-                    craftingMatrix.setItemDirect(slotIndex, remainingInSlot.copy());
-                } else if (!player.getInventory().add(remainingInSlot.copy())) {
-                    player.drop(remainingInSlot.copy(), false);
-                }
-            }
-        }
-    }
-
-    private void restockManualCraftingInputs(InternalInventory craftingMatrix, ItemStack[] before,
-            RecipeHolder<CraftingRecipe> recipe, ItemStack expectedOutput,
-            @Nullable ManualCraftingRecipeAlternatives recipeAlternatives) {
-        if (isClientSide() || menuHost == null || before == null) {
-            return;
-        }
-        var filter = ViewCellItem.createItemFilter(getViewCells());
-        WcwtMeIngredientExtraction.AvailableItems availableStacks = null;
-        for (int slot = 0; slot < Math.min(craftingMatrix.size(), before.length); slot++) {
-            ItemStack previous = before[slot];
-            if (previous == null || previous.isEmpty()) {
-                continue;
-            }
-            ItemStack current = craftingMatrix.getStackInSlot(slot);
-            if (!current.isEmpty()) {
-                if (isManualCraftingFluidSubstitution()
-                        && tryFillManualCraftingContainerFromFluid(craftingMatrix, slot, previous, current, before, recipe,
-                                expectedOutput)) {
-                    continue;
-                }
-                continue;
-            }
-            if (availableStacks == null) {
-                // One indexed snapshot per action: "craft all" used to copy the whole network inventory per craft
-                // and then walk every key of it per emptied slot.
-                if (manualCraftingActionSnapshot == null) {
-                    manualCraftingActionSnapshot = WcwtMeIngredientExtraction.AvailableItems.of(
-                            storage.getAvailableStacks(), filter);
-                }
-                availableStacks = manualCraftingActionSnapshot;
-            }
-            ItemStack replacement = extractManualCraftingReplacement(slot, previous, before, recipe, expectedOutput,
-                    filter, availableStacks, recipeAlternatives);
-            if (!replacement.isEmpty()) {
-                craftingMatrix.setItemDirect(slot, replacement);
-            }
-        }
-    }
-
-    private ItemStack extractManualCraftingReplacement(int slot, ItemStack previous, ItemStack[] before,
-            RecipeHolder<CraftingRecipe> recipe, ItemStack expectedOutput, @Nullable IPartitionList filter,
-            WcwtMeIngredientExtraction.AvailableItems availableStacks, @Nullable ManualCraftingRecipeAlternatives recipeAlternatives) {
-        ItemStack exact = extractManualCraftingExactReplacement(previous, filter);
-        if (!exact.isEmpty()) {
-            return exact;
-        }
-        if (!isManualCraftingItemSubstitution()) {
-            return ItemStack.EMPTY;
-        }
-
-        List<ItemStack> alternatives = manualCraftingAlternativesFor(slot, previous);
-        ItemStack rememberedReplacement = extractManualCraftingAlternativeReplacement(slot, before, recipe,
-                expectedOutput, filter, availableStacks, alternatives);
-        if (!rememberedReplacement.isEmpty()) {
-            return rememberedReplacement;
-        }
-
-        List<ItemStack> recipeDerivedAlternatives = recipeAlternatives == null
-                ? List.of()
-                : recipeAlternatives.getAlternatives(previous);
-        if (recipeDerivedAlternatives.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        List<ItemStack> expandedAlternatives = mergeManualCraftingAlternatives(alternatives, recipeDerivedAlternatives);
-        if (expandedAlternatives.size() == alternatives.size()) {
-            return ItemStack.EMPTY;
-        }
-        return extractManualCraftingAlternativeReplacement(slot, before, recipe, expectedOutput, filter,
-                availableStacks, expandedAlternatives);
-    }
-
-    private ItemStack extractManualCraftingAlternativeReplacement(int slot, ItemStack[] before,
-            RecipeHolder<CraftingRecipe> recipe, ItemStack expectedOutput, @Nullable IPartitionList filter,
-            WcwtMeIngredientExtraction.AvailableItems availableStacks, List<ItemStack> alternatives) {
-        if (alternatives.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        var wideIngredient = WcwtMeIngredientExtraction.ingredientFromItemStacks(alternatives);
-        for (AEItemKey candidate : manualCraftingReplacementCandidates(alternatives, wideIngredient, filter,
-                availableStacks)) {
-            ItemStack candidateStack = candidate.toStack();
-            if (!isManualCraftingReplacementValid(slot, candidateStack, before, recipe, expectedOutput)) {
-                continue;
-            }
-            long extracted = StorageHelper.poweredExtraction(energySource, storage, candidate, 1, getActionSource());
-            if (extracted > 0) {
-                return candidate.toStack(1);
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private static List<ItemStack> mergeManualCraftingAlternatives(List<ItemStack> remembered,
-            List<ItemStack> recipeDerived) {
-        List<ItemStack> merged = new ArrayList<>(remembered.size() + recipeDerived.size());
-        merged.addAll(WcwtIngredientPriorities.deduplicateItemAlternatives(remembered));
-        for (ItemStack alternative : WcwtIngredientPriorities.deduplicateItemAlternatives(recipeDerived)) {
-            if (!containsSameItemAndComponents(merged, alternative)) {
-                merged.add(alternative.copyWithCount(1));
-            }
-        }
-        return merged;
-    }
-
-    private static boolean containsSameItemAndComponents(List<ItemStack> stacks, ItemStack candidate) {
-        for (ItemStack stack : stacks) {
-            if (ItemStack.isSameItemSameComponents(stack, candidate)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private ItemStack extractManualCraftingExactReplacement(ItemStack previous, @Nullable IPartitionList filter) {
-        AEItemKey key = AEItemKey.of(previous);
-        if (key == null || filter != null && !filter.isListed(key)) {
-            return ItemStack.EMPTY;
-        }
-        long extracted = StorageHelper.poweredExtraction(energySource, storage, key, 1, getActionSource());
-        return extracted > 0 ? key.toStack(1) : ItemStack.EMPTY;
-    }
-
-    private List<ItemStack> manualCraftingAlternativesFor(int slot, ItemStack previous) {
-        if (slot < 0 || slot >= manualCraftingSlotAlternatives.size()) {
-            return List.of();
-        }
-        List<ItemStack> alternatives = manualCraftingSlotAlternatives.get(slot);
-        if (alternatives.isEmpty()) {
-            return List.of();
-        }
-        var wideIngredient = WcwtMeIngredientExtraction.ingredientFromItemStacks(alternatives);
-        return WcwtStackMatching.matchesAnyAlternative(previous, alternatives, wideIngredient)
-                ? alternatives
-                : List.of();
-    }
-
-    private List<AEItemKey> manualCraftingReplacementCandidates(List<ItemStack> alternatives,
-            @Nullable net.minecraft.world.item.crafting.Ingredient wideIngredient, @Nullable IPartitionList filter,
-            WcwtMeIngredientExtraction.AvailableItems availableStacks) {
-        List<ItemStack> orderedAlternatives = WcwtIngredientPriorities.deduplicateItemAlternatives(alternatives);
-        java.util.LinkedHashSet<AEItemKey> candidates = new java.util.LinkedHashSet<>();
-        for (ItemStack alternative : orderedAlternatives) {
-            AEItemKey key = AEItemKey.of(alternative);
-            if (key != null && availableStacks.amount(key) > 0 && (filter == null || filter.isListed(key))) {
-                candidates.add(key);
-            }
-        }
-        if (WcwtStackMatching.requiresExactItemKeyMatch(alternatives)) {
-            return new ArrayList<>(candidates);
-        }
-        // The snapshot is indexed by item and already filtered by the view cells. Only keys of the alternatives'
-        // items can match, so the whole network is never walked per slot.
-        for (ItemStack alternative : orderedAlternatives) {
-            if (alternative.isEmpty()) {
-                continue;
-            }
-            for (AEItemKey key : availableStacks.keysFor(alternative.getItem())) {
-                if (!candidates.contains(key) && WcwtStackMatching.matchesItemKey(key, alternatives, wideIngredient)) {
-                    candidates.add(key);
-                }
-            }
-        }
-        return new ArrayList<>(candidates);
-    }
-
-    private boolean isManualCraftingReplacementValid(int slot, ItemStack candidate, ItemStack[] before,
-            RecipeHolder<CraftingRecipe> recipe, ItemStack expectedOutput) {
-        if (candidate.isEmpty()) {
-            return false;
-        }
-        List<ItemStack> adjusted = new ArrayList<>(9);
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = i < before.length ? before[i] : ItemStack.EMPTY;
-            adjusted.add(i == slot ? candidate.copyWithCount(1) : stack.copy());
-        }
-        CraftingInput input = CraftingInput.of(3, 3, adjusted);
-        return recipe.value().matches(input, getPlayer().level())
-                && ItemStack.isSameItemSameComponents(
-                        expectedOutput,
-                        recipe.value().assemble(input, getPlayer().level().registryAccess()));
-    }
-
-    private boolean tryFillManualCraftingContainerFromFluid(InternalInventory craftingMatrix, int slot,
-            ItemStack previous, ItemStack current, ItemStack[] before, RecipeHolder<CraftingRecipe> recipe,
-            ItemStack expectedOutput) {
-        if (current.getCount() != 1) {
-            return false;
-        }
-        GenericStack contained = ContainerItemStrategies.getContainedStack(previous, AEKeyType.fluids());
-        if (contained == null || !(contained.what() instanceof AEFluidKey fluidKey) || contained.amount() <= 0) {
-            return false;
-        }
-        int amount = (int) Math.min(Integer.MAX_VALUE, contained.amount());
-        ItemStack filledContainer = fillManualCraftingFluidContainer(current, fluidKey, amount);
-        if (filledContainer.isEmpty()) {
-            return false;
-        }
-        if (!isManualCraftingReplacementValid(slot, filledContainer, before, recipe, expectedOutput)) {
-            return false;
-        }
-        long available = StorageHelper.poweredExtraction(energySource, storage, fluidKey, amount, getActionSource(),
-                Actionable.SIMULATE);
-        if (available < amount) {
-            return false;
-        }
-        long extracted = StorageHelper.poweredExtraction(energySource, storage, fluidKey, amount, getActionSource());
-        if (extracted < amount) {
-            if (extracted > 0) {
-                returnExtracted(energySource, storage, fluidKey, extracted);
-            }
-            return false;
-        }
-        craftingMatrix.setItemDirect(slot, filledContainer.copyWithCount(1));
-        return true;
-    }
-
-    private ItemStack fillManualCraftingFluidContainer(ItemStack emptyContainer, AEFluidKey fluidKey, int amount) {
-        ItemStack filled = emptyContainer.copyWithCount(1);
-        var fluidHandler = FluidUtil.getFluidHandler(filled).orElse(null);
-        if (fluidHandler != null) {
-            int fillable = fluidHandler.fill(fluidKey.toStack(amount), Actionable.SIMULATE.getFluidAction());
-            if (fillable >= amount) {
-                int filledAmount = fluidHandler.fill(fluidKey.toStack(amount), Actionable.MODULATE.getFluidAction());
-                if (filledAmount >= amount) {
-                    return fluidHandler.getContainer();
-                }
-            }
-        }
-
-        if (emptyContainer.is(Items.BUCKET)) {
-            ItemStack bucket = FluidUtil.getFilledBucket(fluidKey.toStack(amount));
-            if (!bucket.isEmpty()) {
-                return bucket.copyWithCount(1);
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private static final class ManualCraftingRecipeAlternatives {
-        private final RecipeHolder<CraftingRecipe> recipe;
-        private final HashMap<AEItemKey, List<ItemStack>> cache = new HashMap<>();
-        private @Nullable List<Ingredient> ingredients;
-
-        private ManualCraftingRecipeAlternatives(RecipeHolder<CraftingRecipe> recipe) {
-            this.recipe = recipe;
-        }
-
-        private List<ItemStack> getAlternatives(ItemStack previous) {
-            AEItemKey previousKey = AEItemKey.of(previous);
-            if (previousKey == null) {
-                return List.of();
-            }
-            return cache.computeIfAbsent(previousKey, ignored -> collectAlternatives(previous));
-        }
-
-        private List<ItemStack> collectAlternatives(ItemStack previous) {
-            List<ItemStack> result = new ArrayList<>();
-            for (Ingredient ingredient : getIngredients()) {
-                if (ingredient == null || ingredient.isEmpty() || !ingredient.test(previous)) {
-                    continue;
-                }
-                for (ItemStack candidate : ingredient.getItems()) {
-                    if (!candidate.isEmpty() && !containsSameItemAndComponents(result, candidate)) {
-                        result.add(candidate.copyWithCount(1));
-                    }
-                }
-            }
-            return result;
-        }
-
-        private List<Ingredient> getIngredients() {
-            if (ingredients == null) {
-                ingredients = List.copyOf(CraftingRecipeUtil.getIngredients(recipe.value()));
-            }
-            return ingredients;
-        }
+    Slot addWorkspaceSlot(Slot slot, appeng.menu.SlotSemantic semantic) {
+        return addSlot(slot, semantic);
     }
 
     @Override
@@ -4680,12 +2939,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return false;
         }
         var candidateSemantic = getSlotSemantic(candidateSlot);
-        if (isInactiveManualWorkspaceInputSemantic(candidateSemantic)) {
-            return false;
-        }
-        if (fromPlayerSide
-                && !getLinkStatus().connected()
-                && isManualSmithingOrAnvilInputSemantic(candidateSemantic)) {
+        boolean workspaceIngredient = workspaces.isIngredient(candidateSlot);
+        if ((workspaceIngredient || candidateSemantic == SlotSemantics.CRAFTING_GRID) && !workspaces.isOpen(candidateSlot)
+                || workspaceIngredient && fromPlayerSide && !getLinkStatus().connected()) {
             return false;
         }
         if (candidateSemantic == WcwtSlotSemantics.WCWT_PATTERN_CACHE && isTerminalCollapsed()) {
@@ -4694,16 +2950,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (isExtendedUiSlotUnavailable(candidateSemantic)) {
             return false;
         }
-        if (!super.isValidQuickMoveDestination(candidateSlot, stackToMove, fromPlayerSide)) {
-            return false;
-        }
-
-        if (menuHost == null) {
-            return true;
-        }
-
-        var semantic = candidateSemantic;
-        return true;
+        return super.isValidQuickMoveDestination(candidateSlot, stackToMove, fromPlayerSide);
     }
 
     private static boolean isDecorativeArmorSemantic(@Nullable appeng.menu.SlotSemantic semantic) {
@@ -4916,13 +3163,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     @Override
     public void onSlotChange(Slot slot) {
         super.onSlotChange(slot);
-        if (slot == manualSmithingTemplateSlot
-                || slot == manualSmithingBaseSlot
-                || slot == manualSmithingAdditionSlot
-                || slot == manualAnvilLeftSlot
-                || slot == manualAnvilRightSlot
-                || slot == manualStonecutterInputSlot) {
-            updateManualWorkspaceResults();
+        if (workspaces == null) {
+            return;
+        }
+        if (workspaces.isIngredient(slot)) {
+            workspaces.updateResult();
         }
         updatePatternPreview(getPatternEncodingMode());
         if (menuHost != null && getSlots(WcwtSlotSemantics.WCWT_CELL_UPGRADE).contains(slot)) {
@@ -5370,15 +3615,4 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
     }
 
-    private static void setCraftingTermCurrentRecipe(CraftingTermMenu menu,
-                                                     @Nullable RecipeHolder<CraftingRecipe> recipe) {
-        WcwtReflect.findDeclaredField(CraftingTermMenu.class, "currentRecipe")
-                .ifPresent(field -> WcwtReflect.writeField(menu, field, recipe));
-    }
-
-    private static void setSmithingMenuSelectedRecipe(SmithingMenu menu,
-                                                      @Nullable RecipeHolder<SmithingRecipe> recipe) {
-        WcwtReflect.findDeclaredField(SmithingMenu.class, "selectedRecipe")
-                .ifPresent(field -> WcwtReflect.writeField(menu, field, recipe));
-    }
 }

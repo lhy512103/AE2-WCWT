@@ -25,6 +25,7 @@
 19. Optimized: Transferring a recipe saves the encoding area once instead of once per slot, and unchanged restock amounts are no longer sent.
 20. Fixed: Multiplying, swapping, replacing or converting a stack of encoded patterns left only a single pattern.
 21. Fixed: Favorites of mods that are missing in one world were deleted for all worlds as soon as another favorite changed.
+22. Optimized: The manual workspace only recalculates the workstation that is open.
 
 ### 中文
 
@@ -49,6 +50,7 @@
 19. 优化：填入配方时编码区只保存一次，补货数量未变化时不再重复发送。
 20. 修复：对叠放的已编码样板进行倍增、换位、替换或转换后只剩一张。
 21. 修复：某个世界缺少对应模组时，改动任一收藏会永久删除这些模组的收藏。
+22. 优化：手动工作区只重新计算当前打开的工作台。
 
 ## v1.4.1
 
