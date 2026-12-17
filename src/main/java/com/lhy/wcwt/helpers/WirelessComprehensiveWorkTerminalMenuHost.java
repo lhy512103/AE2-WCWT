@@ -263,7 +263,7 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
                 new StackDependentSupplier<>(
                         this::getItemStack,
                         stack -> createInventory(player, stack, "manual_stonecutter", 1)));
-        patternEncodingLogic.readFromNBT(getItemStack().getOrDefault(AE2wtlibComponents.PATTERN_ENCODING_LOGIC, new net.minecraft.nbt.CompoundTag()),
+        patternEncodingLogic.readFromNBT(getItemStack().getOrDefault(AE2wtlibComponents.PATTERN_ENCODING_LOGIC, new CompoundTag()),
                 player.registryAccess());
         magnetPickupConfig.readFromChildTag(getItemStack().getOrDefault(AE2wtlibComponents.PICKUP_CONFIG, new CompoundTag()),
                 "", player.registryAccess());
@@ -905,13 +905,13 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
     }
 
     private void updateMagnetPickupConfig() {
-        CompoundTag tag = getItemStack().getOrDefault(AE2wtlibComponents.PICKUP_CONFIG, new CompoundTag());
+        CompoundTag tag = new CompoundTag();
         magnetPickupConfig.writeToChildTag(tag, "", getPlayer().registryAccess());
         getItemStack().set(AE2wtlibComponents.PICKUP_CONFIG, tag);
     }
 
     private void updateMagnetInsertConfig() {
-        CompoundTag tag = getItemStack().getOrDefault(AE2wtlibComponents.INSERT_CONFIG, new CompoundTag());
+        CompoundTag tag = new CompoundTag();
         magnetInsertConfig.writeToChildTag(tag, "", getPlayer().registryAccess());
         getItemStack().set(AE2wtlibComponents.INSERT_CONFIG, tag);
     }
@@ -952,7 +952,12 @@ public class WirelessComprehensiveWorkTerminalMenuHost extends WTMenuHost
 
     @Override
     public void markForSave() {
-        var tag = getItemStack().getOrDefault(AE2wtlibComponents.PATTERN_ENCODING_LOGIC, new net.minecraft.nbt.CompoundTag());
+        // The server syncs the terminal with all it contains. The client would save once per slot while opening.
+        if (getPlayer().level().isClientSide()) {
+            return;
+        }
+        // Copies of a stack share their components, so a component must be replaced and never be changed.
+        var tag = new CompoundTag();
         patternEncodingLogic.writeToNBT(tag, getPlayer().registryAccess());
         getItemStack().set(AE2wtlibComponents.PATTERN_ENCODING_LOGIC, tag);
     }

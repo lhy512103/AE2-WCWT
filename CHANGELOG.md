@@ -21,6 +21,8 @@
 15. Fixed: Manual crafting with substitution lost containers such as empty bottles in recipes smaller than 3x3.
 16. Optimized: Storage updates only move the changed entries of the item list instead of filtering and sorting all of it.
 17. Optimized: Recipe previews in JEI and EMI share one index of the stored items and no longer search the whole network.
+18. Fixed: Editing the encoding area or the magnet filters could also change copies of the same terminal, and was not synced to the client.
+19. Optimized: Transferring a recipe saves the encoding area once instead of once per slot, and unchanged restock amounts are no longer sent.
 
 ### 中文
 
@@ -41,6 +43,8 @@
 15. 修复：开启替代后手动合成小于 3x3 的配方时，空瓶等返还物品会丢失。
 16. 优化：仓库更新时只移动物品列表中变动的条目，不再整表过滤和排序。
 17. 优化：JEI 与 EMI 的配方预览共用一份库存索引，不再逐个遍历全网物品。
+18. 修复：编辑编码区或磁力过滤器会改到同一终端的副本，且不会同步到客户端。
+19. 优化：填入配方时编码区只保存一次，补货数量未变化时不再重复发送。
 
 ## v1.4.1
 

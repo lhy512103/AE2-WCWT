@@ -292,4 +292,23 @@ public final class TerminalActionTests {
             }
         });
     }
+
+    /** A change must replace what is stored on the terminal, or copies of it change too and the client is not told. */
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void copiesOfATerminalAreIndependent(GameTestHelper helper) {
+        withTerminal(helper, (network, player) -> { }, session -> {
+            var registries = session.player().get().registryAccess();
+            var host = session.menu().getMenuHost();
+            session.menu().transferJeiRecipe(java.util.List.of(new GenericStack(AEItemKey.of(Items.IRON_ORE), 3)),
+                    java.util.List.of(new GenericStack(AEItemKey.of(Items.IRON_INGOT), 3)), false,
+                    EncodingMode.PROCESSING);
+            host.getMagnetPickupConfig().setStack(0, new GenericStack(AEItemKey.of(Items.DIRT), 1));
+            var copy = host.getItemStack().copy();
+            var before = copy.save(registries);
+            setInputs(session, Items.GOLD_ORE, 5);
+            host.getMagnetPickupConfig().setStack(0, new GenericStack(AEItemKey.of(Items.SAND), 1));
+            helper.assertTrue(before.equals(copy.save(registries)), "Editing the terminal changed a copy of it");
+            helper.assertFalse(ItemStack.matches(copy, host.getItemStack()), "The change of the terminal is invisible");
+        });
+    }
 }

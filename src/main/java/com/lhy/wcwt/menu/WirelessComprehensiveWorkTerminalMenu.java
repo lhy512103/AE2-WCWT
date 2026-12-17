@@ -2077,9 +2077,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
         }
 
-        for (int i = 0; i < newOutputs.length; i++) {
-            outputInv.setStack(i, newOutputs[i]);
-        }
+        writeConfigStacks(outputInv, newOutputs);
         broadcastChanges();
     }
 
@@ -3520,21 +3518,10 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return;
         }
         patternEncodingLogic.setMode(mode);
-        var inputInv = patternEncodingLogic.getEncodedInputInv();
-        List<GenericStack> mergedInputs = null;
-        if (mode == EncodingMode.PROCESSING && processingMaterialsMerge) {
-            mergedInputs = mergeDenseProcessingInputsFromSparseList(inputs);
-        }
-        for (int i = 0; i < inputInv.size(); i++) {
-            GenericStack stack = mergedInputs != null
-                    ? (i < mergedInputs.size() ? mergedInputs.get(i) : null)
-                    : (i < inputs.size() ? inputs.get(i) : null);
-            inputInv.setStack(i, stack);
-        }
-        var outputInv = patternEncodingLogic.getEncodedOutputInv();
-        for (int i = 0; i < outputInv.size(); i++) {
-            outputInv.setStack(i, i < outputs.size() ? outputs.get(i) : null);
-        }
+        boolean merge = mode == EncodingMode.PROCESSING && processingMaterialsMerge;
+        writeConfigStacks(patternEncodingLogic.getEncodedInputInv(),
+                (merge ? mergeDenseProcessingInputsFromSparseList(inputs) : inputs).toArray(new GenericStack[0]));
+        writeConfigStacks(patternEncodingLogic.getEncodedOutputInv(), outputs.toArray(new GenericStack[0]));
         if (getPlayer() instanceof ServerPlayer serverPlayer) {
             com.lhy.wcwt.practice.WcwtPractice.onRecipeTransfer(serverPlayer, inputs, outputs, toCraftingGrid, mode);
         }
