@@ -1,52 +1,59 @@
 package com.lhy.wcwt.client;
 
 import appeng.api.stacks.AEKey;
+import com.lhy.wcwt.WcwtMod;
 import com.lhy.wcwt.config.WcwtClientConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * WCWT 客户端收藏项管理。
  * 仅影响当前客户端的排序与角标显示，不与服务端同步。
  */
 public final class WcwtFavorites {
-    private static final Map<String, AEKey> FAVORITES = new LinkedHashMap<>();
-    /** The same keys as a set: the screen asks per slot per frame whether a key is favorited. */
-    private static final Set<AEKey> FAVORITE_KEYS = new HashSet<>();
+    /** The favorites of this world and how each one is written in the config, in the order they were added. */
+    private static final Map<AEKey, String> FAVORITES = new LinkedHashMap<>();
+    /** Entries this world cannot read, for example of a mod that is not installed here. They are kept as they are. */
+    private static final List<String> UNREADABLE = new ArrayList<>();
     private static boolean loaded;
 
     private WcwtFavorites() {
     }
 
     public static void ensureLoaded() {
-        if (loaded) {
-            return;
-        }
-        var minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
+        var level = Minecraft.getInstance().level;
+        if (loaded || level == null) {
             return;
         }
         loaded = true;
-        FAVORITES.clear();
-        FAVORITE_KEYS.clear();
         for (String serialized : WcwtClientConfig.favoritedKeys()) {
-            AEKey key = deserializeKey(serialized);
-            if (key != null) {
-                FAVORITES.put(serialized, key);
-                FAVORITE_KEYS.add(key);
+            AEKey key = deserializeKey(serialized, level.registryAccess());
+            if (key == null) {
+                UNREADABLE.add(serialized);
+            } else {
+                FAVORITES.putIfAbsent(key, serialized);
             }
         }
+    }
+
+    /** Keys may refer to the registries of the world they were read in, so each world reads them again. */
+    public static void unload() {
+        loaded = false;
+        FAVORITES.clear();
+        UNREADABLE.clear();
     }
 
     public static boolean isEnabled() {
@@ -57,75 +64,60 @@ public final class WcwtFavorites {
         WcwtClientConfig.setFavoritedItemsFirst(enabled);
     }
 
-    public static boolean isFavorited(AEKey key) {
+    public static boolean isFavorited(@Nullable AEKey key) {
         ensureLoaded();
-        return key != null && FAVORITE_KEYS.contains(key);
+        return key != null && FAVORITES.containsKey(key);
     }
 
     public static boolean isEmpty() {
         ensureLoaded();
-        return FAVORITE_KEYS.isEmpty();
+        return FAVORITES.isEmpty();
     }
 
-    public static boolean toggle(AEKey key) {
+    public static boolean toggle(@Nullable AEKey key) {
         ensureLoaded();
-        if (key == null) {
+        var level = Minecraft.getInstance().level;
+        if (key == null || level == null) {
             return false;
         }
-        String serialized = serializeKey(key);
-        if (serialized == null || serialized.isBlank()) {
-            return false;
-        }
-        boolean nowFavorited;
-        if (FAVORITES.containsKey(serialized)) {
-            AEKey removed = FAVORITES.remove(serialized);
-            if (removed != null && !FAVORITES.containsValue(removed)) {
-                FAVORITE_KEYS.remove(removed);
+        boolean added = FAVORITES.remove(key) == null;
+        if (added) {
+            String serialized = serializeKey(key, level.registryAccess());
+            if (serialized == null) {
+                return false;
             }
-            nowFavorited = false;
-        } else {
-            FAVORITES.put(serialized, key);
-            FAVORITE_KEYS.add(key);
-            nowFavorited = true;
+            FAVORITES.put(key, serialized);
         }
-        save();
-        return nowFavorited;
+        var entries = new ArrayList<>(FAVORITES.values());
+        entries.addAll(UNREADABLE);
+        WcwtClientConfig.setFavoritedKeys(entries);
+        return added;
     }
 
     public static Collection<AEKey> getFavoritedKeys() {
         ensureLoaded();
-        return new ArrayList<>(FAVORITES.values());
+        return new ArrayList<>(FAVORITES.keySet());
     }
 
-    private static void save() {
-        WcwtClientConfig.setFavoritedKeys(FAVORITES.keySet());
-    }
-
-    private static String serializeKey(AEKey key) {
+    @Nullable
+    private static String serializeKey(AEKey key, HolderLookup.Provider registries) {
         try {
-            var minecraft = Minecraft.getInstance();
-            if (minecraft.level == null) {
-                return null;
-            }
-            CompoundTag tag = key.toTagGeneric(minecraft.level.registryAccess());
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            NbtIo.writeCompressed(tag, output);
+            var output = new ByteArrayOutputStream();
+            NbtIo.writeCompressed(key.toTagGeneric(registries), output);
             return Base64.getEncoder().encodeToString(output.toByteArray());
-        } catch (Exception ignored) {
+        } catch (IOException | RuntimeException e) {
+            WcwtMod.LOGGER.warn("Cannot save the favorite {}", key, e);
             return null;
         }
     }
 
-    private static AEKey deserializeKey(String serialized) {
+    @Nullable
+    private static AEKey deserializeKey(String serialized, HolderLookup.Provider registries) {
         try {
-            var minecraft = Minecraft.getInstance();
-            if (minecraft.level == null || serialized == null || serialized.isBlank()) {
-                return null;
-            }
-            byte[] bytes = Base64.getDecoder().decode(serialized);
-            CompoundTag tag = NbtIo.readCompressed(new ByteArrayInputStream(bytes), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            return AEKey.fromTagGeneric(minecraft.level.registryAccess(), tag);
-        } catch (Exception ignored) {
+            var input = new ByteArrayInputStream(Base64.getDecoder().decode(serialized));
+            return AEKey.fromTagGeneric(registries, NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap()));
+        } catch (IOException | RuntimeException e) {
+            WcwtMod.LOGGER.warn("Cannot read a favorite of the WCWT terminal", e);
             return null;
         }
     }

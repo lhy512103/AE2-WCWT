@@ -24,6 +24,7 @@
 18. Fixed: Editing the encoding area or the magnet filters could also change copies of the same terminal, and was not synced to the client.
 19. Optimized: Transferring a recipe saves the encoding area once instead of once per slot, and unchanged restock amounts are no longer sent.
 20. Fixed: Multiplying, swapping, replacing or converting a stack of encoded patterns left only a single pattern.
+21. Fixed: Favorites of mods that are missing in one world were deleted for all worlds as soon as another favorite changed.
 
 ### 中文
 
@@ -47,6 +48,7 @@
 18. 修复：编辑编码区或磁力过滤器会改到同一终端的副本，且不会同步到客户端。
 19. 优化：填入配方时编码区只保存一次，补货数量未变化时不再重复发送。
 20. 修复：对叠放的已编码样板进行倍增、换位、替换或转换后只剩一张。
+21. 修复：某个世界缺少对应模组时，改动任一收藏会永久删除这些模组的收藏。
 
 ## v1.4.1
 

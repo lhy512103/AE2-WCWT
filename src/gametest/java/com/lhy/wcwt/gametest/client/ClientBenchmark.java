@@ -293,6 +293,7 @@ public final class ClientBenchmark {
 
     private static void finish(Minecraft mc) {
         finished = true;
+        FavoriteChecks.run();
         LOGGER.info("CLIENTBENCH done");
         mc.stop();
     }

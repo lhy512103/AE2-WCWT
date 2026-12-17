@@ -115,6 +115,7 @@ public class ModClientSetup {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         // The next server only sends restock amounts when a terminal asks for them.
         WcwtRestockState.update(false, java.util.Map.of());
+        WcwtFavorites.unload();
         WcwtPracticeClient.clear();
     }
 
