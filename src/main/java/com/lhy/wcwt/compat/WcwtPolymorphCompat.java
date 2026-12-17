@@ -24,6 +24,11 @@ public final class WcwtPolymorphCompat {
     private WcwtPolymorphCompat() {
     }
 
+    /** With Polymorph, players choose between recipes, so the same ingredients can make something else later. */
+    public static boolean available() {
+        return ModList.get().isLoaded(MOD_ID);
+    }
+
     public static Optional<RecipeHolder<CraftingRecipe>> getCraftingRecipe(
             AbstractContainerMenu menu, CraftingInput input, Level level, Player player) {
         return getCraftingRecipe(menu, input, level, player, null);
@@ -33,7 +38,7 @@ public final class WcwtPolymorphCompat {
     public static Optional<RecipeHolder<CraftingRecipe>> getCraftingRecipe(
             AbstractContainerMenu menu, CraftingInput input, Level level, Player player,
             @Nullable RecipeHolder<CraftingRecipe> lastRecipe) {
-        if (!ModList.get().isLoaded(MOD_ID)) {
+        if (!available()) {
             return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level, lastRecipe);
         }
         return Impl.getPlayerRecipe(menu, RecipeType.CRAFTING, input, level, player, List.of());
@@ -41,7 +46,7 @@ public final class WcwtPolymorphCompat {
 
     public static Optional<RecipeHolder<SmithingRecipe>> getSmithingRecipe(
             AbstractContainerMenu menu, SmithingRecipeInput input, Level level, Player player) {
-        if (!ModList.get().isLoaded(MOD_ID)) {
+        if (!available()) {
             return level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, input, level);
         }
         List<RecipeHolder<SmithingRecipe>> recipes = level.getRecipeManager()

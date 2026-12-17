@@ -26,6 +26,7 @@
 20. Fixed: Multiplying, swapping, replacing or converting a stack of encoded patterns left only a single pattern.
 21. Fixed: Favorites of mods that are missing in one world were deleted for all worlds as soon as another favorite changed.
 22. Optimized: The manual workspace only recalculates the workstation that is open.
+23. Optimized: Split pattern encoding, uploading, stored patterns and the cell workbench out of the terminal menu, and compute the pattern preview again only when the ingredients change.
 
 ### 中文
 
@@ -51,6 +52,7 @@
 20. 修复：对叠放的已编码样板进行倍增、换位、替换或转换后只剩一张。
 21. 修复：某个世界缺少对应模组时，改动任一收藏会永久删除这些模组的收藏。
 22. 优化：手动工作区只重新计算当前打开的工作台。
+23. 优化：样板编码、上传、已存样板和元件工作台独立成类，原料变化时才重算样板预览。
 
 ## v1.4.1
 

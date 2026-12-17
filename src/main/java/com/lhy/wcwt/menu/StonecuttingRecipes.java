@@ -3,7 +3,6 @@ package com.lhy.wcwt.menu;
 import appeng.api.stacks.AEItemKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
@@ -17,18 +16,19 @@ import java.util.Objects;
 final class StonecuttingRecipes {
     private List<RecipeHolder<StonecutterRecipe>> recipes = List.of();
     private @Nullable AEItemKey input;
-    private @Nullable RecipeManager recipeManager;
+    private @Nullable Object loadedRecipes;
 
     /** Returns whether the recipes were looked up again. */
     boolean setInput(@Nullable AEItemKey newInput, Level level) {
-        var newManager = newInput == null ? null : level.getRecipeManager();
-        if (Objects.equals(newInput, input) && newManager == recipeManager) {
+        // A client keeps its recipe manager when the server reloads its recipes, but not the collection in it.
+        var newRecipes = newInput == null ? null : level.getRecipeManager().getRecipes();
+        if (Objects.equals(newInput, input) && newRecipes == loadedRecipes) {
             return false;
         }
         input = newInput;
-        recipeManager = newManager;
-        recipes = newInput == null ? List.of() : List.copyOf(newManager.getRecipesFor(RecipeType.STONECUTTING,
-                new SingleRecipeInput(newInput.toStack()), level));
+        loadedRecipes = newRecipes;
+        recipes = newInput == null ? List.of() : List.copyOf(level.getRecipeManager().getRecipesFor(
+                RecipeType.STONECUTTING, new SingleRecipeInput(newInput.toStack()), level));
         return true;
     }
 

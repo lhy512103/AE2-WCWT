@@ -2,6 +2,7 @@ package com.lhy.wcwt.pattern;
 
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
+import com.google.common.math.LongMath;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -80,6 +81,32 @@ public record ProcessingStacks(List<GenericStack> inputs, List<GenericStack> out
             return stack;
         }
         return replacement == null ? null : new GenericStack(replacement, stack.amount());
+    }
+
+    /** Adds up equal ingredients and moves them to the front, like AE2 does with recipes from a recipe viewer. */
+    public static List<GenericStack> merge(List<GenericStack> stacks) {
+        var merged = new ArrayList<GenericStack>();
+        for (var stack : stacks) {
+            if (stack == null) {
+                continue;
+            }
+            int i = 0;
+            while (i < merged.size() && !merged.get(i).what().equals(stack.what())) {
+                i++;
+            }
+            if (i == merged.size()) {
+                merged.add(stack);
+                continue;
+            }
+            long present = merged.get(i).amount();
+            long sum = LongMath.saturatedAdd(present, stack.amount());
+            merged.set(i, new GenericStack(stack.what(), sum));
+            long rest = stack.amount() - (sum - present);
+            if (rest > 0) {
+                merged.add(new GenericStack(stack.what(), rest));
+            }
+        }
+        return merged;
     }
 
     private boolean all(java.util.function.Predicate<GenericStack> condition) {

@@ -66,6 +66,11 @@ final class TerminalNetwork {
         return true;
     }
 
+    boolean canInsert(AEKey key, long amount) {
+        return storage != null && StorageHelper.poweredInsert(energy, storage, key, amount, source.get(),
+                Actionable.SIMULATE) >= amount;
+    }
+
     long insert(AEKey key, long amount) {
         return storage == null || amount <= 0 ? 0
                 : StorageHelper.poweredInsert(energy, storage, key, amount, source.get());

@@ -5961,11 +5961,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 if (slot != null && slot.getItem() != null
                         && relX >= slot.x && relX < slot.x + 16
                         && relY >= slot.y && relY < slot.y + 16) {
-                    if (menu.trySelectPatternForAdvancedCodingFromCacheSlot(i)) {
-                        selectedPatternCacheIndex = i;
-                        PacketDistributor.sendToServer(new PatternSelectionPacket(i));
-                        return true;
-                    }
+                    menu.selectPatternForAdvancedCoding(i);
+                    selectedPatternCacheIndex = i;
+                    PacketDistributor.sendToServer(new PatternSelectionPacket(i));
+                    return true;
                 }
             }
         }

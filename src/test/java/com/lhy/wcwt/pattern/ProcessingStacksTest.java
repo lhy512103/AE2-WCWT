@@ -84,4 +84,13 @@ class ProcessingStacksTest {
         assertFalse(Samples.RECIPE.withReplaced(AEItemKey.of(Items.IRON_INGOT), null).isEncodable());
         assertFalse(new ProcessingStacks(Arrays.asList((GenericStack) null), List.of(of(Items.COAL, 1))).isEncodable());
     }
+
+    @Test
+    void mergesEqualIngredients() {
+        assertEquals(List.of(of(Items.IRON_ORE, 5), of(Items.COAL, 6)), ProcessingStacks.merge(Arrays.asList(
+                null, of(Items.IRON_ORE, 4), of(Items.COAL, 6), null, of(Items.IRON_ORE, 1))));
+        // An amount that does not fit into one stack must not get lost.
+        assertEquals(List.of(of(Items.IRON_ORE, Long.MAX_VALUE), of(Items.IRON_ORE, 3)), ProcessingStacks.merge(
+                List.of(of(Items.IRON_ORE, Long.MAX_VALUE - 1), of(Items.IRON_ORE, 4))));
+    }
 }

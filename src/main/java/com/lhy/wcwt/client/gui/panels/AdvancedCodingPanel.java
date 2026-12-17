@@ -341,7 +341,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
     private boolean isCopyModeOn() {
         if (menuSupplier == null) return false;
         var menu = menuSupplier.get();
-        return menu != null && menu.cellCopyMode == CopyMode.KEEP_ON_REMOVE;
+        return menu != null && menu.getCellCopyMode() == CopyMode.KEEP_ON_REMOVE;
     }
     
     @Override

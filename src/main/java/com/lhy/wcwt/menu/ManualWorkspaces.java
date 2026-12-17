@@ -42,6 +42,14 @@ final class ManualWorkspaces {
                 host.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_MANUAL_STONECUTTER));
     }
 
+    void syncOptions() {
+        menu.sync(() -> mode().ordinal(), value -> setMode(ManualWorkspaceMode.fromOrdinal(value)));
+        menu.sync(() -> crafting.substitutesItems() ? 1 : 0, value -> crafting.setSubstituteItems(value != 0));
+        menu.sync(() -> crafting.substitutesFluids() ? 1 : 0, value -> crafting.setSubstituteFluids(value != 0));
+        menu.sync(anvil::cost, anvil::setSyncedCost);
+        menu.sync(stonecutter::selectedIndex, stonecutter::setSyncedIndex);
+    }
+
     ManualWorkspaceMode mode() {
         return ManualWorkspaceMode.fromOrdinal(host.getManualWorkspaceMode());
     }

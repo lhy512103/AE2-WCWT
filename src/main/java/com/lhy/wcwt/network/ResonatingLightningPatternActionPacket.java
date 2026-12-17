@@ -60,7 +60,7 @@ public record ResonatingLightningPatternActionPacket(Action action, int[] inputI
                 switch (packet.action()) {
                     case CONVERT_TO_OVERLOAD -> menu.convertSelectedPatternToOverload(
                             packet.inputIdOnlySlots(), packet.outputIdOnlySlots());
-                    case CONVERT_TO_RESONATING -> menu.convertSelectedPatternToResonating();
+                    case CONVERT_TO_RESONATING -> menu.convertPatternsToResonating();
                 }
             }
         });
