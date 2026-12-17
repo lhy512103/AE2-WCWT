@@ -108,6 +108,10 @@ public final class TestNetwork {
         throw new IllegalStateException("Drive is full");
     }
 
+    public void replaceCell(int drive, int slot, ItemStack cell) {
+        drives.get(drive).getInternalInventory().setItemDirect(slot, cell);
+    }
+
     /** Fills the drives with distinct item keys, 63 per cell, and returns them. */
     public List<AEItemKey> fillWithDistinctItems(int types) {
         var keys = new ArrayList<AEItemKey>(types);

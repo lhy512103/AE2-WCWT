@@ -5,10 +5,12 @@
 ### English
 
 1. Optimized: The terminal compares the network inventory only when it has been rescanned, which removes most of the server time an open terminal costs on large networks.
+2. Draw the items and amounts of the network slots together, which more than halves the draw calls of the terminal.
 
 ### 中文
 
 1. 优化：终端仓库同步，库存未变时不再逐 tick 整库复制与比对。
+2. 优化：网络物品区合批绘制，绘制调用减少一半以上
 
 ## v1.4.1
 

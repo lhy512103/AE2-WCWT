@@ -1,5 +1,7 @@
 package com.lhy.wcwt.gametest.client;
 
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
 import appeng.core.definitions.AEItems;
 import appeng.items.tools.powered.WirelessTerminalItem;
 import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
@@ -19,19 +21,25 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -41,6 +49,7 @@ import org.slf4j.Logger;
 
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -71,7 +80,13 @@ public final class ClientBenchmark {
             new Scene("expanded-toolkit", player -> terminal(player, false, ExtendedUIType.TOOLKIT)),
             new Scene("expanded-curios", player -> terminal(player, false, ExtendedUIType.CURIOS)),
             new Scene("expanded-cosmetic", player -> terminal(player, false, ExtendedUIType.COSMETIC_ARMOR)),
-            new Scene("expanded-advanced", player -> terminal(player, false, ExtendedUIType.ADVANCED_CODING)));
+            new Scene("expanded-advanced", player -> terminal(player, false, ExtendedUIType.ADVANCED_CODING)),
+            // Every way an item can be drawn, to compare the item grids of both terminals pixel by pixel.
+            new Scene("variety-ae2", player -> {
+                addSpecialItems(player);
+                give(player, TestPlayer.linked(AEItems.WIRELESS_CRAFTING_TERMINAL.asItem(), network().accessPoint()));
+            }),
+            new Scene("variety", player -> terminal(player, true, ExtendedUIType.NONE)));
 
     private static final ThreadMXBean THREADS = (ThreadMXBean) ManagementFactory.getThreadMXBean();
 
@@ -277,6 +292,39 @@ public final class ClientBenchmark {
         finished = true;
         LOGGER.info("CLIENTBENCH done");
         mc.stop();
+    }
+
+    private static void addSpecialItems(ServerPlayer player) {
+        var pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        pickaxe.setDamageValue(700);
+        var foil = new ItemStack(Items.GOLDEN_SWORD);
+        foil.setDamageValue(5);
+        foil.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        var foilBlock = new ItemStack(Items.STONE);
+        foilBlock.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        var potion = PotionContents.createItemStack(Items.POTION, Potions.FIRE_RESISTANCE);
+        var chestplate = new ItemStack(Items.LEATHER_CHESTPLATE);
+        chestplate.set(DataComponents.DYED_COLOR, new DyedItemColor(0x3050C0, true));
+        var stacks = new ArrayList<>(List.of(pickaxe, foil, foilBlock, potion, chestplate));
+        for (var item : List.of(Items.CHEST, Items.ENDER_CHEST, Items.RED_SHULKER_BOX, Items.WHITE_BANNER,
+                Items.SHIELD, Items.COMPASS, Items.CLOCK, Items.TRIDENT, Items.PLAYER_HEAD, Items.DECORATED_POT,
+                Items.CONDUIT, Items.GLASS, Items.SLIME_BLOCK, Items.GRASS_BLOCK, Items.OAK_SAPLING, Items.SPYGLASS,
+                Items.ANVIL, Items.BLUE_BED, Items.LILY_PAD, Items.NETHER_STAR, Items.BUNDLE)) {
+            stacks.add(new ItemStack(item));
+        }
+        for (int i = 0; i < stacks.size(); i++) {
+            // Sorted by name, these come first.
+            stacks.get(i).set(DataComponents.CUSTOM_NAME, Component.literal(String.format("!%02d", i)));
+        }
+        network.replaceCell(0, 0, AEItems.ITEM_CELL_64K.stack());
+        network.replaceCell(0, 1, AEItems.FLUID_CELL_64K.stack());
+        long amount = 1;
+        for (var stack : stacks) {
+            network.insert(AEItemKey.of(stack), amount);
+            amount = amount * 5 % 12_347;
+        }
+        network.insert(AEFluidKey.of(Fluids.WATER), 5_500);
+        network.insert(AEFluidKey.of(Fluids.LAVA), 123_000);
     }
 
     private static void give(ServerPlayer player, ItemStack terminal) {

@@ -61,6 +61,7 @@ import com.lhy.wcwt.config.WcwtClientConfig;
 import com.lhy.wcwt.helpers.WcwtWirelessFeatures;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
 import com.lhy.wcwt.client.gui.WcwtGuiItemBatch;
+import com.lhy.wcwt.client.gui.WcwtSlotBatch;
 import com.lhy.wcwt.client.gui.panels.*;
 import com.lhy.wcwt.client.gui.widgets.*;
 import com.lhy.wcwt.client.gui.widgets.IconButton;
@@ -456,6 +457,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     /** 样板管理列表中，单个供应器每行最多显示的样板槽列数。 */
     private static final int PATTERN_MANAGEMENT_COLS = 9;
     private final WcwtGuiItemBatch patternManagementItemBatch = new WcwtGuiItemBatch();
+    private final List<Slot> favoritedRepoSlots = new ArrayList<>();
+    private boolean repoSlotsPending;
     private final ItemStack[] patternManagementRowIcons = new ItemStack[PATTERN_MANAGEMENT_COLS];
     private final boolean[] patternManagementBatchedIcons = new boolean[PATTERN_MANAGEMENT_COLS];
     /** 样板槽底图为 {@code wcwt_management.png} 单格 18×18（{@link #PATTERN_MANAGEMENT_SLOT_BG_SIZE}）。 */
@@ -1421,10 +1424,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
-    private @Nullable GridInventoryEntry getDisplayedRepoEntry(RepoSlot repoSlot) {
-        return repoSlot.getEntry();
-    }
-
     private void toggleFavoritedItemsFirst() {
         WcwtFavorites.setEnabled(!WcwtFavorites.isEnabled());
         if (DEBUG_FRAME_SYNC) {
@@ -1441,7 +1440,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (!(hoveredSlot instanceof RepoSlot repoSlot)) {
             return false;
         }
-        GridInventoryEntry entry = getDisplayedRepoEntry(repoSlot);
+        GridInventoryEntry entry = repoSlot.getEntry();
         if (entry == null || entry.getWhat() == null) {
             return false;
         }
@@ -2402,7 +2401,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     @Nullable
     private String resolveLocalHoveredSearchName() {
         if (hoveredSlot instanceof RepoSlot repoSlot) {
-            GridInventoryEntry entry = getDisplayedRepoEntry(repoSlot);
+            GridInventoryEntry entry = repoSlot.getEntry();
             if (entry != null && entry.getWhat() != null) {
                 String name = entry.getWhat().getDisplayName().getString();
                 return name == null || name.isBlank() ? null : name;
@@ -4480,6 +4479,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
      */
     @Override
     public void renderSlot(GuiGraphics guiGraphics, net.minecraft.world.inventory.Slot slot) {
+        if (slot instanceof RepoSlot repoSlot) {
+            renderRepoSlot(guiGraphics, repoSlot);
+            return;
+        }
+        finishRepoSlots(guiGraphics);
         var semantic = menu.getSlotSemantic(slot);
         if (advancedCodingPanel != null && advancedCodingPanel.isVisible() && isPanelSlotSemantic(semantic)) {
             return;
@@ -4521,9 +4525,35 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 renderToolkitMemoryGhost(guiGraphics, slot);
             }
         }
-        renderFavoritedIndicator(guiGraphics, slot);
         renderCraftablePatternIndicator(guiGraphics, slot);
         renderCurioToggle(guiGraphics, slot);
+    }
+
+    private void renderRepoSlot(GuiGraphics guiGraphics, RepoSlot slot) {
+        if (WcwtSlotBatch.isSupported()) {
+            repoSlotsPending = true;
+            var batch = WcwtSlotBatch.get();
+            batch.collect(guiGraphics, () -> super.renderSlot(batch, slot));
+        } else {
+            super.renderSlot(guiGraphics, slot);
+        }
+        if (isFavorited(slot)) {
+            repoSlotsPending = true;
+            favoritedRepoSlots.add(slot);
+        }
+    }
+
+    /** Draws the network slots collected since the last call. Must run before anything is painted over them. */
+    private void finishRepoSlots(GuiGraphics guiGraphics) {
+        if (!repoSlotsPending) {
+            return;
+        }
+        repoSlotsPending = false;
+        WcwtSlotBatch.get().draw();
+        for (var slot : favoritedRepoSlots) {
+            renderFavoritedIndicator(guiGraphics, slot);
+        }
+        favoritedRepoSlots.clear();
     }
 
     @Override
@@ -4533,24 +4563,22 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             lines = new ArrayList<>(lines);
             lines.add(ButtonToolTips.Craftable.text().withStyle(ChatFormatting.DARK_GRAY));
         }
-        if (hoveredSlot instanceof RepoSlot repoSlot) {
-            GridInventoryEntry entry = getDisplayedRepoEntry(repoSlot);
-            if (entry != null && entry.getWhat() != null && WcwtFavorites.isFavorited(entry.getWhat())) {
-                lines = new ArrayList<>(lines);
-                lines.add(Component.translatable("gui.wcwt.favorite.marked").withStyle(ChatFormatting.GOLD));
-            }
+        if (hoveredSlot != null && isFavorited(hoveredSlot)) {
+            lines = new ArrayList<>(lines);
+            lines.add(Component.translatable("gui.wcwt.favorite.marked").withStyle(ChatFormatting.GOLD));
         }
         return lines;
     }
 
-    private void renderFavoritedIndicator(GuiGraphics guiGraphics, Slot slot) {
+    private static boolean isFavorited(Slot slot) {
         if (!(slot instanceof RepoSlot repoSlot)) {
-            return;
+            return false;
         }
-        GridInventoryEntry entry = getDisplayedRepoEntry(repoSlot);
-        if (entry == null || entry.getWhat() == null || !WcwtFavorites.isFavorited(entry.getWhat())) {
-            return;
-        }
+        var entry = repoSlot.getEntry();
+        return entry != null && entry.getWhat() != null && WcwtFavorites.isFavorited(entry.getWhat());
+    }
+
+    private void renderFavoritedIndicator(GuiGraphics guiGraphics, Slot slot) {
         var poseStack = guiGraphics.pose();
         poseStack.pushPose();
         poseStack.translate(0, 0, 300);
@@ -4618,8 +4646,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (menu.getSlotSemantic(slot) == WcwtSlotSemantics.WCWT_PATTERN_PROVIDER) {
             return;
         }
+        finishRepoSlots(guiGraphics);
         super.renderSlotHighlight(guiGraphics, slot, mouseX, mouseY, partialTick);
-        renderFavoritedIndicator(guiGraphics, slot);
+        if (isFavorited(slot)) {
+            renderFavoritedIndicator(guiGraphics, slot);
+        }
         renderCurioToggle(guiGraphics, slot);
     }
 
@@ -4954,6 +4985,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     @Override
     public void drawFG(GuiGraphics guiGraphics, int offsetX, int offsetY, int mouseX, int mouseY) {
+        finishRepoSlots(guiGraphics);
         super.drawFG(guiGraphics, offsetX, offsetY, mouseX, mouseY);
         renderManualAnvilCost(guiGraphics);
         renderPatternManagement(guiGraphics, mouseX, mouseY);

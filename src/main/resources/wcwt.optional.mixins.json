@@ -8,6 +8,7 @@
     "WcwtStorageServiceMixin"
   ],
   "client": [
+    "WcwtStackSizeRendererMixin",
     "WcwtStorageRepoMixin"
   ],
   "injectors": {
