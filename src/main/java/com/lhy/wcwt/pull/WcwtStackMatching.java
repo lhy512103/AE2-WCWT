@@ -1,14 +1,19 @@
 package com.lhy.wcwt.pull;
 
 import appeng.api.stacks.AEItemKey;
+import appeng.menu.me.common.GridInventoryEntry;
+import appeng.menu.me.common.IClientRepo;
 import appeng.menu.me.common.MEStorageMenu;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 public final class WcwtStackMatching {
     private WcwtStackMatching() {
@@ -129,6 +134,24 @@ public final class WcwtStackMatching {
         return requestedAmount - remaining;
     }
 
+    // AE2 narrows the search by item. The caller still checks exact keys and available amounts.
+    public static Collection<GridInventoryEntry> previewCandidates(IClientRepo repo, List<ItemStack> alternatives,
+            @Nullable Ingredient wideIngredient) {
+        if (alternatives.isEmpty() || alternatives.stream().anyMatch(stack -> stack == null || stack.isEmpty())) {
+            return repo.getAllEntries();
+        }
+        var items = alternatives.stream();
+        if (wideIngredient != null && !requiresExactItemKeyMatch(alternatives)) {
+            // Custom ingredients can accept items outside their displayed alternatives.
+            if (wideIngredient.getClass() != Ingredient.class) {
+                return repo.getAllEntries();
+            }
+            items = Stream.concat(items, Arrays.stream(wideIngredient.getItems()));
+        }
+        var candidates = items.map(ItemStack::getItem).distinct().map(ItemStack::new);
+        return repo.getByIngredient(Ingredient.of(candidates));
+    }
+
     public static long reserveClientRepoStoredIngredient(MEStorageMenu menu, List<ItemStack> alternatives,
             @Nullable Ingredient wideIngredient, Object2LongOpenHashMap<AEItemKey> reservedAmounts,
             long requestedAmount) {
@@ -137,7 +160,7 @@ public final class WcwtStackMatching {
             return 0;
         }
         long remaining = requestedAmount;
-        for (var entry : clientRepo.getAllEntries()) {
+        for (var entry : previewCandidates(clientRepo, alternatives, wideIngredient)) {
             if (entry.getStoredAmount() <= 0 || !(entry.getWhat() instanceof AEItemKey itemKey)) {
                 continue;
             }
@@ -165,7 +188,7 @@ public final class WcwtStackMatching {
         if (clientRepo == null) {
             return false;
         }
-        for (var entry : clientRepo.getAllEntries()) {
+        for (var entry : previewCandidates(clientRepo, alternatives, wideIngredient)) {
             if (!entry.isCraftable() || !(entry.getWhat() instanceof AEItemKey itemKey)) {
                 continue;
             }

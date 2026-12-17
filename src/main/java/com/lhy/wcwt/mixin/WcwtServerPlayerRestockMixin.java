@@ -1,5 +1,6 @@
 package com.lhy.wcwt.mixin;
 
+import com.lhy.wcwt.helpers.WcwtToolkitHotbarState;
 import com.lhy.wcwt.helpers.WcwtWirelessFeatures;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +21,9 @@ public class WcwtServerPlayerRestockMixin {
             return;
         }
         ServerPlayer self = (ServerPlayer) (Object) this;
+        if (WcwtToolkitHotbarState.isToolkitSelected(self)) {
+            return;
+        }
         int slot = self.getInventory().selected;
         ItemStack inHand = self.getInventory().getItem(slot);
         if (inHand.isEmpty()) {

@@ -71,7 +71,11 @@ public final class WcwtJeiPullItemsButton implements IRecipeButtonControllerFact
         @Override
         public void initState(IButtonState state) {
             state.setIcon(icon);
-            updateState(state);
+            // JEI also initializes layouts that never become visible. Only scan the ME on update.
+            preview = null;
+            state.setVisible(currentMenu() != null && helper != null
+                    && WcwtPullRecipeTransfer.hasPullableInputs(recipeLayout.getRecipeSlotsView()));
+            state.setActive(false);
         }
 
         @Override

@@ -74,6 +74,10 @@ public final class WcwtToolkitHotbarState {
 
     /** A selection the client already made and shows; not echoed back. */
     public static void applyClientSelection(ServerPlayer player, Bar bar, int slot) {
+        if (slot < 0 || slot >= 9 || bar == null
+                || (bar != Bar.CENTER && (!hasToolkitCard(player) || !WcwtToolkitAccess.hasToolkitCard(player)))) {
+            return;
+        }
         Bar before = getBar(player);
         int slotBefore = player.getInventory().selected;
         applySelection(player, bar, slot, false);

@@ -402,7 +402,7 @@ public final class WcwtWirelessFeatures {
         int targetSlot;
         int amountToExtract = targetAmount;
         boolean growHand = false;
-        if (hotbarTarget == HotbarTarget.FREE_SLOT) {
+        if (hotbarTarget == HotbarTarget.FREE_SLOT || WcwtToolkitHotbarState.isToolkitSelected(player)) {
             targetSlot = inventory.getFreeSlot();
         } else {
             ItemStack inHand = inventory.getItem(inventory.selected);
