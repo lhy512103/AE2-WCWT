@@ -53,6 +53,8 @@ public final class WcwtPractice {
     private static final String ROOM = "wcwtPracticeRoom";
     private static final String PERSISTED = "PlayerPersisted";
     private static final String PREPARED_AT = "wcwtPracticePreparedAt";
+    /** The chapter that was asked for while the room had to wait. */
+    private static final String NEXT_CHAPTER = "NextChapter";
     /** Building the room changes hundreds of blocks, so repeated requests have to wait. */
     private static final int PREPARE_COOLDOWN_TICKS = 20;
     /** How long after a fight the room stays closed; nothing can hurt the player inside. */
@@ -81,6 +83,7 @@ public final class WcwtPractice {
             return false;
         }
         if (!mayPrepare(player)) {
+            say(player, "wait");
             return false;
         }
         CompoundTag persisted = persisted(player);
@@ -120,8 +123,10 @@ public final class WcwtPractice {
             return;
         }
         if (!mayPrepare(player)) {
+            session.putString(NEXT_CHAPTER, chapter.name());
             return;
         }
+        session.remove(NEXT_CHAPTER);
         player.closeContainer();
         try {
             prepare(player, room(player, player.serverLevel()), session, chapter);
@@ -304,6 +309,14 @@ public final class WcwtPractice {
         if (!player.level().dimension().equals(DIMENSION)) {
             exit(player);
             return;
+        }
+        if (session.contains(NEXT_CHAPTER)) {
+            for (var chapter : WcwtPracticeChapter.values()) {
+                if (chapter.name().equals(session.getString(NEXT_CHAPTER))) {
+                    selectChapter(player, chapter);
+                    return;
+                }
+            }
         }
         var room = room(player, player.serverLevel());
         if (!room.bounds().contains(player.position())) {

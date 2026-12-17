@@ -6,6 +6,7 @@ import com.lhy.wcwt.practice.WcwtPractice;
 import com.lhy.wcwt.practice.WcwtPracticeChapter;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -79,6 +80,42 @@ public final class PracticeTests {
                     player.close();
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void aChapterChosenTooSoonOpensLater(GameTestHelper helper) {
+        PracticeDimension.ensure(helper.getLevel().getServer());
+        var player = TestPlayer.join(helper);
+        var serverPlayer = player.get();
+        serverPlayer.moveTo(helper.absoluteVec(new Vec3(4, 2, 4)));
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    helper.assertTrue(WcwtPractice.start(serverPlayer, false, WcwtPracticeChapter.STORAGE),
+                            "The practice room did not open");
+                    WcwtPractice.selectChapter(serverPlayer, WcwtPracticeChapter.MANUAL);
+                    helper.assertTrue(practiceStep(serverPlayer) == WcwtPracticeChapter.STORAGE.firstStep().ordinal(),
+                            "The practice room was rebuilt without a pause");
+                })
+                .thenIdle(5)
+                // Players without a network connection are not ticked.
+                .thenExecute(serverPlayer::doTick)
+                .thenExecute(() -> helper.assertTrue(
+                        practiceStep(serverPlayer) == WcwtPracticeChapter.STORAGE.firstStep().ordinal(),
+                        "The practice room was rebuilt without a pause"))
+                .thenIdle(25)
+                .thenExecute(serverPlayer::doTick)
+                .thenExecute(() -> {
+                    helper.assertTrue(practiceStep(serverPlayer) == WcwtPracticeChapter.MANUAL.firstStep().ordinal(),
+                            "The chosen chapter was forgotten");
+                    WcwtPractice.exit(serverPlayer);
+                    player.close();
+                })
+                .thenSucceed();
+    }
+
+    private static int practiceStep(ServerPlayer player) {
+        return player.getPersistentData().getCompound("PlayerPersisted").getCompound("wcwtPractice").getInt("Step");
     }
 
     @GameTest(template = "room", timeoutTicks = 100)
