@@ -45,7 +45,6 @@ public record PatternManagementActionPacket(Action action,
                                             String providerDimensionId,
                                             int providerFaceOrdinal) implements CustomPacketPayload {
     private static final boolean DEBUG_PATTERN_UPLOAD = Boolean.getBoolean("wcwt.debug.patternUpload");
-    private static final boolean DEBUG_PROVIDER_UI = Boolean.getBoolean("wcwt.debug.providerUi");
     private static final StreamCodec<ByteBuf, Action> ACTION_CODEC =
             WcwtPacketLimits.enumCodec(Action.values(), "pattern management action");
     private static final StreamCodec<ByteBuf, String> SEARCH_TEXT_CODEC =
@@ -335,14 +334,6 @@ public record PatternManagementActionPacket(Action action,
         }
 
         Location location = resolved.location;
-        logProviderUi(
-                "WCWT provider ui: player={}, providerId={}, providerClass={}, level={}, pos={}, face={}",
-                player.getScoreboardName(),
-                packet.providerId(),
-                resolved.provider.getClass().getName(),
-                location.level != null ? location.level.dimension().location() : "null",
-                location.pos,
-                location.face);
         if (location.pos == null || location.level == null) {
             player.displayClientMessage(Component.translatable("gui.wcwt.pattern_management.provider_location_missing"), true);
             return;
@@ -468,22 +459,8 @@ public record PatternManagementActionPacket(Action action,
         }
         var previousMenu = player.containerMenu;
         var hit = new BlockHitResult(Vec3.atCenterOf(targetPos), providerToTarget.getOpposite(), targetPos, false);
-        var result = state.useWithoutItem(level, player, hit);
-        boolean opened = WcwtRemoteMenuAccess.trackOpenedMenu(player, previousMenu, level, targetPos);
-        logProviderUi(
-                "WCWT provider ui: used target level={}, pos={}, block={}, result={}, opened={}",
-                level.dimension().location(),
-                targetPos,
-                state.getBlock().getDescriptionId(),
-                result,
-                opened);
-        return opened;
-    }
-
-    private static void logProviderUi(String message, Object... args) {
-        if (DEBUG_PROVIDER_UI) {
-            WcwtMod.LOGGER.info(message, args);
-        }
+        state.useWithoutItem(level, player, hit);
+        return WcwtRemoteMenuAccess.trackOpenedMenu(player, previousMenu, level, targetPos);
     }
 
     private static PatternContainer getProviderById(ServerPlayer player, long providerId) {

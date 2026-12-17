@@ -189,18 +189,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private static final String EAEP_JEI_RUNTIME_PROXY =
             "com.extendedae_plus.integration.jei.JeiRuntimeProxy";
 
-    private static final boolean DEBUG_PERF = Boolean.getBoolean("wcwt.debug.perf");
-    private static final boolean DEBUG_SLOT_HIT = Boolean.getBoolean("wcwt.debug.slotHit");
     private static final boolean DEBUG_PATTERN_UPLOAD = Boolean.getBoolean("wcwt.debug.patternUpload");
     private static final int JEI_TOP_NAVIGATION = 28;
     private static final int JEI_BOTTOM_SEARCH = 28;
     private static final int JEI_RESERVED_COLUMNS_PX = 2 * 18 + 12;
-    /**
-     * 诊断「工具包界面关闭时存取延迟极高」用：每秒聚合一次每帧驱动服务端同步的几个动作的触发次数，
-     * 同时打印工具包面板状态，方便对比开/关时哪个动作在每帧翻转。开关：-Dwcwt.debug.frameSync=true
-     */
-    private static final boolean DEBUG_FRAME_SYNC = Boolean.getBoolean("wcwt.debug.frameSync");
-    private static final long PERF_LOG_THRESHOLD_NS = 1_000_000L;
     private static final long PATTERN_PROVIDER_REFRESH_DEBOUNCE_MS = 180L;
     private static final long PATTERN_PROVIDER_SUBSCRIPTION_KEEPALIVE_MS = 3_000L;
     private static final Component PATTERN_MANAGEMENT_ADD_TEXT =
@@ -212,13 +204,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private static final Component PATTERN_MANAGEMENT_CANCEL_TEXT =
             Component.translatable("gui.wcwt.pattern_management.cancel");
 
-    // === DEBUG_FRAME_SYNC 计数器（仅诊断用，每秒 flush 一次） ===
-    private long frameSyncWindowStartMs;
-    private int frameSyncFrames;
-    private int frameSyncProviderListRequests;
-    private int frameSyncProviderSlotPacketSends;
-    private int frameSyncProviderSlotRebuilds;
-    private int frameSyncRepoUpdateViews;
     
     // 扩展UI按钮
     private CollapseToggleButton collapseToggleButton;
@@ -497,7 +482,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private static final long PATTERN_MANAGEMENT_SEARCH_HIGHLIGHT_PERIOD_MS = 4000L;
     private static final int PATTERN_MANAGEMENT_SEARCH_MATCH_ALPHA = 0xA0;
     private static final int PATTERN_MANAGEMENT_SEARCH_MATCH_BG_ALPHA = 0x3C;
-    private static final boolean DEBUG_REPO = Boolean.getBoolean("wcwt.debug.repo");
     private static final int PLAYER_INVENTORY_SLOT_HIT_SIZE = 18;
     private static final float TOOLKIT_MEMORY_GHOST_ALPHA = 0.38F;
     private static final Point HIDDEN_SLOT_POS = new Point(-9999, -9999);
@@ -552,10 +536,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private boolean advancedCodingMode = false; // 是否处于高级编码模式
     private boolean patternSelectionLockedMode = false;
     private int selectedPatternCacheIndex = -1;
-    private int lastDebugRepoColumns = -1;
-    private int lastDebugRepoSlots = -1;
-    private int lastDebugRepoVisibleEntries = -1;
-    private boolean lastDebugRepoConnected;
     private boolean lastObservedLinkConnected;
     private boolean observedLinkConnectionOnce;
     private @Nullable Slot lastAeNetworkToolkitDoubleClickSlot;
@@ -1352,9 +1332,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             repo.setRowSize(columns);
         }
 
-        if (DEBUG_REPO) {
-            logRepoViewState("syncRepoRowSize", columns);
-        }
     }
 
 
@@ -1432,9 +1409,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private void toggleFavoritedItemsFirst() {
         WcwtFavorites.setEnabled(!WcwtFavorites.isEnabled());
-        if (DEBUG_FRAME_SYNC) {
-            frameSyncRepoUpdateViews++;
-        }
         repo.updateView();
         invokeMeStorageUpdateScrollbar();
     }
@@ -2906,9 +2880,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         long gameTime = clientLevel != null ? clientLevel.getGameTime() : lastUpdateGameTime + 1;
         firstFrameOfTick = gameTime != lastUpdateGameTime;
         lastUpdateGameTime = gameTime;
-        if (DEBUG_FRAME_SYNC) {
-            recordFrameSyncTick();
-        }
         WcwtFavorites.ensureLoaded();
         refreshRepoViewAfterTransientReconnect();
         restoreManagementToolkitOpenStateIfNeeded();
@@ -2992,9 +2963,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         updatePatternCacheSlots();
         updatePatternManagement();
         updatePatternProviderSlots();
-        if (DEBUG_REPO) {
-            logRepoViewState("updateBeforeRender", -1);
-        }
     }
 
     private void refreshRepoViewAfterTransientReconnect() {
@@ -3002,27 +2970,10 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (!observedLinkConnectionOnce) {
             observedLinkConnectionOnce = true;
             lastObservedLinkConnected = connected;
-            if (DEBUG_REPO) {
-                WcwtMod.LOGGER.info(
-                        "WCWT repo debug: link init connected={} linkStatus={}",
-                        connected,
-                        menu.getLinkStatus());
-            }
             return;
-        }
-        if (DEBUG_REPO && lastObservedLinkConnected != connected) {
-            WcwtMod.LOGGER.info(
-                    "WCWT repo debug: link transition prevConnected={} connected={} linkStatus={}",
-                    lastObservedLinkConnected,
-                    connected,
-                    menu.getLinkStatus());
-            logRepoViewState("linkTransitionBeforeRefresh", -1);
         }
         if (!lastObservedLinkConnected && connected) {
             repo.updateView();
-            if (DEBUG_REPO) {
-                logRepoViewState("transientReconnectRepoRefresh", -1);
-            }
         }
         lastObservedLinkConnected = connected;
     }
@@ -3136,38 +3087,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
-    private void recordFrameSyncTick() {
-        long now = System.currentTimeMillis();
-        frameSyncFrames++;
-        if (frameSyncWindowStartMs == 0L) {
-            frameSyncWindowStartMs = now;
-            return;
-        }
-        if (now - frameSyncWindowStartMs < 1_000L) {
-            return;
-        }
-        boolean toolkitPanelOpen = toolkitPanel != null && toolkitPanel.isVisible();
-        boolean toolkitInManagementArea = isToolkitExpandedInManagementArea();
-        WcwtMod.LOGGER.info(
-                "WCWT frameSync(1s): frames={}, providerListRequests={}, providerSlotPacketSends={}, providerSlotRebuilds={}, repoUpdateViews={}, toolkitPanelOpen={}, toolkitInManagementArea={}, patternManagementActive={}, providers={}, mgmtRows={}",
-                frameSyncFrames,
-                frameSyncProviderListRequests,
-                frameSyncProviderSlotPacketSends,
-                frameSyncProviderSlotRebuilds,
-                frameSyncRepoUpdateViews,
-                toolkitPanelOpen,
-                toolkitInManagementArea,
-                isPatternManagementActive(),
-                patternProviders.size(),
-                patternManagementRows.size());
-        frameSyncWindowStartMs = now;
-        frameSyncFrames = 0;
-        frameSyncProviderListRequests = 0;
-        frameSyncProviderSlotPacketSends = 0;
-        frameSyncProviderSlotRebuilds = 0;
-        frameSyncRepoUpdateViews = 0;
-    }
-
     private void refreshPatternProviders() {
         long now = System.currentTimeMillis();
         if (now - lastPatternProviderRefreshRequestMs < PATTERN_PROVIDER_REFRESH_DEBOUNCE_MS) {
@@ -3202,9 +3121,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void requestPatternProviderList(boolean forceSnapshot) {
-        if (DEBUG_FRAME_SYNC) {
-            frameSyncProviderListRequests++;
-        }
         String previousSearch = resolvedPatternManagementSearchText;
         String resolvedSearch = resolvedPatternManagementSearchTextForRequest();
         var connection = Minecraft.getInstance().getConnection();
@@ -3262,7 +3178,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void updatePatternProviders(List<PatternProviderListPacket.Entry> entries, String resolvedSearchText) {
-        long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
         patternProviders.clear();
         patternProviders.addAll(entries);
         sortedPatternProviders = null;
@@ -3283,17 +3198,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         rebuildPatternManagementRows();
         forcePatternProviderSlotSnapshot = true;
         patternProviderSlotLayoutDirty = true;
-        if (DEBUG_PERF) {
-            long totalNs = System.nanoTime() - startNs;
-            if (totalNs >= PERF_LOG_THRESHOLD_NS) {
-                WcwtMod.LOGGER.info(
-                        "WCWT perf: updatePatternProviders entries={}, totalMs={}, selectedProvider={}, focusedProvider={}",
-                        entries.size(),
-                        String.format(java.util.Locale.ROOT, "%.3f", totalNs / 1_000_000.0D),
-                        selectedPatternProviderId,
-                        focusedPatternProviderId);
-            }
-        }
     }
 
     public void focusPatternProviderSlot(long providerId, int slot) {
@@ -3758,7 +3662,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private final Map<ItemStack, PatternSearchText> patternSearchTextsByStack = new WeakHashMap<>();
 
     private void rebuildPatternManagementRows() {
-        long startNs = DEBUG_PERF ? System.nanoTime() : 0L;
         cachedPatternManagementMaxScroll = -1;
         patternManagementRows.clear();
         patternManagementSearchHighlightSlots.clear();
@@ -3801,21 +3704,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 }
             }
         });
-        if (DEBUG_PERF) {
-            long totalNs = System.nanoTime() - startNs;
-            if (totalNs >= PERF_LOG_THRESHOLD_NS || !filter.isEmpty()) {
-                WcwtMod.LOGGER.info(
-                        "WCWT perf: rebuildPatternManagementRows totalMs={}, providers={}, rows={}, filterEmpty={}, filterLen={}, showSlots={}, displayMode={}, searchMode={}",
-                        String.format(java.util.Locale.ROOT, "%.3f", totalNs / 1_000_000.0D),
-                        patternProviders.size(),
-                        patternManagementRows.size(),
-                        filter.isEmpty(),
-                        filter.length(),
-                        patternManagementShowSlots,
-                        patternManagementDisplayMode,
-                        patternManagementSearchMode);
-            }
-        }
     }
 
     private boolean isPatternProviderVisibleInManagement(PatternProviderListPacket.Entry entry) {
@@ -3986,9 +3874,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (!stateChanged) {
             return;
         }
-        if (DEBUG_FRAME_SYNC) {
-            frameSyncProviderSlotRebuilds++;
-        }
         visiblePatternProviderSlots.clear();
         if (toolkitInManagementArea) {
             updatePatternProviderSlotsHidden(slots);
@@ -4092,9 +3977,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private void syncPatternProviderSlotMappings(List<PatternProviderSlotSyncPacket.Mapping> mappings) {
         if (mappings.equals(lastPatternProviderSlotSync)) {
             return;
-        }
-        if (DEBUG_FRAME_SYNC) {
-            frameSyncProviderSlotPacketSends++;
         }
         lastPatternProviderSlotSync = List.copyOf(mappings);
         PacketDistributor.sendToServer(new PatternProviderSlotSyncPacket(menu.containerId, mappings));
@@ -5840,9 +5722,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (onboardingOverlay.isActive()) {
             return onboardingOverlay.mouseClicked(mouseX, mouseY, button);
         }
-        if (DEBUG_SLOT_HIT) {
-            logSlotHitDebug(mouseX, mouseY, button, "before");
-        }
         if (this.minecraft.options.keyPickItem.matchesMouse(button)) {
             var slot = getSlotAt(mouseX, mouseY);
             if (menu.canModifyAmountForSlot(slot)) {
@@ -5973,9 +5852,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
         
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
-        if (DEBUG_SLOT_HIT) {
-            logSlotHitDebug(mouseX, mouseY, button, handled ? "after-handled" : "after-pass");
-        }
         return handled;
     }
 
@@ -6016,41 +5892,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         int panelBottom = panelTop + bounds.getHeight();
         boolean insideUpgradePanel = relX >= panelLeft && relX < panelRight && relY >= panelTop && relY < panelBottom;
         return !insideUpgradePanel;
-    }
-
-    private void logSlotHitDebug(double mouseX, double mouseY, int button, String stage) {
-        Slot slot = getSlotAt(mouseX, mouseY);
-        int menuPos = slot == null ? -1 : menu.slots.indexOf(slot);
-        var semantic = slot == null ? null : menu.getSlotSemantic(slot);
-        String semanticName = semantic == null ? "<null>" : semantic.toString();
-        String slotDesc = slot == null
-                ? "<none>"
-                : "menuPos=" + menuPos + ",slotIdx=" + slot.index + ",x=" + slot.x + ",y=" + slot.y + ",semantic=" + semanticName
-                        + ",stack=" + describeSlotHitStack(slot.getItem());
-        String upgradesBounds = upgradesPanel == null
-                ? "<none>"
-                : "x=" + upgradesPanel.getBounds().getX()
-                        + ",y=" + upgradesPanel.getBounds().getY()
-                        + ",w=" + upgradesPanel.getBounds().getWidth()
-                        + ",h=" + upgradesPanel.getBounds().getHeight();
-        WcwtMod.LOGGER.info(
-                "WCWT slot hit debug: stage={}, mouseX={}, mouseY={}, relX={}, relY={}, button={}, slot={}, upgradesBounds={}",
-                stage,
-                String.format(java.util.Locale.ROOT, "%.2f", mouseX),
-                String.format(java.util.Locale.ROOT, "%.2f", mouseY),
-                String.format(java.util.Locale.ROOT, "%.2f", mouseX - leftPos),
-                String.format(java.util.Locale.ROOT, "%.2f", mouseY - topPos),
-                button,
-                slotDesc,
-                upgradesBounds);
-    }
-
-    private static String describeSlotHitStack(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return "<empty>";
-        }
-        var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return stack.getCount() + "x" + (key == null ? stack.getItem().toString() : key.toString());
     }
 
     @IPNIgnore
@@ -6662,11 +6503,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 || !appeng.api.crafting.PatternDetailsHelper.isEncodedPattern(slot.getItem())) {
             return false;
         }
-        if (DEBUG_REPO) {
-            WcwtMod.LOGGER.info(
-                    "WCWT repo debug: quick insert trigger menuSlot={} rawSlotIndex={} item={}",
-                    menu.slots.indexOf(slot), slot.index, slot.getItem());
-        }
         String uploadSearchText = PatternUploadMetadata.getProviderSearchText(slot.getItem());
         if (uploadSearchText == null || uploadSearchText.isBlank()) {
             uploadSearchText = currentPatternManagementSearchText();
@@ -6679,55 +6515,6 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                 "");
         playPatternManagementItemTransferSound(true);
         return true;
-    }
-
-    private void logRepoViewState(String source, int computedColumns) {
-        int repoSlots = 0;
-        int visibleEntries = 0;
-        int firstRowColumns = 0;
-        int firstRepoRowY = Integer.MIN_VALUE;
-
-        for (Slot slot : menu.slots) {
-            if (!(slot instanceof RepoSlot)) {
-                continue;
-            }
-            repoSlots++;
-            if (slot.hasItem()) {
-                visibleEntries++;
-            }
-            if (firstRepoRowY == Integer.MIN_VALUE) {
-                firstRepoRowY = slot.y;
-            }
-            if (slot.y == firstRepoRowY) {
-                firstRowColumns++;
-            }
-        }
-
-        if (computedColumns < 0) {
-            computedColumns = firstRowColumns;
-        }
-
-        boolean connected = menu.getLinkStatus().connected();
-        if (computedColumns == lastDebugRepoColumns
-                && repoSlots == lastDebugRepoSlots
-                && visibleEntries == lastDebugRepoVisibleEntries
-                && connected == lastDebugRepoConnected) {
-            return;
-        }
-
-        lastDebugRepoColumns = computedColumns;
-        lastDebugRepoSlots = repoSlots;
-        lastDebugRepoVisibleEntries = visibleEntries;
-        lastDebugRepoConnected = connected;
-
-        WcwtMod.LOGGER.info(
-                "WCWT repo debug: source={} connected={} linkStatus={} repoSlots={} firstRowColumns={} visibleEntries={}",
-                source,
-                connected,
-                menu.getLinkStatus(),
-                repoSlots,
-                computedColumns,
-                visibleEntries);
     }
 
     private PatternManagementHeaderHit getPatternManagementHeaderAt(int relX, int relY) {
