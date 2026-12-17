@@ -93,6 +93,9 @@ import com.lhy.wcwt.practice.WcwtPracticeStep;
 import com.lhy.wcwt.client.gui.WcwtPracticeGuideScreen;
 import com.lhy.wcwt.client.gui.WcwtPracticeOverlay.Hint;
 import com.lhy.wcwt.util.PatternUploadMetadata;
+import com.lhy.wcwt.menu.CurioSlot;
+import com.lhy.wcwt.menu.PatternProviderSlot;
+import com.lhy.wcwt.menu.ToolkitSlot;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import com.lhy.wcwt.menu.WcwtActivatableSlot;
 import net.minecraft.client.Minecraft;
@@ -157,8 +160,8 @@ import com.google.common.primitives.Longs;
                 "appeng.menu.slot.OptionalRestrictedInputSlot",
                 "appeng.menu.slot.PatternTermSlot",
                 "appeng.menu.slot.RestrictedInputSlot",
-                "com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu$ToolkitSlot",
-                "com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu$WcwtCurioSlot",
+                "com.lhy.wcwt.menu.ToolkitSlot",
+                "com.lhy.wcwt.menu.CurioSlot",
                 "net.neoforged.neoforge.items.SlotItemHandler"
         },
         ignoreCraftingSlots = true
@@ -369,7 +372,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private final List<PatternProviderListPacket.Entry> patternProviders = new ArrayList<>();
     private List<PatternProviderSearchEntry> sortedPatternProviders;
     private final List<PatternManagementRow> patternManagementRows = new ArrayList<>();
-    private final Map<PatternManagementSlotKey, WirelessComprehensiveWorkTerminalMenu.PatternProviderSlot>
+    private final Map<PatternManagementSlotKey, PatternProviderSlot>
             visiblePatternProviderSlots = new HashMap<>();
     private final Set<PatternManagementSlotKey> patternManagementSearchHighlightSlots = new HashSet<>();
     private long selectedPatternProviderId = -1;
@@ -4034,7 +4037,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
                     mappedProviderSlot = firstEmptyProviderSlot(entry);
                 }
                 var slot = slots.get(visibleSlotIndex++);
-                if (slot instanceof WirelessComprehensiveWorkTerminalMenu.PatternProviderSlot providerSlotSlot) {
+                if (slot instanceof PatternProviderSlot providerSlotSlot) {
                     if (mappedProviderSlot < 0) {
                         providerSlotSlot.clearMapping();
                     } else {
@@ -4055,7 +4058,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         for (int i = visibleSlotIndex; i < slots.size(); i++) {
             Slot slot = slots.get(i);
-            if (slot instanceof WirelessComprehensiveWorkTerminalMenu.PatternProviderSlot providerSlot) {
+            if (slot instanceof PatternProviderSlot providerSlot) {
                 providerSlot.clearMapping();
             }
             hideSlot(slot);
@@ -4070,7 +4073,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
     private void updatePatternProviderSlotsHidden(List<Slot> slots) {
         for (Slot slot : slots) {
-            if (slot instanceof WirelessComprehensiveWorkTerminalMenu.PatternProviderSlot providerSlot) {
+            if (slot instanceof PatternProviderSlot providerSlot) {
                 providerSlot.clearMapping();
             }
             hideSlot(slot);
@@ -4604,7 +4607,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void renderCurioToggle(GuiGraphics guiGraphics, Slot slot) {
-        if (!(slot instanceof WirelessComprehensiveWorkTerminalMenu.WcwtCurioSlot curioSlot)
+        if (!(slot instanceof CurioSlot curioSlot)
                 || curiosPanel == null
                 || !curiosPanel.isVisible()
                 || !curioSlot.canToggleRendering()
@@ -5124,7 +5127,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void renderToolkitMemoryGhost(GuiGraphics guiGraphics, Slot slot) {
-        if (!(slot instanceof WirelessComprehensiveWorkTerminalMenu.ToolkitSlot toolkitSlot)
+        if (!(slot instanceof ToolkitSlot toolkitSlot)
                 || !menu.hasToolkitMemory(toolkitSlot.toolkitLogicalIndex())) {
             return;
         }
@@ -5140,7 +5143,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private boolean shouldRenderToolkitMemoryInsteadOfSlot(@Nullable appeng.menu.SlotSemantic semantic, Slot slot) {
         return toolkitMemoryMode
                 && semantic == WcwtSlotSemantics.WCWT_TOOLKIT
-                && menu.hasToolkitMemory(slot instanceof WirelessComprehensiveWorkTerminalMenu.ToolkitSlot toolkitSlot
+                && menu.hasToolkitMemory(slot instanceof ToolkitSlot toolkitSlot
                 ? toolkitSlot.toolkitLogicalIndex()
                 : -1);
     }
@@ -6543,7 +6546,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             if (!slot.isActive()) {
                 continue;
             }
-            if (!(slot instanceof WirelessComprehensiveWorkTerminalMenu.ToolkitSlot)) {
+            if (!(slot instanceof ToolkitSlot)) {
                 continue;
             }
             if (relX >= slot.x && relX < slot.x + PLAYER_INVENTORY_SLOT_HIT_SIZE
@@ -6562,7 +6565,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         if (lastAeNetworkToolkitDoubleClickSlot != null && hit == lastAeNetworkToolkitDoubleClickSlot
                 && now - lastAeNetworkToolkitDoubleClickMs <= 550L) {
             PacketDistributor.sendToServer(new ToolkitNetworkToolDepositPacket(menu.containerId,
-                    ((WirelessComprehensiveWorkTerminalMenu.ToolkitSlot) hit).toolkitLogicalIndex()));
+                    ((ToolkitSlot) hit).toolkitLogicalIndex()));
             playPatternManagementClickSound();
             lastAeNetworkToolkitDoubleClickSlot = null;
             lastAeNetworkToolkitDoubleClickMs = 0L;
@@ -6602,7 +6605,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return false;
         }
         Slot toolkitSlot = getToolkitSlotAt(mouseX, mouseY);
-        if (!(toolkitSlot instanceof WirelessComprehensiveWorkTerminalMenu.ToolkitSlot logicalSlot)) {
+        if (!(toolkitSlot instanceof ToolkitSlot logicalSlot)) {
             return false;
         }
         int slotIndex = logicalSlot.toolkitLogicalIndex();
@@ -6885,12 +6888,12 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         }
     }
 
-    private WirelessComprehensiveWorkTerminalMenu.WcwtCurioSlot getCurioToggleSlotAt(double mouseX, double mouseY) {
+    private CurioSlot getCurioToggleSlotAt(double mouseX, double mouseY) {
         if (curiosPanel == null || !curiosPanel.isVisible()) {
             return null;
         }
         for (var slot : getCurioSlots()) {
-            if (slot instanceof WirelessComprehensiveWorkTerminalMenu.WcwtCurioSlot curioSlot
+            if (slot instanceof CurioSlot curioSlot
                     && curioSlot.canToggleRendering()
                     && slot.x != HIDDEN_SLOT_POS.getX()
                     && slot.y != HIDDEN_SLOT_POS.getY()) {
@@ -7399,7 +7402,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
 
         if (curiosPanel != null
                 && curiosPanel.isVisible()
-                && hoveredSlot instanceof WirelessComprehensiveWorkTerminalMenu.WcwtCurioSlot curioSlot
+                && hoveredSlot instanceof CurioSlot curioSlot
                 && getMenu().getCarried().isEmpty()
                 && hoveredSlot.getItem().isEmpty()) {
             guiGraphics.renderTooltip(font, Component.literal(getCurioSlotName(curioSlot)), mouseX, mouseY);
@@ -7454,7 +7457,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             return null;
         }
         Slot toolkitSlot = getToolkitSlotAt(mouseX, mouseY);
-        if (!(toolkitSlot instanceof WirelessComprehensiveWorkTerminalMenu.ToolkitSlot)) {
+        if (!(toolkitSlot instanceof ToolkitSlot)) {
             return null;
         }
         return toolkitSlot.getItem().isEmpty()
@@ -7601,7 +7604,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return Math.max(1, managementToolkitBackgroundRect.height() / ToolkitPanel.SLOT_SIZE);
     }
 
-    private static String getCurioSlotName(WirelessComprehensiveWorkTerminalMenu.WcwtCurioSlot slot) {
+    private static String getCurioSlotName(CurioSlot slot) {
         String key = "curios.identifier." + slot.getIdentifier();
         if (I18n.exists(key)) {
             return I18n.get(key);

@@ -18,8 +18,8 @@ public class WcwtMagnetMenu extends AEBaseMenu implements ISubMenu {
         super(ModMenus.WCWT_MAGNET_MENU.get(), id, playerInventory, host);
         this.host = host;
 
-        addConfigSlots(host.getMagnetPickupConfig().createMenuWrapper(), AE2wtlibSlotSemantics.PICKUP_CONFIG);
-        addConfigSlots(host.getMagnetInsertConfig().createMenuWrapper(), AE2wtlibSlotSemantics.INSERT_CONFIG);
+        addConfigSlots(host.getPickupFilter().items().createMenuWrapper(), AE2wtlibSlotSemantics.PICKUP_CONFIG);
+        addConfigSlots(host.getInsertFilter().items().createMenuWrapper(), AE2wtlibSlotSemantics.INSERT_CONFIG);
         createPlayerInventorySlots(playerInventory);
 
         registerClientAction(WirelessComprehensiveWorkTerminalMenu.TOP_ACTION, TopActionPacket.Action.class,
@@ -40,12 +40,18 @@ public class WcwtMagnetMenu extends AEBaseMenu implements ISubMenu {
         if (isClientSide()) {
             sendClientAction(WirelessComprehensiveWorkTerminalMenu.TOP_ACTION, action);
         }
+        changeFilters(host, action);
+    }
+
+    static void changeFilters(WirelessComprehensiveWorkTerminalMenuHost host, TopActionPacket.Action action) {
+        var pickup = host.getPickupFilter();
+        var insert = host.getInsertFilter();
         switch (action) {
-            case TOGGLE_PICKUP_MODE -> host.toggleMagnetPickupMode();
-            case TOGGLE_INSERT_MODE -> host.toggleMagnetInsertMode();
-            case COPY_UP -> host.copyMagnetInsertToPickup();
-            case COPY_DOWN -> host.copyMagnetPickupToInsert();
-            case SWITCH_FILTERS -> host.switchMagnetFilters();
+            case TOGGLE_PICKUP_MODE -> pickup.toggleMode();
+            case TOGGLE_INSERT_MODE -> insert.toggleMode();
+            case COPY_UP -> pickup.copyItemsFrom(insert);
+            case COPY_DOWN -> insert.copyItemsFrom(pickup);
+            case SWITCH_FILTERS -> pickup.swapItemsWith(insert);
             default -> {
             }
         }

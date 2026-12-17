@@ -11,6 +11,7 @@ import appeng.util.ConfigInventory;
 import appeng.util.inv.SupplierInternalInventory;
 import com.lhy.wcwt.compat.WcwtMegaCellsCompat;
 import com.lhy.wcwt.helpers.WirelessComprehensiveWorkTerminalMenuHost;
+import com.lhy.wcwt.helpers.WorkbenchCell;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -24,7 +25,7 @@ final class CellWorkbench {
     private static final int MAX_FILTER_SIZE = 63;
 
     private final WirelessComprehensiveWorkTerminalMenu menu;
-    private final WirelessComprehensiveWorkTerminalMenuHost host;
+    private final WorkbenchCell cell;
     private final Slot cellSlot;
     private CopyMode copyMode = CopyMode.CLEAR_ON_REMOVE;
 
@@ -34,16 +35,20 @@ final class CellWorkbench {
 
     CellWorkbench(WirelessComprehensiveWorkTerminalMenu menu, WirelessComprehensiveWorkTerminalMenuHost host) {
         this.menu = menu;
-        this.host = host;
+        this.cell = host.getWorkbenchCell();
         cellSlot = menu.addWorkspaceSlot(new RestrictedInputSlot(RestrictedInputSlot.PlacableItemType.WORKBENCH_CELL,
-                host.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_STORAGE_CELL), 0),
+                cell.inventory(), 0),
                 WcwtSlotSemantics.WCWT_STORAGE_CELL);
         // Another cell has another upgrade inventory.
-        var upgrades = new SupplierInternalInventory<>(host::getCellUpgrades);
+        var upgrades = new SupplierInternalInventory<>(cell::upgrades);
         for (int i = 0; i < WirelessComprehensiveWorkTerminalMenu.CELL_UPGRADE_SLOTS; i++) {
             menu.addWorkspaceSlot(new OptionalRestrictedInputSlot(RestrictedInputSlot.PlacableItemType.UPGRADES,
                     upgrades, menu, i, i, menu.getPlayerInventory()), WcwtSlotSemantics.WCWT_CELL_UPGRADE);
         }
+    }
+
+    int upgradeSlots() {
+        return cell.upgrades().size();
     }
 
     void syncOptions() {
@@ -57,7 +62,7 @@ final class CellWorkbench {
 
     void toggleCopyMode() {
         copyMode = copyMode == CopyMode.CLEAR_ON_REMOVE ? CopyMode.KEEP_ON_REMOVE : CopyMode.CLEAR_ON_REMOVE;
-        host.setCellCopyMode(copyMode);
+        cell.setCopyMode(copyMode);
         menu.broadcastChanges();
     }
 
@@ -100,17 +105,17 @@ final class CellWorkbench {
     }
 
     void setFilter(int slot, @Nullable AEKey key) {
-        var config = host.getActualCellConfig();
+        var config = cell.cellFilter();
         if (config == null || slot < 0 || slot >= config.size() || key != null && !config.isAllowedIn(slot, key)) {
             return;
         }
         config.setStack(slot, key == null ? null : new GenericStack(key, 0));
-        host.syncCellConfigMirrorFromActual();
+        cell.readFilterFromCell();
         save();
     }
 
     void clearFilter() {
-        host.getConfig().clear();
+        cell.filter().clear();
         save();
     }
 
@@ -119,7 +124,7 @@ final class CellWorkbench {
         if (!hasCell()) {
             return;
         }
-        var config = host.getConfig();
+        var config = cell.filter();
         var contents = StorageCells.getCellInventory(cellSlot.getItem(), null);
         config.beginBatch();
         try {
@@ -149,7 +154,7 @@ final class CellWorkbench {
     }
 
     void save() {
-        host.persistStorageCellItem();
+        cell.save();
         menu.broadcastChanges();
     }
 }

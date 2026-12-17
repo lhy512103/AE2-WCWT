@@ -3,13 +3,13 @@ package com.lhy.wcwt.menu;
 import appeng.helpers.patternprovider.PatternContainer;
 import appeng.api.config.CopyMode;
 import appeng.api.crafting.PatternDetailsHelper;
-import appeng.api.inventories.InternalInventory;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.core.network.serverbound.FillCraftingGridFromRecipePacket;
 import appeng.helpers.InventoryAction;
 import appeng.menu.MenuOpener;
+import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.items.CraftingTermMenu;
 import appeng.menu.slot.AppEngSlot;
@@ -20,13 +20,17 @@ import appeng.menu.slot.PatternTermSlot;
 import appeng.menu.slot.RestrictedInputSlot;
 import appeng.parts.encoding.EncodingMode;
 import de.mari_023.ae2wtlib.api.gui.AE2wtlibSlotSemantics;
-import com.lhy.wcwt.api.IExtendedUIHost;
-import com.lhy.wcwt.compat.CosmeticArmorReworkedBridge;
-import com.lhy.wcwt.compat.CuriosBridge;
+import appeng.api.networking.security.IActionHost;
+import appeng.api.networking.IGrid;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import com.lhy.wcwt.network.DriveVisibleOrderPacket;
+import com.lhy.wcwt.network.DriveImportBookmarksPacket;
+import com.lhy.wcwt.network.DriveActionPacket;
+import com.lhy.wcwt.drive.DriveSession;
+import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
 import com.lhy.wcwt.compat.UselessModCompat;
 import com.lhy.wcwt.compat.WcwtPolymorphCompat;
 import com.lhy.wcwt.practice.WcwtPractice;
-import com.lhy.wcwt.helpers.ToolkitItemRules;
 import com.lhy.wcwt.helpers.WirelessComprehensiveWorkTerminalMenuHost;
 import com.lhy.wcwt.init.ModMenus;
 import com.lhy.wcwt.network.EncodePatternPacket;
@@ -39,28 +43,22 @@ import com.lhy.wcwt.network.WcwtPullRecipeInputsPacket.RequestedIngredient;
 import com.lhy.wcwt.pattern.EncodedPatternEdits;
 import com.lhy.wcwt.pattern.PatternMultiplier;
 import com.lhy.wcwt.pattern.ProcessingStacks;
-import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.anti_ad.mc.ipn.api.IPNIgnore;
@@ -85,8 +83,8 @@ import java.util.function.IntSupplier;
                 "appeng.menu.slot.OptionalRestrictedInputSlot",
                 "appeng.menu.slot.PatternTermSlot",
                 "appeng.menu.slot.RestrictedInputSlot",
-                "com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu$ToolkitSlot",
-                "com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu$WcwtCurioSlot",
+                "com.lhy.wcwt.menu.ToolkitSlot",
+                "com.lhy.wcwt.menu.CurioSlot",
                 "net.neoforged.neoforge.items.SlotItemHandler"
         },
         ignoreCraftingSlots = true
@@ -102,17 +100,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     /** 元件可装升级卡的最大格数（与 AE2 CellWorkbenchMenu 保持一致：8）。*/
     public static final int CELL_UPGRADE_SLOTS = 8;
-    private static final int TOOLKIT_MEMORY_ITEM_MATCH_LIMIT = 256;
     private static final int OPTIONAL_SLOT_GROUP_RESONATING_STORAGE_BASE = CELL_UPGRADE_SLOTS;
-    private static final EquipmentSlot[] ARMOR_EQUIPMENT_SLOTS = {
-            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
-    };
-    private static final ResourceLocation[] ARMOR_SLOT_TEXTURES = {
-            InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS,
-            InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS,
-            InventoryMenu.EMPTY_ARMOR_SLOT_CHESTPLATE,
-            InventoryMenu.EMPTY_ARMOR_SLOT_HELMET
-    };
 
     private @Nullable String transferredProviderSearchKey;
 
@@ -127,7 +115,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     private final @Nullable PatternEncoder encoder;
     private final StoredPatterns storedPatterns;
     private final CellWorkbench cellWorkbench;
-    private final com.lhy.wcwt.drive.DriveSession driveSession = new com.lhy.wcwt.drive.DriveSession();
+    private final Toolkit toolkit;
+    private final DriveSession driveSession = new DriveSession();
     private long lastInventorySyncTick = Long.MIN_VALUE;
     private final NetworkPatternProviders patternProviders = new NetworkPatternProviders(
             this::getMenuGrid, () -> getPlayer().level().getGameTime());
@@ -142,10 +131,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         // 父类 MEStorageMenu 的构造器已经 new ToolboxMenu(this) 并添加了 9 个 TOOLBOX 槽，
         // 若在此重复创建则共有 18 个槽，界面会显示"两重"效果。
 
-        addPlayerEquipmentSlots(ip);
-        addCosmeticArmorSlots(ip);
-        
-        addCuriosSlots(ip);
+        EquipmentSlots.addTo(this, host);
         workspaces = new ManualWorkspaces(this, host, network);
 
         encoding = new PatternEncodingArea(this, host, network);
@@ -171,22 +157,12 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             }
         }
         for (int i = 0; i < patternProviderSlots.length; i++) {
-            var slot = new PatternProviderSlot(i);
+            var slot = new PatternProviderSlot(patternProviders, isClientSide(), i);
             patternProviderSlots[i] = slot;
             addSlot(slot, WcwtSlotSemantics.WCWT_PATTERN_PROVIDER);
         }
 
-        var toolkitInv = host.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_TOOLKIT);
-        if (toolkitInv != null) {
-            if (ip.player instanceof ServerPlayer serverPlayer) {
-                // The client sizes its toolkit from this sync, which must arrive before the open-screen packet.
-                toolkitInv.size();
-                com.lhy.wcwt.helpers.WcwtToolkitSync.ensureLayoutSynced(serverPlayer);
-            }
-            for (int i = 0; i < toolkitInv.size(); i++) {
-                addSlot(new ToolkitSlot(toolkitInv, i), WcwtSlotSemantics.WCWT_TOOLKIT);
-            }
-        }
+        toolkit = new Toolkit(this, host);
 
         var resonatingStorageInv = host.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_RESONATING_PATTERN_CACHE);
         if (resonatingStorageInv != null) {
@@ -217,9 +193,9 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         cellWorkbench.syncOptions();
         encoding.syncOptions();
         sync(() -> host.getCurrentExtendedUI().ordinal(), value -> {
-            var panels = IExtendedUIHost.ExtendedUIType.values();
+            var panels = ExtendedUIType.values();
             host.setCurrentExtendedUI(value >= 0 && value < panels.length ? panels[value]
-                    : IExtendedUIHost.ExtendedUIType.NONE);
+                    : ExtendedUIType.NONE);
         });
         sync(() -> host.isPatternManagementUploadEnabled() ? 1 : 0,
                 value -> host.setPatternManagementUploadEnabled(value != 0));
@@ -253,44 +229,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         });
     }
 
-    private void addPlayerEquipmentSlots(Inventory inventory) {
-        Player player = inventory.player;
-        addSlot(new PlayerArmorSlot(inventory, 39, ARMOR_EQUIPMENT_SLOTS[0], player),
-                WcwtSlotSemantics.AE2WTLIB_HELMET);
-        addSlot(new PlayerArmorSlot(inventory, 38, ARMOR_EQUIPMENT_SLOTS[1], player),
-                WcwtSlotSemantics.AE2WTLIB_CHESTPLATE);
-        addSlot(new PlayerArmorSlot(inventory, 37, ARMOR_EQUIPMENT_SLOTS[2], player),
-                WcwtSlotSemantics.AE2WTLIB_LEGGINGS);
-        addSlot(new PlayerArmorSlot(inventory, 36, ARMOR_EQUIPMENT_SLOTS[3], player),
-                WcwtSlotSemantics.AE2WTLIB_BOOTS);
-        addSlot(new OffhandSlot(inventory), WcwtSlotSemantics.AE2WTLIB_OFFHAND);
-    }
-
-    public static final class ToolkitSlot extends AppEngSlot {
-        private final int toolkitIndex;
-
-        ToolkitSlot(InternalInventory inventory, int toolkitIndex) {
-            super(inventory, toolkitIndex);
-            this.toolkitIndex = toolkitIndex;
-        }
-
-        /** 客户端命中检测／双击网络工具槽等用。 */
-        public int toolkitLogicalIndex() {
-            return toolkitIndex;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return ToolkitItemRules.mayPlace(toolkitIndex, stack);
-        }
-
-        @Override
-        public int getMaxStackSize(ItemStack stack) {
-            return 1;
-        }
-    }
-
-    public IExtendedUIHost.ExtendedUIType getSyncedExtendedUIType() {
+    public ExtendedUIType getSyncedExtendedUIType() {
         return menuHost.getCurrentExtendedUI();
     }
 
@@ -341,389 +280,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         broadcastChanges();
     }
 
-    private void addCosmeticArmorSlots(Inventory inventory) {
-        Container cosmeticArmorInv = CosmeticArmorReworkedBridge.getCosmeticArmorInventory(inventory.player);
-        if (cosmeticArmorInv != null) {
-            for (int i = 0; i < 4; i++) {
-                CosmeticArmorReworkedBridge.syncSlotToClient(inventory.player, i);
-            }
-            addSlot(new CosmeticArmorSlot(cosmeticArmorInv, 3, ARMOR_EQUIPMENT_SLOTS[0], inventory.player),
-                    WcwtSlotSemantics.DECORATIVE_HELMET);
-            addSlot(new CosmeticArmorSlot(cosmeticArmorInv, 2, ARMOR_EQUIPMENT_SLOTS[1], inventory.player),
-                    WcwtSlotSemantics.DECORATIVE_ARMOR);
-            addSlot(new CosmeticArmorSlot(cosmeticArmorInv, 1, ARMOR_EQUIPMENT_SLOTS[2], inventory.player),
-                    WcwtSlotSemantics.DECORATIVE_SHIN_GUARDS);
-            addSlot(new CosmeticArmorSlot(cosmeticArmorInv, 0, ARMOR_EQUIPMENT_SLOTS[3], inventory.player),
-                    WcwtSlotSemantics.DECORATIVE_BOOTS);
-            return;
-        }
-
-        // 没有安装 Cosmetic Armor Reworked 时保留旧的终端内置库存，避免槽位语义缺失导致界面异常。
-        var decorativeArmorInv = menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_DECORATIVE_ARMOR);
-        if (decorativeArmorInv != null) {
-            addSlot(new AppEngSlot(decorativeArmorInv, 0), WcwtSlotSemantics.DECORATIVE_HELMET);
-            addSlot(new AppEngSlot(decorativeArmorInv, 1), WcwtSlotSemantics.DECORATIVE_ARMOR);
-            addSlot(new AppEngSlot(decorativeArmorInv, 2), WcwtSlotSemantics.DECORATIVE_SHIN_GUARDS);
-            addSlot(new AppEngSlot(decorativeArmorInv, 3), WcwtSlotSemantics.DECORATIVE_BOOTS);
-        }
-    }
-
-    private void addCuriosSlots(Inventory inventory) {
-        var curiosSlots = CuriosBridge.getVisibleSlots(inventory.player);
-        if (!curiosSlots.isEmpty()) {
-            for (var spec : curiosSlots) {
-                addSlot(new WcwtCurioSlot(spec), WcwtSlotSemantics.AE_CURIOS);
-            }
-        }
-    }
-
-    private static class PlayerArmorSlot extends Slot implements WcwtActivatableSlot {
-        private final EquipmentSlot equipmentSlot;
-        private final Player player;
-        private boolean active = true;
-
-        PlayerArmorSlot(Container inventory, int slot, EquipmentSlot equipmentSlot, Player player) {
-            super(inventory, slot, 0, 0);
-            this.equipmentSlot = equipmentSlot;
-            this.player = player;
-        }
-
-        @Override
-        public void setByPlayer(ItemStack newStack, ItemStack oldStack) {
-            player.onEquipItem(equipmentSlot, oldStack, newStack);
-            super.setByPlayer(newStack, oldStack);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            ItemStack stack = getItem();
-            return (stack.isEmpty()
-                    || player.isCreative()
-                    || !EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE))
-                    && super.mayPickup(player);
-        }
-
-        @Override
-        public Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-            return Pair.of(InventoryMenu.BLOCK_ATLAS, ARMOR_SLOT_TEXTURES[equipmentSlot.getIndex()]);
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 64;
-        }
-
-        @Override
-        public int getMaxStackSize(ItemStack stack) {
-            return Math.min(stack.getMaxStackSize(), 64);
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.canEquip(equipmentSlot, player);
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-        }
-    }
-
-    private static class CosmeticArmorSlot extends Slot implements WcwtActivatableSlot {
-        private final EquipmentSlot equipmentSlot;
-        private final Player player;
-        private boolean active = true;
-
-        CosmeticArmorSlot(Container inventory, int slot, EquipmentSlot equipmentSlot, Player player) {
-            super(inventory, slot, 0, 0);
-            this.equipmentSlot = equipmentSlot;
-            this.player = player;
-        }
-
-        @Override
-        public Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-            return Pair.of(InventoryMenu.BLOCK_ATLAS, ARMOR_SLOT_TEXTURES[equipmentSlot.getIndex()]);
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.canEquip(equipmentSlot, player);
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-        }
-    }
-
-    private static class OffhandSlot extends AppEngSlot implements WcwtActivatableSlot {
-        private boolean active = true;
-
-        OffhandSlot(Inventory inventory) {
-            super(new WrappedPlayerEquipmentInventory(inventory), 40);
-        }
-
-        @Override
-        public Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
-            return Pair.of(InventoryMenu.BLOCK_ATLAS, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD);
-        }
-
-        @Override
-        public boolean isActive() {
-            return active && super.isActive();
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-            setActive(active);
-        }
-    }
-
-    private static final class WrappedPlayerEquipmentInventory implements InternalInventory {
-        private final Inventory playerInventory;
-
-        private WrappedPlayerEquipmentInventory(Inventory playerInventory) {
-            this.playerInventory = playerInventory;
-        }
-
-        @Override
-        public int size() {
-            return playerInventory.getContainerSize();
-        }
-
-        @Override
-        public ItemStack getStackInSlot(int slotIndex) {
-            return slotIndex == 40 ? playerInventory.getItem(slotIndex) : ItemStack.EMPTY;
-        }
-
-        @Override
-        public void setItemDirect(int slotIndex, ItemStack stack) {
-            if (slotIndex == 40) {
-                playerInventory.setItem(slotIndex, stack);
-            }
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return slot == 40 ? playerInventory.getMaxStackSize() : 0;
-        }
-    }
-
-    public final class WcwtCurioSlot extends SlotItemHandler implements WcwtActivatableSlot {
-        private final String identifier;
-        private final boolean canToggleRendering;
-        private boolean renderStatus;
-        private boolean active = true;
-
-        WcwtCurioSlot(CuriosBridge.CurioSlotSpec spec) {
-            super(spec.handler(), spec.slotIndex(), 0, 0);
-            this.identifier = spec.identifier();
-            this.canToggleRendering = spec.canToggleRendering();
-            this.renderStatus = spec.renderStatus();
-            setBackground(InventoryMenu.BLOCK_ATLAS, spec.icon());
-        }
-
-        public String getIdentifier() {
-            return identifier;
-        }
-
-        public boolean canToggleRendering() {
-            return canToggleRendering;
-        }
-
-        public boolean getRenderStatus() {
-            return renderStatus;
-        }
-
-        public void toggleRenderStatus() {
-            renderStatus = !renderStatus;
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            ItemStack currentTerminal = menuHost != null ? menuHost.getItemStack() : ItemStack.EMPTY;
-            return getItem() != currentTerminal && super.mayPickup(player);
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-        }
-    }
-
-    public final class PatternProviderSlot extends Slot implements WcwtActivatableSlot {
-        private final int visibleIndex;
-        private boolean active;
-        private long providerId = -1L;
-        private int providerSlot = -1;
-        private ItemStack clientDisplayStack = ItemStack.EMPTY;
-        private boolean clientDisplayDirty;
-
-        private PatternProviderSlot(int visibleIndex) {
-            super(new SimpleContainer(1), 0, 0, 0);
-            this.visibleIndex = visibleIndex;
-        }
-
-        public int visibleIndex() {
-            return visibleIndex;
-        }
-
-        public long providerId() {
-            return providerId;
-        }
-
-        public int providerSlot() {
-            return providerSlot;
-        }
-
-        public void setClientDisplayStack(ItemStack stack) {
-            ItemStack next = stack == null ? ItemStack.EMPTY : stack.copy();
-            if (clientDisplayDirty && !ItemStack.matches(clientDisplayStack, next)) {
-                return;
-            }
-            this.clientDisplayStack = next;
-            this.clientDisplayDirty = false;
-        }
-
-        public void forceClientDisplayStack(ItemStack stack) {
-            this.clientDisplayStack = stack == null ? ItemStack.EMPTY : stack.copy();
-            this.clientDisplayDirty = false;
-        }
-
-        public void setMapping(long providerId, int providerSlot) {
-            if (this.providerId != providerId || this.providerSlot != providerSlot) {
-                this.clientDisplayStack = ItemStack.EMPTY;
-                this.clientDisplayDirty = false;
-            }
-            this.providerId = providerId;
-            this.providerSlot = providerSlot;
-            this.active = providerId > 0 && providerSlot >= 0;
-        }
-
-        public void clearMapping() {
-            this.providerId = -1L;
-            this.providerSlot = -1;
-            this.clientDisplayStack = ItemStack.EMPTY;
-            this.clientDisplayDirty = false;
-            this.active = false;
-        }
-
-        @Nullable
-        private InternalInventory resolveInventory() {
-            return inventoryOf(patternProviders::byId);
-        }
-
-        @Nullable
-        private InternalInventory inventoryOf(java.util.function.LongFunction<PatternContainer> lookup) {
-            if (providerId <= 0 || providerSlot < 0 || isClientSide()) {
-                return null;
-            }
-            var provider = lookup.apply(providerId);
-            if (provider == null) {
-                return null;
-            }
-            var inv = provider.getTerminalPatternInventory();
-            return inv != null && providerSlot < inv.size() ? inv : null;
-        }
-
-        @Override
-        public ItemStack getItem() {
-            var inv = inventoryOf(patternProviders::byIdForDisplay);
-            if (inv == null) {
-                return clientDisplayStack;
-            }
-            return inv.getStackInSlot(providerSlot);
-        }
-
-        @Override
-        public boolean hasItem() {
-            return !getItem().isEmpty();
-        }
-
-        @Override
-        public void set(ItemStack stack) {
-            var inv = resolveInventory();
-            if (inv == null) {
-                clientDisplayStack = stack == null ? ItemStack.EMPTY : stack.copy();
-                clientDisplayDirty = true;
-                return;
-            }
-            inv.setItemDirect(providerSlot, stack == null ? ItemStack.EMPTY : stack.copy());
-        }
-
-        @Override
-        public ItemStack remove(int amount) {
-            var inv = resolveInventory();
-            if (amount <= 0) {
-                return ItemStack.EMPTY;
-            }
-            if (inv == null) {
-                ItemStack extracted = clientDisplayStack.split(amount);
-                if (!extracted.isEmpty()) {
-                    clientDisplayDirty = true;
-                }
-                return extracted;
-            }
-            return inv.extractItem(providerSlot, amount, false);
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return active
-                    && !stack.isEmpty()
-                    && appeng.api.crafting.PatternDetailsHelper.isEncodedPattern(stack)
-                    && (isClientSide() || resolveInventory() != null);
-        }
-
-        @Override
-        public boolean mayPickup(Player player) {
-            if (!active) {
-                return false;
-            }
-            if (isClientSide()) {
-                return !clientDisplayStack.isEmpty();
-            }
-            var inv = resolveInventory();
-            return inv != null && !inv.getStackInSlot(providerSlot).isEmpty();
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public void setWcwtActive(boolean active) {
-            this.active = active;
-        }
-    }
-
     public WirelessComprehensiveWorkTerminalMenuHost getMenuHost() {
         return menuHost;
     }
@@ -733,63 +289,17 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     public ItemStack getToolkitMemoryStack(int toolkitIndex) {
-        if (!isToolkitMemorySlot(toolkitIndex)) {
-            return ItemStack.EMPTY;
-        }
-        var memory = toolkitMemoryInventory();
-        if (memory == null || toolkitIndex < 0 || toolkitIndex >= memory.size()) {
-            return ItemStack.EMPTY;
-        }
-        return memory.getStackInSlot(toolkitIndex);
+        return toolkit.remembered(toolkitIndex);
     }
 
     public boolean hasToolkitMemory(int toolkitIndex) {
-        return !getToolkitMemoryStack(toolkitIndex).isEmpty();
+        return !toolkit.remembered(toolkitIndex).isEmpty();
     }
 
+    /** Reserves a toolkit slot for the item that is in it, or gives it up. */
     public void setToolkitMemorySlot(int toolkitIndex, boolean rememberFromSlot) {
-        if (!isToolkitMemorySlot(toolkitIndex)) {
-            return;
-        }
-        var memory = toolkitMemoryInventory();
-        var toolkit = toolkitInventory();
-        if (memory == null || toolkit == null || toolkitIndex < 0 || toolkitIndex >= memory.size()
-                || toolkitIndex >= toolkit.size()) {
-            return;
-        }
-        if (!rememberFromSlot) {
-            memory.setItemDirect(toolkitIndex, ItemStack.EMPTY);
-            broadcastChanges();
-            return;
-        }
-        ItemStack stack = toolkit.getStackInSlot(toolkitIndex);
-        if (stack.isEmpty()) {
-            return;
-        }
-        memory.setItemDirect(toolkitIndex, stack.copyWithCount(1));
+        toolkit.remember(toolkitIndex, rememberFromSlot);
         broadcastChanges();
-    }
-
-    private boolean toolkitMemoryMatches(int toolkitIndex, ItemStack stack) {
-        if (!isToolkitMemorySlot(toolkitIndex)) {
-            return true;
-        }
-        ItemStack memory = getToolkitMemoryStack(toolkitIndex);
-        return memory.isEmpty() || (!stack.isEmpty() && memory.is(stack.getItem()));
-    }
-
-    private boolean isToolkitMemorySlot(int toolkitIndex) {
-        return toolkitIndex >= 0;
-    }
-
-    @Nullable
-    private InternalInventory toolkitInventory() {
-        return menuHost == null ? null : menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_TOOLKIT);
-    }
-
-    @Nullable
-    private InternalInventory toolkitMemoryInventory() {
-        return menuHost == null ? null : menuHost.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_TOOLKIT_MEMORY);
     }
 
     public void setPatternProviderSlotSync(List<PatternProviderSlotSyncPacket.Mapping> mappings) {
@@ -844,8 +354,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     @Override
-    public boolean hasIngredient(net.minecraft.world.item.crafting.Ingredient ingredient,
-                                 it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<Object> reservedAmounts) {
+    public boolean hasIngredient(Ingredient ingredient,
+                                 Object2IntOpenHashMap<Object> reservedAmounts) {
         if (getManualWorkspaceMode() == ManualWorkspaceMode.CRAFTING) {
             return super.hasIngredient(ingredient, reservedAmounts);
         }
@@ -1039,7 +549,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     private boolean isDrivePanelOpen() {
-        return menuHost != null && menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.DRIVE;
+        return menuHost.getCurrentExtendedUI() == ExtendedUIType.DRIVE;
     }
 
     private boolean shouldRunInventorySync() {
@@ -1101,7 +611,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     /** Server: one drive panel action; the session validates drive and slot against this grid. */
-    public void handleDriveAction(ServerPlayer player, com.lhy.wcwt.network.DriveActionPacket packet) {
+    public void handleDriveAction(ServerPlayer player, DriveActionPacket packet) {
         if (!isDrivePanelOpen()) {
             return;
         }
@@ -1112,7 +622,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     /** Server: batch-import JEI/EMI bookmarks into the currently selected drive cell's config inventory. */
     public void handleDriveImportBookmarks(ServerPlayer player,
-                                           com.lhy.wcwt.network.DriveImportBookmarksPacket packet) {
+                                           DriveImportBookmarksPacket packet) {
         if (!isDrivePanelOpen()) {
             return;
         }
@@ -1122,7 +632,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     /** Server: records the client's currently visible/filtered drive order for Shift-click cell insertion. */
-    public void handleDriveVisibleOrder(com.lhy.wcwt.network.DriveVisibleOrderPacket packet) {
+    public void handleDriveVisibleOrder(DriveVisibleOrderPacket packet) {
         if (!isDrivePanelOpen()) {
             return;
         }
@@ -1130,15 +640,15 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     }
 
     @Nullable
-    private appeng.api.networking.IGrid getMenuGrid() {
-        if (menuHost instanceof appeng.api.networking.security.IActionHost host) {
+    private IGrid getMenuGrid() {
+        if (menuHost instanceof IActionHost host) {
             var node = host.getActionableNode();
             if (node != null) {
                 return node.getGrid();
             }
         }
         Object target = getTarget();
-        if (target instanceof appeng.api.networking.security.IActionHost host
+        if (target instanceof IActionHost host
                 && host.getActionableNode() != null) {
             return host.getActionableNode().getGrid();
         }
@@ -1208,20 +718,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         if (isClientSide()) {
             sendClientAction(TOP_ACTION, action);
         }
-        if (menuHost == null) {
-            return;
-        }
         switch (action) {
-            case TOGGLE_PICKUP_MODE -> menuHost.toggleMagnetPickupMode();
-            case TOGGLE_INSERT_MODE -> menuHost.toggleMagnetInsertMode();
-            case COPY_UP -> menuHost.copyMagnetInsertToPickup();
-            case COPY_DOWN -> menuHost.copyMagnetPickupToInsert();
-            case SWITCH_FILTERS -> menuHost.switchMagnetFilters();
             case OPEN_MAGNET_MENU -> openWcwtSubMenu(ModMenus.WCWT_MAGNET_MENU.get());
             case OPEN_TRASH_MENU -> openWcwtSubMenu(ModMenus.WCWT_TRASH_MENU.get());
             case CLEAR_MANUAL_WORKSPACE -> workspaces.moveIngredientsToNetwork(workspaces.mode());
-            default -> {
-            }
+            default -> WcwtMagnetMenu.changeFilters(menuHost, action);
         }
     }
 
@@ -1284,7 +785,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         encoding.refreshPreview(mode);
     }
 
-    private boolean isUpgradeLikeSemantic(@Nullable appeng.menu.SlotSemantic semantic) {
+    private boolean isUpgradeLikeSemantic(@Nullable SlotSemantic semantic) {
         return semantic == SlotSemantics.UPGRADE
                 || semantic == SlotSemantics.VIEW_CELL
                 || semantic == AE2wtlibSlotSemantics.SINGULARITY
@@ -1336,73 +837,72 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
-        if (slotIndex >= 0 && slotIndex < slots.size()) {
-            Slot sourceSlot = slots.get(slotIndex);
-            // 禁止从升级类/显示元件类槽位 shift 快速移出物品。原版客户端 shift 点击只发包，
-            // 而像 Inventory Essentials 这类整理/批量转移模组会程序化地遍历槽位直接调用
-            // quickMoveStack，从而把升级卡或显示元件误当成可批量转移的物品掏出来。在服务端源头拦截，
-            // 不影响往这些槽内 shift 放入物品（那走的是 canMoveTo 目标判定）。
-            if (isUpgradeLikeSemantic(getSlotSemantic(sourceSlot))
-                    || isManualOnlyEquipmentSlot(sourceSlot)) {
-                return ItemStack.EMPTY;
+        if (slotIndex < 0 || slotIndex >= slots.size()) {
+            return super.quickMoveStack(player, slotIndex);
+        }
+        var source = slots.get(slotIndex);
+        var semantic = getSlotSemantic(source);
+        // Mods that sort or move items in bulk call this for every slot they find. Upgrades and equipment can still
+        // be taken out by hand.
+        if (isUpgradeLikeSemantic(semantic) || EquipmentSlots.contains(semantic)) {
+            return ItemStack.EMPTY;
+        }
+        if (workspaces.isResult(source)) {
+            return workspaces.quickMoveResult(player, source);
+        }
+        if (source instanceof PatternProviderSlot providerSlot) {
+            return takeFromPatternProvider(player, providerSlot);
+        }
+        if (!isClientSide() && source.hasItem()) {
+            boolean fromPlayer = semantic == SlotSemantics.PLAYER_HOTBAR || semantic == SlotSemantics.PLAYER_INVENTORY;
+            if (fromPlayer && isDrivePanelOpen()) {
+                var stack = source.getItem();
+                var before = stack.copy();
+                if (driveSession.tryQuickInsertCell(getMenuGrid(), stack)) {
+                    finishQuickMove(source);
+                    forceInventorySyncOnNextBroadcast();
+                    broadcastChanges();
+                    return before;
+                }
             }
-            if (isPlayerArmorSlot(sourceSlot)) {
-                return quickMovePlayerEquipmentToInventory(player, sourceSlot);
-            }
-            if (workspaces.isResult(sourceSlot)) {
-                return workspaces.quickMoveResult(player, sourceSlot);
-            }
-            if (sourceSlot instanceof PatternProviderSlot patternProviderSlot) {
-                return quickMovePatternProviderSlot(player, patternProviderSlot);
-            }
-            if (sourceSlot.hasItem() && !isPlayerArmorSlot(sourceSlot)) {
-                ItemStack sourceStack = sourceSlot.getItem();
-                boolean fromPlayerInventory = isPlayerHotbarOrStorageSemanticSlot(sourceSlot);
-                ItemStack movedCurioToPlayer = tryMoveCurioToPlayerInventoryFirst(player, sourceSlot, sourceStack);
-                if (!movedCurioToPlayer.isEmpty()) {
-                    return movedCurioToPlayer;
-                }
-
-                if (!fromPlayerInventory) {
-                    EquipmentSlot equipmentSlot = player.getEquipmentSlotForItem(sourceStack);
-                    if (equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
-                        Slot targetSlot = getPlayerArmorSlot(equipmentSlot);
-                        if (targetSlot != null && !isManualOnlyEquipmentSlot(targetSlot)
-                                && !targetSlot.hasItem() && targetSlot.mayPlace(sourceStack)) {
-                            ItemStack original = sourceStack.copy();
-                            if (moveItemStackTo(sourceStack, targetSlot.index, targetSlot.index + 1, false)) {
-                                finishPriorityQuickMove(player, sourceSlot, sourceStack);
-                                return original;
-                            }
-                        }
-                    }
-                }
-
-                if (fromPlayerInventory && isDrivePanelOpen()) {
-                    ItemStack original = sourceStack.copy();
-                    if (driveSession.tryQuickInsertCell(getMenuGrid(), sourceStack)) {
-                        finishPriorityQuickMove(player, sourceSlot, sourceStack);
-                        forceInventorySyncOnNextBroadcast();
-                        broadcastChanges();
-                        return original;
-                    }
-                }
-
-                ItemStack movedToCurio = tryMoveStackToCurioSlot(player, sourceSlot, sourceStack);
-                if (!movedToCurio.isEmpty()) {
-                    return movedToCurio;
-                }
-
-                ItemStack toolkitMove = tryToolkitQuickMoveShortcuts(player, sourceSlot, sourceStack);
-                if (!toolkitMove.isEmpty()) {
-                    return toolkitMove;
-                }
+            var moved = menuHost.getCurrentExtendedUI() == ExtendedUIType.TOOLKIT
+                    ? toolkit.quickMove(source, fromPlayer) : ItemStack.EMPTY;
+            if (!moved.isEmpty()) {
+                return moved;
             }
         }
         return super.quickMoveStack(player, slotIndex);
     }
 
-    private ItemStack quickMovePatternProviderSlot(Player player, PatternProviderSlot sourceSlot) {
+    /**
+     * Moves as much as fits from one slot into a range of slots. Returns what was in the slot, or nothing if it was
+     * not moved.
+     */
+    ItemStack moveToSlots(Slot source, int start, int end) {
+        var stack = source.getItem();
+        var before = stack.copy();
+        if (stack.isEmpty() || start < 0 || !moveItemStackTo(stack, start, end, false)) {
+            return ItemStack.EMPTY;
+        }
+        finishQuickMove(source);
+        return before;
+    }
+
+    ItemStack moveToPlayerInventory(Slot source) {
+        return moveToSlots(source, getPlayerInventoryStartMenuIndex(), slots.size());
+    }
+
+    private void finishQuickMove(Slot source) {
+        var rest = source.getItem();
+        if (rest.isEmpty()) {
+            source.set(ItemStack.EMPTY);
+        } else {
+            source.setChanged();
+        }
+        source.onTake(getPlayer(), rest);
+    }
+
+    private ItemStack takeFromPatternProvider(Player player, PatternProviderSlot sourceSlot) {
         if (!sourceSlot.isActive() || !sourceSlot.hasItem() || !sourceSlot.mayPickup(player)) {
             return ItemStack.EMPTY;
         }
@@ -1428,23 +928,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         }
         sourceSlot.setChanged();
         return movedAny ? original : ItemStack.EMPTY;
-    }
-
-    private ItemStack quickMovePlayerEquipmentToInventory(Player player, Slot sourceSlot) {
-        if (!sourceSlot.hasItem() || !sourceSlot.mayPickup(player)) {
-            return ItemStack.EMPTY;
-        }
-        int playerInventoryStart = getPlayerInventoryStartMenuIndex();
-        if (playerInventoryStart < 0) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack sourceStack = sourceSlot.getItem();
-        ItemStack original = sourceStack.copy();
-        if (!moveItemStackTo(sourceStack, playerInventoryStart, slots.size(), false)) {
-            return ItemStack.EMPTY;
-        }
-        finishPriorityQuickMove(player, sourceSlot, sourceStack);
-        return original;
     }
 
     /**
@@ -1475,193 +958,44 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return false;
     }
 
-    private ItemStack tryMoveStackToCurioSlot(Player player, Slot sourceSlot, ItemStack sourceStack) {
-        if (sourceStack.isEmpty() || isCurioSlot(sourceSlot)) {
-            return ItemStack.EMPTY;
-        }
-        if (menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.CURIOS) {
-            return ItemStack.EMPTY;
-        }
-
-        for (var targetSlot : getSlots(WcwtSlotSemantics.AE_CURIOS)) {
-            if (targetSlot == sourceSlot || isManualOnlyEquipmentSlot(targetSlot)
-                    || targetSlot.hasItem() || !targetSlot.mayPlace(sourceStack)) {
-                continue;
-            }
-
-            ItemStack original = sourceStack.copy();
-            if (moveItemStackTo(sourceStack, targetSlot.index, targetSlot.index + 1, false)) {
-                finishPriorityQuickMove(player, sourceSlot, sourceStack);
-                return original;
-            }
-        }
-
-        return ItemStack.EMPTY;
-    }
-
-    private void finishPriorityQuickMove(Player player, Slot sourceSlot, ItemStack remainingStack) {
-        if (remainingStack.isEmpty()) {
-            sourceSlot.set(ItemStack.EMPTY);
-        } else {
-            sourceSlot.setChanged();
-        }
-        sourceSlot.onTake(player, remainingStack);
-    }
-
-    @Nullable
-    private Slot getPlayerArmorSlot(EquipmentSlot equipmentSlot) {
-        var semantic = switch (equipmentSlot) {
-            case HEAD -> WcwtSlotSemantics.AE2WTLIB_HELMET;
-            case CHEST -> WcwtSlotSemantics.AE2WTLIB_CHESTPLATE;
-            case LEGS -> WcwtSlotSemantics.AE2WTLIB_LEGGINGS;
-            case FEET -> WcwtSlotSemantics.AE2WTLIB_BOOTS;
-            default -> null;
-        };
-        if (semantic == null) {
-            return null;
-        }
-        var armorSlots = getSlots(semantic);
-        return armorSlots.isEmpty() ? null : armorSlots.get(0);
-    }
-
-    private boolean isPlayerArmorSlot(Slot slot) {
-        return slot == getPlayerArmorSlot(EquipmentSlot.HEAD)
-                || slot == getPlayerArmorSlot(EquipmentSlot.CHEST)
-                || slot == getPlayerArmorSlot(EquipmentSlot.LEGS)
-                || slot == getPlayerArmorSlot(EquipmentSlot.FEET);
-    }
-
-    private boolean isManualOnlyEquipmentSlot(Slot slot) {
-        var semantic = getSlotSemantic(slot);
-        return semantic == WcwtSlotSemantics.AE2WTLIB_HELMET
-                || semantic == WcwtSlotSemantics.AE2WTLIB_CHESTPLATE
-                || semantic == WcwtSlotSemantics.AE2WTLIB_LEGGINGS
-                || semantic == WcwtSlotSemantics.AE2WTLIB_BOOTS
-                || semantic == WcwtSlotSemantics.AE2WTLIB_OFFHAND
-                || isDecorativeArmorSemantic(semantic)
-                || semantic == WcwtSlotSemantics.AE_CURIOS;
-    }
-
-    private boolean isCurioSlot(Slot slot) {
-        return getSlots(WcwtSlotSemantics.AE_CURIOS).contains(slot);
-    }
-
-    private boolean isExtendedUiSlotUnavailable(@Nullable appeng.menu.SlotSemantic semantic) {
-        if (menuHost == null) {
-            return false;
-        }
-        var currentUI = menuHost.getCurrentExtendedUI();
-        if (semantic == WcwtSlotSemantics.WCWT_TOOLKIT) {
-            return currentUI != IExtendedUIHost.ExtendedUIType.TOOLKIT;
-        }
-        if (semantic == WcwtSlotSemantics.AE_CURIOS) {
-            return currentUI != IExtendedUIHost.ExtendedUIType.CURIOS;
-        }
-        if (isDecorativeArmorSemantic(semantic)) {
-            return currentUI != IExtendedUIHost.ExtendedUIType.COSMETIC_ARMOR;
-        }
-        if (semantic == WcwtSlotSemantics.COPY_PATTERN
-                || semantic == WcwtSlotSemantics.WCWT_STORAGE_CELL
-                || semantic == WcwtSlotSemantics.WCWT_CELL_UPGRADE) {
-            return currentUI != IExtendedUIHost.ExtendedUIType.ADVANCED_CODING;
-        }
-        if (semantic == WcwtSlotSemantics.WCWT_RESONATING_STORAGE) {
-            return currentUI != IExtendedUIHost.ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING;
-        }
-        return false;
-    }
-
-    private ItemStack tryToolkitQuickMoveShortcuts(Player player, Slot sourceSlot, ItemStack sourceStack) {
-        if (isClientSide()) {
-            return ItemStack.EMPTY;
-        }
-        if (menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.TOOLKIT) {
-            return ItemStack.EMPTY;
-        }
-        var toolkitSlotsOrdered = getSlots(WcwtSlotSemantics.WCWT_TOOLKIT);
-        if (toolkitSlotsOrdered.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        if (toolkitSlotsOrdered.contains(sourceSlot)) {
-            return tryQuickMoveToolkitToPlayerBulk(sourceSlot, sourceStack);
-        }
-        if (isPlayerHotbarOrStorageSemanticSlot(sourceSlot)) {
-            if (ToolkitItemRules.isEligibleForToolkitQuickFill(sourceStack)) {
-                return tryQuickMovePlayerIntoToolkitSlots(sourceSlot, sourceStack);
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private ItemStack tryMoveCurioToPlayerInventoryFirst(Player player, Slot sourceSlot, ItemStack sourceStack) {
-        if (sourceStack.isEmpty() || !isCurioSlot(sourceSlot)) {
-            return ItemStack.EMPTY;
-        }
-        if (menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.CURIOS) {
-            return ItemStack.EMPTY;
-        }
-        int playerInventoryStart = getPlayerInventoryStartMenuIndex();
-        if (playerInventoryStart < 0) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack original = sourceStack.copy();
-        if (moveItemStackTo(sourceStack, playerInventoryStart, slots.size(), false)) {
-            finishPriorityQuickMove(player, sourceSlot, sourceStack);
-            return original;
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private boolean isPlayerHotbarOrStorageSemanticSlot(Slot slot) {
-        var semantic = getSlotSemantic(slot);
-        return semantic == SlotSemantics.PLAYER_HOTBAR || semantic == SlotSemantics.PLAYER_INVENTORY;
-    }
-
-    private boolean isOffhandSlot(Slot slot) {
-        return getSlots(WcwtSlotSemantics.AE2WTLIB_OFFHAND).contains(slot);
-    }
-
     public boolean isManualWorkspaceResultSlot(@Nullable Slot slot) {
         return workspaces.isResult(slot);
     }
 
-    Slot addWorkspaceSlot(Slot slot, appeng.menu.SlotSemantic semantic) {
+    Slot addWorkspaceSlot(Slot slot, SlotSemantic semantic) {
         return addSlot(slot, semantic);
     }
 
     @Override
     protected boolean isValidQuickMoveDestination(Slot candidateSlot, ItemStack stackToMove, boolean fromPlayerSide) {
-        if (candidateSlot instanceof PatternProviderSlot) {
+        var semantic = getSlotSemantic(candidateSlot);
+        // Equipment is put on by hand, so that mods that sort inventories leave it alone.
+        if (semantic == WcwtSlotSemantics.WCWT_PATTERN_PROVIDER || EquipmentSlots.contains(semantic)
+                || semantic == WcwtSlotSemantics.WCWT_PATTERN_CACHE && isTerminalCollapsed()
+                || isInClosedPanel(semantic)) {
             return false;
         }
-        // Equipment slots are intentionally manual-only. This blocks both
-        // shift-click and inventory-sorting mods while preserving mouse input.
-        if (isManualOnlyEquipmentSlot(candidateSlot)) {
-            return false;
-        }
-        if (!fromPlayerSide && isOffhandSlot(candidateSlot)) {
-            return false;
-        }
-        var candidateSemantic = getSlotSemantic(candidateSlot);
         boolean workspaceIngredient = workspaces.isIngredient(candidateSlot);
-        if ((workspaceIngredient || candidateSemantic == SlotSemantics.CRAFTING_GRID) && !workspaces.isOpen(candidateSlot)
+        if ((workspaceIngredient || semantic == SlotSemantics.CRAFTING_GRID) && !workspaces.isOpen(candidateSlot)
                 || workspaceIngredient && fromPlayerSide && !getLinkStatus().connected()) {
-            return false;
-        }
-        if (candidateSemantic == WcwtSlotSemantics.WCWT_PATTERN_CACHE && isTerminalCollapsed()) {
-            return false;
-        }
-        if (isExtendedUiSlotUnavailable(candidateSemantic)) {
             return false;
         }
         return super.isValidQuickMoveDestination(candidateSlot, stackToMove, fromPlayerSide);
     }
 
-    private static boolean isDecorativeArmorSemantic(@Nullable appeng.menu.SlotSemantic semantic) {
-        return semantic == WcwtSlotSemantics.DECORATIVE_HELMET
-                || semantic == WcwtSlotSemantics.DECORATIVE_ARMOR
-                || semantic == WcwtSlotSemantics.DECORATIVE_SHIN_GUARDS
-                || semantic == WcwtSlotSemantics.DECORATIVE_BOOTS;
+    private boolean isInClosedPanel(@Nullable SlotSemantic semantic) {
+        ExtendedUIType panel;
+        if (semantic == WcwtSlotSemantics.WCWT_TOOLKIT) {
+            panel = ExtendedUIType.TOOLKIT;
+        } else if (semantic == WcwtSlotSemantics.COPY_PATTERN || semantic == WcwtSlotSemantics.WCWT_STORAGE_CELL
+                || semantic == WcwtSlotSemantics.WCWT_CELL_UPGRADE) {
+            panel = ExtendedUIType.ADVANCED_CODING;
+        } else if (semantic == WcwtSlotSemantics.WCWT_RESONATING_STORAGE) {
+            panel = ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING;
+        } else {
+            return false;
+        }
+        return menuHost.getCurrentExtendedUI() != panel;
     }
 
     private int getPlayerInventoryStartMenuIndex() {
@@ -1669,100 +1003,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         int compartment = inventory.items.size();
         int start = slots.size() - compartment;
         return start < 0 || start >= slots.size() ? -1 : start;
-    }
-
-    private ItemStack tryQuickMoveToolkitToPlayerBulk(Slot toolkitSlot, ItemStack toolkitStack) {
-        if (toolkitStack.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        int mainStorageStartMenu = getPlayerInventoryStartMenuIndex();
-        if (mainStorageStartMenu < 0 || mainStorageStartMenu >= slots.size()) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack original = toolkitStack.copy();
-        if (moveItemStackTo(toolkitStack, mainStorageStartMenu, slots.size(), false)) {
-            finishPriorityQuickMove(getPlayerInventory().player, toolkitSlot, toolkitStack);
-            return original;
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private ItemStack tryQuickMovePlayerIntoToolkitSlots(Slot sourceSlot, ItemStack sourceStack) {
-        if (sourceStack.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        var toolkitSlotsOrdered = getSlots(WcwtSlotSemantics.WCWT_TOOLKIT);
-        Slot[] lookup = buildToolkitLogicalSlotLookup(toolkitSlotsOrdered);
-        ItemStack original = sourceStack.copy();
-        if (tryMoveStackIntoToolkitLogicalSlots(sourceSlot, sourceStack, original, lookup,
-                toolkitMemoryInsertionOrder(sourceStack), true) != ItemStack.EMPTY) {
-            return original;
-        }
-        if (tryMoveStackIntoToolkitLogicalSlots(sourceSlot, sourceStack, original, lookup,
-                ToolkitItemRules.insertionIndexOrder(sourceStack), false) != ItemStack.EMPTY) {
-            return original;
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private ItemStack tryMoveStackIntoToolkitLogicalSlots(Slot sourceSlot, ItemStack sourceStack, ItemStack original,
-                                                          Slot[] lookup, int[] logicalIndexes,
-                                                          boolean requireMemoryMatch) {
-        for (int logicalIndex : logicalIndexes) {
-            if (logicalIndex < 0 || logicalIndex >= lookup.length) {
-                continue;
-            }
-            if (!toolkitMemoryMatches(logicalIndex, sourceStack)) {
-                continue;
-            }
-            if (!requireMemoryMatch && hasToolkitMemory(logicalIndex)) {
-                continue;
-            }
-            Slot targetSlot = lookup[logicalIndex];
-            if (targetSlot == null || targetSlot.hasItem() || !targetSlot.mayPlace(sourceStack)) {
-                continue;
-            }
-            int tgtMenu = slots.indexOf(targetSlot);
-            if (tgtMenu < 0) {
-                continue;
-            }
-            if (moveItemStackTo(sourceStack, tgtMenu, tgtMenu + 1, false)) {
-                finishPriorityQuickMove(getPlayerInventory().player, sourceSlot, sourceStack);
-                return original;
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private int[] toolkitMemoryInsertionOrder(ItemStack stack) {
-        var memory = toolkitMemoryInventory();
-        if (memory == null || stack.isEmpty()) {
-            return new int[0];
-        }
-        int limit = Math.min(memory.size(), TOOLKIT_MEMORY_ITEM_MATCH_LIMIT);
-        int[] tmp = new int[limit];
-        int count = 0;
-        for (int slot = 0; slot < limit; slot++) {
-            if (!memory.getStackInSlot(slot).isEmpty() && toolkitMemoryMatches(slot, stack)) {
-                tmp[count++] = slot;
-            }
-        }
-        int[] out = new int[count];
-        System.arraycopy(tmp, 0, out, 0, count);
-        return out;
-    }
-
-    private Slot[] buildToolkitLogicalSlotLookup(List<Slot> toolkitSlotsOrdered) {
-        Slot[] lookup = new Slot[toolkitSlotsOrdered.size()];
-        for (Slot slot : toolkitSlotsOrdered) {
-            if (slot instanceof ToolkitSlot toolkitSlot) {
-                int logical = toolkitSlot.toolkitLogicalIndex();
-                if (logical >= 0 && logical < lookup.length) {
-                    lookup[logical] = slot;
-                }
-            }
-        }
-        return lookup;
     }
 
     public CopyMode getCellCopyMode() {
@@ -1782,26 +1022,11 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         return cellWorkbench.accepts(idx, key);
     }
 
-    /**
-     * IOptionalSlotHost 实现：
-     * 1. 前 8 格用于元件升级卡槽，仅当元件实际支持对应升级数时启用。
-     * 2. 后续一段索引用于谐振样板缓存区，仅在谐振过载编码器面板打开时启用。
-     */
+    /** The upgrades that a cell can hold come first, then the slots for resonating patterns. */
     @Override
     public boolean isSlotEnabled(int idx) {
-        if (menuHost == null) {
-            return false;
-        }
-        if (idx < CELL_UPGRADE_SLOTS) {
-            var upgrades = menuHost.getCellUpgrades();
-            return upgrades != null && idx < upgrades.size();
-        }
-
-        int resonatingIndex = idx - OPTIONAL_SLOT_GROUP_RESONATING_STORAGE_BASE;
-        var resonatingStorage = getSlots(WcwtSlotSemantics.WCWT_RESONATING_STORAGE);
-        return resonatingIndex >= 0
-                && resonatingIndex < resonatingStorage.size()
-                && menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING;
+        return idx < CELL_UPGRADE_SLOTS ? idx < cellWorkbench.upgradeSlots()
+                : menuHost.getCurrentExtendedUI() == ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING;
     }
 
     @Override

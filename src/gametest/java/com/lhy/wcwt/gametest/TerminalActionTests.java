@@ -11,8 +11,10 @@ import appeng.crafting.pattern.AEStonecuttingPattern;
 import appeng.helpers.InventoryAction;
 import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
+import appeng.menu.locator.MenuLocators;
 import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
+import com.lhy.wcwt.helpers.WirelessComprehensiveWorkTerminalMenuHost;
 import com.lhy.wcwt.init.ModItems;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
@@ -20,6 +22,8 @@ import com.lhy.wcwt.menu.ManualWorkspaceMode;
 import com.lhy.wcwt.pattern.PatternMultiplier;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -386,11 +390,11 @@ public final class TerminalActionTests {
             session.menu().transferJeiRecipe(java.util.List.of(new GenericStack(AEItemKey.of(Items.IRON_ORE), 3)),
                     java.util.List.of(new GenericStack(AEItemKey.of(Items.IRON_INGOT), 3)), false,
                     EncodingMode.PROCESSING);
-            host.getMagnetPickupConfig().setStack(0, new GenericStack(AEItemKey.of(Items.DIRT), 1));
+            host.getPickupFilter().items().setStack(0, new GenericStack(AEItemKey.of(Items.DIRT), 1));
             var copy = host.getItemStack().copy();
             var before = copy.save(registries);
             setInputs(session, Items.GOLD_ORE, 5);
-            host.getMagnetPickupConfig().setStack(0, new GenericStack(AEItemKey.of(Items.SAND), 1));
+            host.getPickupFilter().items().setStack(0, new GenericStack(AEItemKey.of(Items.SAND), 1));
             helper.assertTrue(before.equals(copy.save(registries)), "Editing the terminal changed a copy of it");
             helper.assertFalse(ItemStack.matches(copy, host.getItemStack()), "The change of the terminal is invisible");
         });
@@ -438,5 +442,108 @@ public final class TerminalActionTests {
                 .equals(details.getSparseInputs().getFirst()), "First ingredient: " + details.getSparseInputs());
         session.helper().assertTrue(new GenericStack(AEItemKey.of(output), outputAmount)
                 .equals(details.getPrimaryOutput()), "Primary product: " + details.getPrimaryOutput());
+    }
+
+    /** Taking the terminal away would make its menu write to the empty stack, which the whole game shares. */
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void openTerminalStaysInTheOffhand(GameTestHelper helper) {
+        var network = TestNetwork.build(helper, 1, 1);
+        var player = TestPlayer.join(helper);
+        player.giveTerminal(Inventory.SLOT_OFFHAND, network.accessPoint());
+        player.get().moveTo(helper.absoluteVec(new Vec3(4, 2, 4)));
+        helper.startSequence().thenIdle(20).thenExecute(() -> {
+            try {
+                var menu = player.openTerminal(Inventory.SLOT_OFFHAND);
+                int slot = menu.getSlots(WcwtSlotSemantics.AE2WTLIB_OFFHAND).getFirst().index;
+                menu.clicked(slot, 0, ClickType.PICKUP, player.get());
+                menu.clicked(slot, 3, ClickType.SWAP, player.get());
+                helper.assertTrue(player.get().getOffhandItem().is(
+                        ModItems.WIRELESS_COMPREHENSIVE_WORK_TERMINAL.get()), "The open terminal was taken away");
+                player.get().getInventory().setItem(Inventory.SLOT_OFFHAND, ItemStack.EMPTY);
+                menu.setTerminalCollapsed(false);
+                menu.getMenuHost().getPatternCacheInventory().setItemDirect(0, new ItemStack(Items.STONE));
+                helper.assertTrue(ItemStack.EMPTY.getComponentsPatch().isEmpty(), "The empty stack was changed");
+            } finally {
+                player.close();
+            }
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void cellFilterIsKeptFromTheFirstChange(GameTestHelper helper) {
+        withTerminal(helper, (network, player) -> {
+            var cell = AEItems.ITEM_CELL_1K.stack();
+            AEItems.ITEM_CELL_1K.get().getConfigInventory(cell).setStack(0,
+                    new GenericStack(AEItemKey.of(Items.DIRT), 0));
+            var host = new WirelessComprehensiveWorkTerminalMenuHost(ModItems.WIRELESS_COMPREHENSIVE_WORK_TERMINAL.get(),
+                    player.get(), MenuLocators.forInventorySlot(0), (p, menu) -> { });
+            host.getSubInventory(WirelessComprehensiveWorkTerminalMenuHost.INV_STORAGE_CELL).setItemDirect(0, cell);
+        }, session -> {
+            var menu = session.menu();
+            menu.setCellConfigSlot(1, AEItemKey.of(Items.SAND));
+            var cell = session.slot(WcwtSlotSemantics.WCWT_STORAGE_CELL, 0);
+            var filter = AEItems.ITEM_CELL_1K.get().getConfigInventory(cell.getItem());
+            helper.assertTrue(AEItemKey.of(Items.DIRT).equals(filter.getKey(0))
+                    && AEItemKey.of(Items.SAND).equals(filter.getKey(1)), "The change of the filter is lost");
+
+            // Another cell without a filter gets the one that was kept.
+            menu.toggleCellCopyMode();
+            cell.set(ItemStack.EMPTY);
+            cell.set(AEItems.ITEM_CELL_4K.stack());
+            filter = AEItems.ITEM_CELL_4K.get().getConfigInventory(cell.getItem());
+            helper.assertTrue(AEItemKey.of(Items.SAND).equals(filter.getKey(1)), "The filter was not copied");
+
+            menu.toggleCellCopyMode();
+            cell.set(ItemStack.EMPTY);
+            cell.set(AEItems.ITEM_CELL_1K.stack());
+            helper.assertTrue(AEItems.ITEM_CELL_1K.get().getConfigInventory(cell.getItem()).isEmpty(),
+                    "The filter was copied although it should have been cleared");
+        });
+    }
+
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void toolkitRemembersItsSlots(GameTestHelper helper) {
+        withTerminal(helper, (network, player) -> {
+            TestPlayer.install(player.get().getInventory().getItem(0), ModItems.TOOLKIT_CARD.get().getDefaultInstance());
+        }, session -> {
+            var menu = session.menu();
+            menu.getMenuHost().setCurrentExtendedUI(ExtendedUIType.TOOLKIT);
+            var toolkit = menu.getSlots(WcwtSlotSemantics.WCWT_TOOLKIT);
+            toolkit.get(5).set(new ItemStack(Items.IRON_PICKAXE));
+            menu.setToolkitMemorySlot(5, true);
+            toolkit.get(5).set(ItemStack.EMPTY);
+            menu.setToolkitMemorySlot(0, true);
+            var inventory = session.player().get().getInventory();
+            inventory.setItem(9, new ItemStack(Items.IRON_PICKAXE));
+            inventory.setItem(10, new ItemStack(Items.IRON_SHOVEL));
+            for (var slot : menu.getSlots(SlotSemantics.PLAYER_INVENTORY).subList(0, 2)) {
+                menu.quickMoveStack(session.player().get(), slot.index);
+            }
+            session.assertStack("Reserved slot", toolkit.get(5).getItem(), Items.IRON_PICKAXE, 1);
+            session.assertStack("First free slot", toolkit.get(0).getItem(), Items.IRON_SHOVEL, 1);
+            menu.quickMoveStack(session.player().get(), toolkit.get(5).index);
+            session.assertCount("Pickaxes taken out", session.carriedByPlayer(Items.IRON_PICKAXE), 1);
+        });
+    }
+
+    @GameTest(template = "room", timeoutTicks = 100)
+    public static void accessPointCanBeBrokenWhileTheTerminalIsOpen(GameTestHelper helper) {
+        var network = TestNetwork.build(helper, 1, 1);
+        var player = TestPlayer.join(helper);
+        player.giveTerminal(0, network.accessPoint());
+        player.get().moveTo(helper.absoluteVec(new Vec3(4, 2, 4)));
+        helper.startSequence().thenIdle(20)
+                .thenExecute(() -> player.openTerminal(0))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    helper.assertTrue(player.menu().getMenuHost().getLinkStatus().connected(), "Not connected");
+                    helper.getLevel().destroyBlock(network.accessPoint().pos(), false);
+                    player.menu().broadcastChanges();
+                    helper.assertFalse(player.menu().getMenuHost().getLinkStatus().connected(), "Still connected");
+                    helper.assertTrue(player.menu().getMenuHost().getActionableNode() == null, "Still has a node");
+                })
+                .thenIdle(5)
+                .thenExecute(player::close)
+                .thenSucceed();
     }
 }
