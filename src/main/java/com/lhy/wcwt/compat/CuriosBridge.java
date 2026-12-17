@@ -3,10 +3,12 @@ package com.lhy.wcwt.compat;
 import com.lhy.wcwt.compat.reflect.WcwtReflect;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,14 +41,52 @@ public final class CuriosBridge {
                 .ifPresent(payload -> PacketDistributor.sendToServer(payload));
     }
 
+    /** Empties all Curios slots and returns their previous state for {@link #restore}. */
+    @Nullable
+    public static Tag takeAll(Player player) {
+        return isLoaded() ? Impl.takeAll(player) : null;
+    }
+
+    /** Replaces everything in the Curios slots. Curios gives the player what no longer fits. */
+    public static void restore(Player player, Tag saved) {
+        if (isLoaded()) {
+            Impl.restore(player, saved);
+        }
+    }
+
     private static final class Impl {
         private Impl() {
+        }
+
+        /*
+         * Worn items can add slots for other items. Only the complete state remembers those slots; the inventory
+         * lists of Curios drop what does not fit while the items that add the slots are not worn yet.
+         */
+        @Nullable
+        static Tag takeAll(Player player) {
+            var handler = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).orElse(null);
+            if (handler == null) {
+                return null;
+            }
+            var saved = handler.writeTag().copy();
+            handler.saveInventory(true);
+            return saved;
+        }
+
+        static void restore(Player player, Tag saved) {
+            top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
+                handler.saveInventory(true);
+                handler.readTag(saved);
+            });
+            // Curios only applies the state when the inventory is asked for again.
+            top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player);
         }
 
         static List<CurioSlotSpec> getVisibleSlots(Player player) {
             try {
                 return collectVisibleSlots(player);
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("read the Curios slots", e);
                 return List.of();
             }
         }

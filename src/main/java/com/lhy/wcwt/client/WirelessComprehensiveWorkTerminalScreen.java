@@ -1,5 +1,6 @@
 package com.lhy.wcwt.client;
 
+import com.lhy.wcwt.compat.CompatErrors;
 import appeng.client.gui.Icon;
 import appeng.client.gui.ICompositeWidget;
 import appeng.client.gui.Tooltip;
@@ -2486,7 +2487,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             if (derived != null && !derived.isBlank()) {
                 return derived;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the recipe of a JEI bookmark", e);
         }
         return recipeBookmarkFallbackHoverName(recipeBookmark);
     }
@@ -2519,7 +2521,8 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
             if (!stack.isEmpty()) {
                 return stack.getHoverName().getString();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the result of a JEI recipe bookmark", e);
         }
         return null;
     }

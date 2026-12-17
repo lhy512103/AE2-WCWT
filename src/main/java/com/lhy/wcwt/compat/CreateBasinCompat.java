@@ -41,7 +41,8 @@ public final class CreateBasinCompat {
         }
         try {
             return Impl.collectInputs(recipe, itemMapper, fluidMapper);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the inputs of a Create basin recipe", e);
             return null;
         }
     }
@@ -54,7 +55,8 @@ public final class CreateBasinCompat {
         }
         try {
             return Impl.collectOutputs(recipe);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the outputs of a Create basin recipe", e);
             return null;
         }
     }

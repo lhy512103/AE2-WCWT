@@ -81,7 +81,8 @@ public final class LightningTechOverloadCompat {
                     return ItemStack.EMPTY;
                 }
                 return service.createOverloadPatternStack(item, editable.parsedPattern(), builder.build());
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("convert a pattern to an overload pattern", e);
                 return ItemStack.EMPTY;
             }
         }

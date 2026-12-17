@@ -39,6 +39,7 @@ import appeng.util.prioritylist.IPartitionList;
 import de.mari_023.ae2wtlib.api.gui.AE2wtlibSlotSemantics;
 import com.lhy.wcwt.api.IExtendedUIHost;
 import com.lhy.wcwt.WcwtMod;
+import com.lhy.wcwt.compat.CompatErrors;
 import com.lhy.wcwt.client.gui.widgets.PatternMultiplierButton;
 import com.lhy.wcwt.compat.AdvancedAePatternCompat;
 import com.lhy.wcwt.compat.CosmeticArmorReworkedBridge;
@@ -2352,22 +2353,25 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             return true;
         }
 
-        ItemStack remainingBlanks = AEItems.BLANK_PATTERN.stack(count);
-        if (blankPatternSlot != null && blankPatternSlot.mayPlace(remainingBlanks)) {
-            remainingBlanks = blankPatternSlot.safeInsert(remainingBlanks);
-            if (remainingBlanks.isEmpty()) {
-                return true;
-            }
-        }
-
-        try {
-            var blankKey = AEItemKey.of(AEItems.BLANK_PATTERN.asItem());
-            long inserted = StorageHelper.poweredInsert(energySource, storage, blankKey,
-                    remainingBlanks.getCount(), getActionSource());
-            return inserted >= remainingBlanks.getCount();
-        } catch (Exception ignored) {
+        ItemStack blanks = AEItems.BLANK_PATTERN.stack(count);
+        boolean usesSlot = blankPatternSlot != null && blankPatternSlot.mayPlace(blanks);
+        int fitsInSlot = usesSlot
+                ? Math.max(0, blankPatternSlot.getMaxStackSize(blanks) - blankPatternSlot.getItem().getCount()) : 0;
+        var blankKey = AEItemKey.of(AEItems.BLANK_PATTERN.asItem());
+        int forNetwork = count - fitsInSlot;
+        // All or nothing: if only a part were returned, the caller would keep the encoded pattern as well.
+        if (forNetwork > 0 && (storage == null || energySource == null
+                || StorageHelper.poweredInsert(energySource, storage, blankKey, forNetwork, getActionSource(),
+                Actionable.SIMULATE) < forNetwork)) {
             return false;
         }
+        if (usesSlot) {
+            blanks = blankPatternSlot.safeInsert(blanks);
+        }
+        if (!blanks.isEmpty()) {
+            StorageHelper.poweredInsert(energySource, storage, blankKey, blanks.getCount(), getActionSource());
+        }
+        return true;
     }
 
     /** Server: one drive panel action; the session validates drive and slot against this grid. */
@@ -2531,10 +2535,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 // A stale/mismatched selection must not consume a blank or overwrite an existing pattern.
                 if (encodedPattern.isEmpty()) return;
             }
-        } catch (Exception e) {
-            if (DEBUG_ENCODE) {
-                com.lhy.wcwt.WcwtMod.LOGGER.warn("WCWT encode debug: exception mode={}", mode, e);
-            }
+        } catch (Exception | LinkageError e) {
+            CompatErrors.report("encode a " + mode.name().toLowerCase(java.util.Locale.ROOT) + " pattern", e);
             return;
         }
         if (encodedPattern == null || encodedPattern.isEmpty()) {
@@ -2605,8 +2607,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 uploaded = tryUploadEncodedPattern(mode, encodedPattern, resolvedProviderSearchText, localizedProviderMatches);
             } catch (RuntimeException | LinkageError e) {
                 // The pattern is already in the output slot. An upload integration failing must not leave the
-                // encode half done, so it ends as a plain "not uploaded" encode and the cause is reported once.
-                warnUploadFailureOnce(e);
+                // encode half done, so it ends as a plain "not uploaded" encode.
+                CompatErrors.report("upload an encoded pattern", e);
                 uploaded = false;
             }
             if (uploaded) {
@@ -2647,17 +2649,6 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             case SMITHING_TABLE -> encodeSmithingTablePattern();
             case STONECUTTING -> encodeStonecuttingPattern();
         };
-    }
-
-    private static final java.util.concurrent.atomic.AtomicBoolean UPLOAD_FAILURE_WARNED =
-            new java.util.concurrent.atomic.AtomicBoolean();
-
-    private static void warnUploadFailureOnce(Throwable cause) {
-        if (UPLOAD_FAILURE_WARNED.compareAndSet(false, true)) {
-            WcwtMod.LOGGER.warn("WCWT pattern auto-upload failed; the pattern stays in the output slot. Further failures are logged at debug level.", cause);
-        } else {
-            WcwtMod.LOGGER.debug("WCWT pattern auto-upload failed", cause);
-        }
     }
 
     private boolean tryUploadEncodedPattern(EncodingMode mode, ItemStack encodedPattern,
@@ -5481,7 +5472,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                                     ? value
                                     : craft.canSubstituteFluids());
                     slot.set(newPattern);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    CompatErrors.report("change the substitutions of a crafting pattern", e);
                 }
             }
         }
@@ -5724,7 +5716,8 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
         var replacedOutput = replaceInStacks(process.getSparseOutputs(), replaceWhat, replaceWith);
         try {
             return PatternDetailsHelper.encodeProcessingPattern(replacedInput, replacedOutput);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            CompatErrors.report("replace an ingredient of a processing pattern", e);
             return ItemStack.EMPTY;
         }
     }
@@ -5755,6 +5748,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
             new appeng.crafting.pattern.AECraftingPattern(AEItemKey.of(newPattern), getPlayer().level());
             return newPattern;
         } catch (Exception ignored) {
+            // The recipe does not accept the replacement, so the pattern stays as it is.
             return ItemStack.EMPTY;
         }
     }

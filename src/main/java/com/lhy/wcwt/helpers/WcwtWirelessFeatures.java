@@ -1,5 +1,6 @@
 package com.lhy.wcwt.helpers;
 
+import com.lhy.wcwt.compat.CompatErrors;
 import appeng.api.config.Actionable;
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.IncludeExclude;
@@ -622,7 +623,8 @@ public final class WcwtWirelessFeatures {
     private static double getMagnetRange() {
         try {
             return de.mari_023.ae2wtlib.AE2wtlibConfig.CONFIG.magnetCardRange();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            CompatErrors.report("read the magnet range of AE2 Wireless Terminals", e);
             return DEFAULT_MAGNET_RANGE;
         }
     }

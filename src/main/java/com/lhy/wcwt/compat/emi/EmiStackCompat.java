@@ -1,5 +1,6 @@
 package com.lhy.wcwt.compat.emi;
 
+import com.lhy.wcwt.compat.CompatErrors;
 import appeng.api.stacks.GenericStack;
 import com.lhy.wcwt.compat.AppliedMekanisticsCompat;
 import net.minecraft.world.item.ItemStack;
@@ -56,7 +57,8 @@ public final class EmiStackCompat {
                     return GenericStack.fromItemStack(item.copyWithCount(1));
                 }
                 return AppliedMekanisticsCompat.fromChemicalKey(key, stack.getAmount());
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("convert an EMI stack", e);
                 return null;
             }
         }
@@ -74,7 +76,8 @@ public final class EmiStackCompat {
                     }
                 }
                 return stacks;
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                CompatErrors.report("read an EMI ingredient", e);
                 return List.of();
             }
         }
