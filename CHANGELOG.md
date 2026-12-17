@@ -38,6 +38,7 @@
 32. Fixed: After encoding a pattern the provider list could be filtered by a different text than the one in Provider Search.
 33. Fixed: The provider list and the toolkit in its place shared one scroll position.
 34. Optimized: The small multiplier buttons are drawn in one step, which halves the draw calls in processing mode.
+35. Optimized: The manual workspace, the pattern cache and the encoding area of the terminal screen are classes of their own.
 
 ### 中文
 
@@ -75,6 +76,7 @@
 32. 修复：编码样板后，供应器列表的筛选词可能和供应器搜索框里的文字不一致。
 33. 修复：供应器列表和显示在同一位置的工具包共用一个滚动位置。
 34. 优化：小号倍率按钮一次绘制完成，处理样板模式的绘制调用减少一半。
+35. 优化：手动工作区、样板缓存和编码区界面拆成独立的类。
 
 ## v1.4.1
 

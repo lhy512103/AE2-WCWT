@@ -1,12 +1,19 @@
 package com.lhy.wcwt.client;
 
+import appeng.client.Point;
+import appeng.client.gui.widgets.Scrollbar;
+import appeng.menu.SlotSemantic;
 import appeng.menu.slot.AppEngSlot;
 import com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect;
 import com.lhy.wcwt.menu.WcwtActivatableSlot;
 import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * One part of the terminal screen.
@@ -46,6 +53,36 @@ abstract class TerminalSection {
         return screen.layout().slot(id, fallback, screen.getXSize(), screen.getYSize());
     }
 
+    /** The same for a layout from a resource pack that may lack the widget. */
+    protected final Rect widget(String id, int left, int bottom, int width, int height) {
+        return widget(id, new Rect(left, screen.getYSize() - bottom, width, height));
+    }
+
+    /** The same for a layout from a resource pack that may lack the slot. */
+    protected final Rect slot(String id, int left, int bottom) {
+        return slot(id, new Rect(left, screen.getYSize() - bottom, 18, 18));
+    }
+
+    protected final void move(@Nullable AbstractWidget widget, int x, int y) {
+        if (widget != null) {
+            widget.setX(screen.getGuiLeft() + x);
+            widget.setY(screen.getGuiTop() + y);
+        }
+    }
+
+    static void setVisible(@Nullable AbstractWidget widget, boolean visible) {
+        if (widget != null) {
+            widget.visible = visible;
+            widget.active = visible;
+        }
+    }
+
+    /** Lets the scroll bar handle the mouse wheel anywhere in its area. */
+    protected final boolean scroll(Scrollbar scrollbar, double mouseX, double mouseY, double wheel) {
+        return wheel != 0 && scrollbar.isVisible()
+                && scrollbar.onMouseWheel(new Point(relativeX(mouseX), relativeY(mouseY)), wheel);
+    }
+
     protected final boolean isOver(Rect rect, double mouseX, double mouseY) {
         return contains(rect, relativeX(mouseX), relativeY(mouseY));
     }
@@ -53,6 +90,34 @@ abstract class TerminalSection {
     static boolean contains(Rect rect, int x, int y) {
         return x >= rect.left() && x < rect.left() + rect.width()
                 && y >= rect.top() && y < rect.top() + rect.height();
+    }
+
+    /** Puts the slots in a grid, or hides them all. */
+    protected final void place(SlotSemantic semantic, boolean visible, int x, int y, int columns) {
+        var slots = menu.getSlots(semantic);
+        for (int i = 0; i < slots.size(); i++) {
+            if (visible) {
+                show(slots.get(i), x + i % columns * 18, y + i / columns * 18);
+            } else {
+                hide(slots.get(i));
+            }
+        }
+    }
+
+    protected final void place(SlotSemantic semantic, boolean visible, Rect position) {
+        place(semantic, visible, position.left(), position.top(), 1);
+    }
+
+    /** Shows a few rows of slots, and the others when they are scrolled to. */
+    protected static void placeRows(List<Slot> slots, boolean visible, int x, int y, int columns, int rows, int scroll) {
+        for (int i = 0; i < slots.size(); i++) {
+            int row = i / columns - scroll;
+            if (visible && row >= 0 && row < rows) {
+                show(slots.get(i), x + i % columns * 18, y + row * 18);
+            } else {
+                hide(slots.get(i));
+            }
+        }
     }
 
     static void show(Slot slot, int x, int y) {

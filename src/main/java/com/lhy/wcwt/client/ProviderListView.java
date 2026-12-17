@@ -555,9 +555,9 @@ final class ProviderListView extends TerminalSection {
     }
 
     boolean scrolled(double mouseX, double mouseY, double delta) {
-        return !isCovered() && scrollbar.isVisible()
+        return !isCovered()
                 && isOver(new Rect(page.left(), page.top(), page.width() + SCROLLBAR_SPACE, page.height()), mouseX, mouseY)
-                && scrollbar.onMouseWheel(new Point(relativeX(mouseX), relativeY(mouseY)), delta);
+                && scroll(scrollbar, mouseX, mouseY, delta);
     }
 
     /** Puts a pattern from the inventory into a provider if the player holds shift. */

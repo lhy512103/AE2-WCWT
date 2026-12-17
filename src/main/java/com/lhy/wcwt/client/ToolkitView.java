@@ -226,9 +226,8 @@ final class ToolkitView extends TerminalSection implements Renderable {
 
     boolean scrolled(double mouseX, double mouseY, double delta) {
         var bounds = bounds();
-        return bounds != null && scrollbar.isVisible()
-                && bounds.contains((int) mouseX, (int) mouseY)
-                && scrollbar.onMouseWheel(new Point(relativeX(mouseX), relativeY(mouseY)), delta);
+        return bounds != null && bounds.contains((int) mouseX, (int) mouseY)
+                && scroll(scrollbar, mouseX, mouseY, delta);
     }
 
     @Nullable
