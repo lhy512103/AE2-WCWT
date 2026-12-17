@@ -18,6 +18,7 @@
 12. Fixed: Items in Curios slots could be lost in the practice room or carried out of it.
 13. Fixed: The practice room can no longer be entered during a fight or rebuilt without a pause, and does not heal the player.
 14. Fixed: The server now checks that the terminal has the upgrade card for an extended panel before it opens the panel.
+15. Fixed: Manual crafting with substitution lost containers such as empty bottles in recipes smaller than 3x3.
 
 ### 中文
 
@@ -35,6 +36,7 @@
 12. 修复：练习室中 Curios 饰品栏物品可能丢失或被带出。
 13. 修复：战斗中可进入练习室脱战、练习室可被无间隔重建、离开后生命值被回满。
 14. 修复：未安装对应升级卡时，服务端仍会打开扩展面板。
+15. 修复：开启替代后手动合成小于 3x3 的配方时，空瓶等返还物品会丢失。
 
 ## v1.4.1
 

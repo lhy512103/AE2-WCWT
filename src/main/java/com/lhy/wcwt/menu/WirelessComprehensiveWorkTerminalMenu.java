@@ -4392,9 +4392,16 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                 if (slotIndex >= craftingMatrix.size()) {
                     continue;
                 }
-                int remainderIndex = (y - positioned.top()) * 3 + (x - positioned.left());
                 craftingMatrix.extractItem(slotIndex, 1, false);
-                if (remainderIndex < 0 || remainderIndex >= remainingItems.size()) {
+                // The recipe only sees the part of the grid that has items in it, so its rows can be shorter than 3.
+                int inputX = x - positioned.left();
+                int inputY = y - positioned.top();
+                if (inputX < 0 || inputX >= positioned.input().width()
+                        || inputY < 0 || inputY >= positioned.input().height()) {
+                    continue;
+                }
+                int remainderIndex = inputY * positioned.input().width() + inputX;
+                if (remainderIndex >= remainingItems.size()) {
                     continue;
                 }
                 ItemStack remainingInSlot = remainingItems.get(remainderIndex);
