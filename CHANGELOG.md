@@ -32,6 +32,11 @@
 26. Optimized: Split equipment slots, the toolkit, the cell workbench data, the magnet filters and the quantum connection out of the menu and its host.
 27. Removed: The perf, frameSync, slotHit, repo and providerUi debug switches.
 28. Optimized: The settings page, the amount page and the view cells of the terminal screen are classes of their own.
+29. Optimized: The pattern provider list and the toolkit of the terminal screen are classes of their own.
+30. Fixed: The search mode button of the pattern provider list was a black square without ExtendedAE, and now has its own icon and texts.
+31. Fixed: The button that shows or hides provider slots had no readable tooltip.
+32. Fixed: After encoding a pattern the provider list could be filtered by a different text than the one in Provider Search.
+33. Fixed: The provider list and the toolkit in its place shared one scroll position.
 
 ### 中文
 
@@ -63,6 +68,11 @@
 26. 优化：装备槽、工具包、元件工作台数据、磁力过滤和量子连接独立成类。
 27. 移除：perf、frameSync、slotHit、repo、providerUi 调试开关。
 28. 优化：界面的设置页、数量页和显示元件拆成独立的类。
+29. 优化：样板供应器列表和工具包界面拆成独立的类。
+30. 修复：没有安装 ExtendedAE 时，样板供应器列表的搜索模式按钮是黑块，现在有自己的图标和文字。
+31. 修复：显示或隐藏供应器槽位的按钮没有可读的提示文字。
+32. 修复：编码样板后，供应器列表的筛选词可能和供应器搜索框里的文字不一致。
+33. 修复：供应器列表和显示在同一位置的工具包共用一个滚动位置。
 
 ## v1.4.1
 

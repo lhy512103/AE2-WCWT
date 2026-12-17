@@ -260,7 +260,7 @@ public final class WcwtPracticeClientTest {
                 if (BASIC && state.step() == WcwtPracticeStep.FINISHED_BASIC) {
                     phase = 20;
                 } else if (!BASIC && terminal != null && state.step() == WcwtPracticeStep.ENABLE_UPLOAD) {
-                    clickManagement(mc, terminal, "patternManagementAutoUploadButton");
+                    clickToolbar(mc, terminal, "AUTO_UPLOAD");
                     advance();
                 }
             }
@@ -334,13 +334,13 @@ public final class WcwtPracticeClientTest {
                 if (terminal != null && state.step() == WcwtPracticeStep.SAVE_MAPPING
                         && providerNames(terminal).isEmpty()) {
                     check(search(terminal).equals(WcwtPractice.SMELTING_KEY), "Missing mapping did not retain the source key");
-                    var field = (EditBox) field(terminal, "patternManageMappingField");
+                    var field = toolbarField(terminal, "mappingField");
                     click(mc, field.getX() + 4, field.getY() + 4);
                     for (char character : WcwtPractice.SECOND_PROVIDER.toCharArray()) {
                         terminal.charTyped(character, 0);
                     }
                     check(field.getValue().equals(WcwtPractice.SECOND_PROVIDER), "Could not type in Mapping Edit");
-                    clickManagement(mc, terminal, "patternManagementAddButton");
+                    clickToolbar(mc, terminal, "ADD_MAPPING");
                     advance();
                 }
             }
@@ -616,11 +616,11 @@ public final class WcwtPracticeClientTest {
     }
 
     private static List<String> providerNames(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
-        var rows = (List<?>) field(terminal, "patternManagementRows");
+        var rows = (List<?>) call(field(field(terminal, "providers"), "rows"), "rows");
         var result = new java.util.ArrayList<String>();
         for (Object row : rows) {
-            if (row.getClass().getSimpleName().equals("PatternManagementHeaderRow")) {
-                var entry = (com.lhy.wcwt.network.PatternProviderListPacket.Entry) call(row, "firstEntry");
+            if (row.getClass().getSimpleName().equals("GroupRow")) {
+                var entry = (com.lhy.wcwt.network.PatternProviderListPacket.Entry) call(row, "provider");
                 result.add(entry.group().name().getString());
             }
         }
@@ -628,7 +628,15 @@ public final class WcwtPracticeClientTest {
     }
 
     private static String search(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
-        return ((EditBox) field(terminal, "patternManageSearchField")).getValue();
+        return toolbarField(terminal, "searchField").getValue();
+    }
+
+    static EditBox toolbarField(WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
+        return (EditBox) field(toolbar(terminal), key);
+    }
+
+    private static Object toolbar(WirelessComprehensiveWorkTerminalScreen terminal) throws Exception {
+        return field(field(terminal, "providers"), "toolbar");
     }
 
     private static void fillGhost(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, int i, Slot ghost) throws Exception {
@@ -667,8 +675,11 @@ public final class WcwtPracticeClientTest {
         click(mc, widget.getX() + widget.getWidth() / 2, widget.getY() + widget.getHeight() / 2);
     }
 
-    private static void clickManagement(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
-        var button = (com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect) field(terminal, key);
+    private static void clickToolbar(Minecraft mc, WirelessComprehensiveWorkTerminalScreen terminal, String key) throws Exception {
+        var button = ((java.util.Map<?, ?>) field(toolbar(terminal), "buttons")).entrySet().stream()
+                .filter(entry -> entry.getKey().toString().equals(key))
+                .map(entry -> (com.lhy.wcwt.client.gui.panels.ExtendedPanelLayout.Rect) entry.getValue())
+                .findFirst().orElseThrow();
         click(mc, terminal.getGuiLeft() + button.left() + button.width() / 2,
                 terminal.getGuiTop() + button.top() + button.height() / 2);
     }

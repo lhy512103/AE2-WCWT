@@ -217,16 +217,12 @@ public final class WcwtUploadTestClient {
         click(mc, back.getX() + 7, back.getY() + 7);
     }
 
-    @SuppressWarnings("unchecked")
-    private static List<PatternProviderListPacket.Entry> providers(WirelessComprehensiveWorkTerminalScreen screen)
-            throws ReflectiveOperationException {
-        var field = screen.getClass().getDeclaredField("patternProviders");
-        field.setAccessible(true);
-        return (List<PatternProviderListPacket.Entry>) field.get(screen);
+    private static List<PatternProviderListPacket.Entry> providers(WirelessComprehensiveWorkTerminalScreen screen) {
+        return screen.getMenu().getClientPatternProviders();
     }
 
     private static EditBox search(WirelessComprehensiveWorkTerminalScreen screen) throws Exception {
-        return (EditBox) field(screen, "patternManageSearchField");
+        return WcwtPracticeClientTest.toolbarField(screen, "searchField");
     }
 
     private static void require(boolean condition, String message) {
