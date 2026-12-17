@@ -1,9 +1,7 @@
 package com.lhy.wcwt.gametest;
 
-import appeng.api.config.Actionable;
 import appeng.api.stacks.AEItemKey;
 import appeng.core.definitions.AEItems;
-import appeng.items.tools.powered.WirelessTerminalItem;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.locator.MenuLocators;
 import com.lhy.wcwt.api.IExtendedUIHost;
@@ -63,7 +61,7 @@ public final class TerminalBenchmarks {
         private void openTerminal(boolean collapsed) {
             var terminal = player.giveTerminal(0, network.accessPoint());
             terminal.set(com.lhy.wcwt.init.ModComponents.TERMINAL_COLLAPSED.get(), collapsed);
-            player.install(terminal, new ItemStack(ModItems.DRIVE_CARD.get()));
+            TestPlayer.install(terminal, new ItemStack(ModItems.DRIVE_CARD.get()));
             menu = player.openTerminal(0);
         }
     }
@@ -74,7 +72,7 @@ public final class TerminalBenchmarks {
         var player = TestPlayer.join(helper);
         player.get().moveTo(helper.absoluteVec(new Vec3(4, 3, 4)));
         var keys = network.fillWithDistinctItems(ITEM_TYPES);
-        fillPatterns(network, keys, helper);
+        network.fillPatterns(keys);
         var setup = new Setup(helper, network, player, keys);
 
         var scenarios = new ArrayList<Scenario>();
@@ -162,10 +160,7 @@ public final class TerminalBenchmarks {
 
     private static void openAe2(Setup setup) {
         var item = AEItems.WIRELESS_CRAFTING_TERMINAL.asItem();
-        var terminal = new ItemStack(item);
-        WirelessTerminalItem.LINKABLE_HANDLER.link(terminal, setup.network.accessPoint());
-        item.injectAEPower(terminal, item.getAEMaxPower(terminal), Actionable.MODULATE);
-        setup.player.get().getInventory().setItem(0, terminal);
+        setup.player.get().getInventory().setItem(0, TestPlayer.linked(item, setup.network.accessPoint()));
         item.openFromInventory(setup.player.get(), MenuLocators.forInventorySlot(0));
         setup.menu = (AEBaseMenu) setup.player.get().containerMenu;
     }
@@ -176,25 +171,11 @@ public final class TerminalBenchmarks {
                 com.lhy.wcwt.util.PatternProviderIds.idOf(provider), index % 9);
     }
 
-    private static void fillPatterns(TestNetwork network, List<AEItemKey> keys, GameTestHelper helper) {
-        int next = 0;
-        for (var provider : network.providers()) {
-            var inventory = provider.getLogic().getPatternInv();
-            for (int slot = 0; slot < inventory.size(); slot++) {
-                var input = new appeng.api.stacks.GenericStack(keys.get(next % keys.size()), 4);
-                var output = new appeng.api.stacks.GenericStack(keys.get((next + 1) % keys.size()), 1);
-                inventory.setItemDirect(slot, appeng.api.crafting.PatternDetailsHelper.encodeProcessingPattern(
-                        List.of(input), List.of(output)));
-                next++;
-            }
-        }
-    }
-
     /** What every player pays for the mod while no terminal is open. */
     private static void measureClosed(Setup setup) {
         var serverPlayer = setup.player.get();
         var terminal = setup.player.giveTerminal(0, setup.network.accessPoint());
-        setup.player.install(terminal, new ItemStack(ModItems.DRIVE_CARD.get()));
+        TestPlayer.install(terminal, new ItemStack(ModItems.DRIVE_CARD.get()));
         for (int slot = 1; slot < 36; slot++) {
             serverPlayer.getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
         }

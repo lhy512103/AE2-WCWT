@@ -4,6 +4,7 @@
 //   ./gradlew runGameTest        AE2 and AE2WTLib only. Also proves every optional integration is really optional.
 //   ./gradlew runGameTestFull    Every integration mod of the development environment.
 //   ./gradlew runBenchmark       Prints server-side timings for a large network; not part of any check.
+//   ./gradlew runClientBenchmark Opens a real client window, prints render timings and saves screenshots of every panel.
 
 configurations {
     // Only what neoforge.mods.toml marks as required.
@@ -64,14 +65,26 @@ neoForge {
             loadedMods = [mods.named(mod_id).get(), mods.named('wcwt_gametest').get()]
             systemProperty 'neoforge.enabledGameTestNamespaces', 'wcwt_benchmark'
             systemProperty 'wcwt.benchmark', 'true'
-            // ./gradlew runBenchmark -Pjfr=/path/to/out.jfr
-            if (project.hasProperty('jfr')) {
-                jvmArgument "-XX:StartFlightRecording=settings=profile,filename=${project.property('jfr')}"
+        }
+        // -PclientMods=full adds every integration mod of the ordinary client run.
+        clientBenchmark {
+            client()
+            gameDirectory = file('run/clientBenchmark')
+            sourceSet = project.findProperty('clientMods') == 'full' ? sourceSets.gametestFull : sourceSets.gametest
+            loadedMods = [mods.named(mod_id).get(), mods.named('wcwt_gametest').get()]
+            systemProperty 'wcwt.clientBenchmark', 'true'
+            programArguments.addAll('--width', '1280', '--height', '720', '--username', 'Benchmark')
+        }
+        // Add -Pjfr=/path/to/out.jfr to record a Flight Recorder profile.
+        if (project.hasProperty('jfr')) {
+            [benchmark, clientBenchmark].each {
+                it.jvmArgument "-XX:StartFlightRecording=settings=profile,filename=${project.property('jfr')}"
             }
         }
     }
 }
 
-['prepareGameTestRun', 'prepareGameTestFullRun', 'prepareBenchmarkRun'].each { name ->
+['prepareGameTestRun', 'prepareGameTestFullRun', 'prepareBenchmarkRun',
+ 'prepareClientBenchmarkRun'].each { name ->
     tasks.named(name).configure { dependsOn('sanitizeNeoEcoJar') }
 }

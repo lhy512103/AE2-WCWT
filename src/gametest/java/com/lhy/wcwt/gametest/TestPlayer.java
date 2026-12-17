@@ -64,15 +64,19 @@ public final class TestPlayer implements AutoCloseable {
 
     /** Puts a charged terminal linked to the access point into the slot. */
     public ItemStack giveTerminal(int slot, GlobalPos accessPoint) {
-        var item = ModItems.WIRELESS_COMPREHENSIVE_WORK_TERMINAL.get();
-        var terminal = new ItemStack(item);
-        WirelessTerminalItem.LINKABLE_HANDLER.link(terminal, accessPoint);
-        item.injectAEPower(terminal, item.getAEMaxPower(terminal), Actionable.MODULATE);
-        player.getInventory().setItem(slot, terminal);
+        player.getInventory().setItem(slot,
+                linked(ModItems.WIRELESS_COMPREHENSIVE_WORK_TERMINAL.get(), accessPoint));
         return player.getInventory().getItem(slot);
     }
 
-    public void install(ItemStack terminal, ItemStack... cards) {
+    public static ItemStack linked(WirelessTerminalItem item, GlobalPos accessPoint) {
+        var terminal = new ItemStack(item);
+        WirelessTerminalItem.LINKABLE_HANDLER.link(terminal, accessPoint);
+        item.injectAEPower(terminal, item.getAEMaxPower(terminal), Actionable.MODULATE);
+        return terminal;
+    }
+
+    public static void install(ItemStack terminal, ItemStack... cards) {
         var item = ModItems.WIRELESS_COMPREHENSIVE_WORK_TERMINAL.get();
         var upgrades = item.getUpgrades(terminal);
         for (var card : cards) {
