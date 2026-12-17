@@ -28,18 +28,20 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -270,8 +272,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (!isSearchFocused()) {
             return false;
         }
-        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
-                || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER
+                || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
             searchField.setFocused(false);
             return true;
         }
@@ -673,7 +675,7 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
                     renderAeSlotHighlight(g, sx, sy);
                     if (key != null) {
                         currentTooltip = key.wrapForDisplayOrFilter().getTooltipLines(
-                                net.minecraft.world.item.Item.TooltipContext.EMPTY, Minecraft.getInstance().player,
+                                Item.TooltipContext.EMPTY, Minecraft.getInstance().player,
                                 Minecraft.getInstance().options.advancedItemTooltips
                                         ? TooltipFlag.ADVANCED : TooltipFlag.NORMAL);
                         currentTooltipArea = new Rect2i(sx, sy, 16, 16);
@@ -892,8 +894,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
 
     private static void playClick() {
         Minecraft.getInstance().getSoundManager().play(
-                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                SimpleSoundInstance.forUI(
+                        SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     @Override
@@ -908,12 +910,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (configScrollbar != null) {
             configScrollbar.onMouseUp(point, button);
         }
-        if (returnButton != null && returnButton.isMouseOver(mx, my) && returnButton.mouseReleased(mx, my, button)) {
-            return true;
-        }
         draggedConfigIndex = -1;
-        // Swallow releases over the panel so vanilla never treats them as "dropped outside the window".
-        return in(mx, my, x, y, width, height);
+        return false;
     }
 
     @Override
@@ -941,7 +939,8 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         return configScrollbar != null && configScrollbar.onMouseDrag(point, button);
     }
 
-    public boolean mouseScrolled(double mx, double my, double delta) {
+    @Override
+    public boolean mouseScrolled(double mx, double my, double scrollX, double delta) {
         if (!visible || !in(mx, my, x, y, width, height)) {
             return false;
         }

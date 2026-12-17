@@ -1,6 +1,6 @@
 package com.lhy.wcwt.client.gui.panels;
-import com.lhy.wcwt.client.gui.WcwtTextRendering;
 
+import com.lhy.wcwt.client.gui.WcwtTextRendering;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;

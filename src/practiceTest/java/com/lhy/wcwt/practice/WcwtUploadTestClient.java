@@ -160,7 +160,7 @@ public final class WcwtUploadTestClient {
                 if (!hasPattern && ticks - phaseStart <= 40) return;
                 if (!hasPattern) failures.add("Provider did not receive " + expected);
                 if (phase == 6) {
-                    clickWidget(mc, field(terminal, "wirelessTerminalSettingsButton"));
+                    clickWidget(mc, field(terminal, "settingsButton"));
                     next();
                 } else if (failures.isEmpty()) {
                     next();
@@ -184,7 +184,7 @@ public final class WcwtUploadTestClient {
             }
             case 8 -> {
                 if (terminal == null) return;
-                clickWidget(mc, field(terminal, "wirelessTerminalSettingsButton"));
+                clickWidget(mc, field(terminal, "settingsButton"));
                 next();
             }
             case 14 -> {

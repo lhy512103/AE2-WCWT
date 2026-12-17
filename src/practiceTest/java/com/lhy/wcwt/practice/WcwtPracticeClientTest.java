@@ -252,7 +252,7 @@ public final class WcwtPracticeClientTest {
             }
             case 9 -> {
                 if (terminal != null && state.step() == WcwtPracticeStep.UPLOAD_MANUAL) {
-                    clickRect(mc, (net.minecraft.client.renderer.Rect2i) call(terminal, "practiceUploadTarget"));
+                    clickRect(mc, (net.minecraft.client.renderer.Rect2i) call(field(terminal, "practiceHints"), "uploadTarget"));
                     advance();
                 }
             }
@@ -362,7 +362,7 @@ public final class WcwtPracticeClientTest {
                         furnace.setItem(0, new ItemStack(Items.RAW_COPPER, 4));
                         return outputs;
                     });
-                    clickWidget(mc, field(terminal, "onboardingGuideButton"));
+                    clickWidget(mc, field(terminal, "guideButton"));
                     advance();
                 }
             }
@@ -443,7 +443,7 @@ public final class WcwtPracticeClientTest {
             case 34 -> {
                 if (terminal != null && providerSlotCheck.isDone()) {
                     providerSlotCheck.join();
-                    clickWidget(mc, field(terminal, "onboardingGuideButton"));
+                    clickWidget(mc, field(terminal, "guideButton"));
                     phase = 24;
                     lastAction = tick;
                 }
@@ -460,7 +460,7 @@ public final class WcwtPracticeClientTest {
                         check(providerNames(terminal).stream().noneMatch(WcwtPractice.SECOND_PROVIDER::equals),
                                 "Renamed provider survived re-entry");
                         check(mc.player.getInventory().getItem(3).getCount() == 16, "Re-entry did not restock blank patterns");
-                        clickWidget(mc, field(terminal, "onboardingGuideButton"));
+                        clickWidget(mc, field(terminal, "guideButton"));
                         advance();
                     } else if (mc.screen == null) {
                         mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);

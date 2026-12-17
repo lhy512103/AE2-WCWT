@@ -7,6 +7,7 @@ import appeng.core.definitions.AEItems;
 import appeng.items.tools.powered.WirelessTerminalItem;
 import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.api.IExtendedUIHost.ExtendedUIType;
+import com.lhy.wcwt.compat.WcwtOptionalFeatureGates;
 import com.lhy.wcwt.config.WcwtClientConfig;
 import com.lhy.wcwt.gametest.TestNetwork;
 import com.lhy.wcwt.gametest.TestPlayer;
@@ -73,6 +74,8 @@ public final class ClientBenchmark {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = Boolean.getBoolean("wcwt.clientBenchmark");
     private static final int ITEM_TYPES = Integer.getInteger("wcwt.benchmark.types", 10_000);
+    /** Skips everything that is measured. */
+    private static final boolean ONLY_CLICKS = Boolean.getBoolean("wcwt.clientBenchmark.onlyClicks");
     private static final int SETTLE_TICKS = 60;
     private static final int MEASURE_TICKS = 100;
     private static final BlockPos ORIGIN = new BlockPos(0, 80, 0);
@@ -80,6 +83,18 @@ public final class ClientBenchmark {
     /** @param arrange changes the open terminal on the server before it is measured */
     private record Scene(String name, Consumer<ServerPlayer> prepare,
                          Consumer<WirelessComprehensiveWorkTerminalMenu> arrange) {
+        private boolean isPossible() {
+            if (ONLY_CLICKS) {
+                return name.equals("clicks");
+            }
+            return switch (name) {
+                case "expanded-curios" -> WcwtOptionalFeatureGates.isCuriosAvailable();
+                case "expanded-cosmetic" -> WcwtOptionalFeatureGates.isCosmeticArmorAvailable();
+                case "expanded-resonating" -> WcwtOptionalFeatureGates.isResonatingLightningPatternCodingAvailable();
+                default -> true;
+            };
+        }
+
         private Scene(String name, Consumer<ServerPlayer> prepare) {
             this(name, prepare, menu -> {
             });
@@ -110,6 +125,8 @@ public final class ClientBenchmark {
             }, menu -> WcwtClientConfig.EXPAND_TOOLKIT_IN_MANAGEMENT_AREA.set(false)),
             new Scene("expanded-curios", player -> terminal(player, false, ExtendedUIType.CURIOS)),
             new Scene("expanded-cosmetic", player -> terminal(player, false, ExtendedUIType.COSMETIC_ARMOR)),
+            new Scene("expanded-resonating",
+                    player -> terminal(player, false, ExtendedUIType.RESONATING_LIGHTNING_PATTERN_CODING)),
             new Scene("expanded-advanced", player -> terminal(player, false, ExtendedUIType.ADVANCED_CODING)),
             new Scene("processing", player -> terminal(player, true, ExtendedUIType.NONE), menu -> {
                 menu.setPatternEncodingMode(EncodingMode.PROCESSING);
@@ -130,7 +147,12 @@ public final class ClientBenchmark {
                 addSpecialItems(player);
                 give(player, TestPlayer.linked(AEItems.WIRELESS_CRAFTING_TERMINAL.asItem(), network().accessPoint()));
             }),
-            new Scene("variety", player -> terminal(player, true, ExtendedUIType.NONE)));
+            new Scene("variety", player -> terminal(player, true, ExtendedUIType.NONE)),
+            // Has to be the last one.
+            new Scene("clicks", player -> {
+                terminal(player, false, ExtendedUIType.TOOLKIT);
+                WirelessComprehensiveWorkTerminalMenuHost.setPendingExtendedUi(player, ExtendedUIType.NONE);
+            }));
 
     private static final ThreadMXBean THREADS = (ThreadMXBean) ManagementFactory.getThreadMXBean();
 
@@ -153,6 +175,7 @@ public final class ClientBenchmark {
     private static boolean tracing;
     private static boolean traced;
     private static long worstGap;
+    private static ClickChecks clicks;
     private static boolean finished;
     private static int totalTicks;
 
@@ -238,10 +261,12 @@ public final class ClientBenchmark {
                 report(mc);
                 mc.player.closeContainer();
             }
-            if (++scene >= SCENES.size()) {
-                finish(mc);
-                return;
-            }
+            do {
+                if (++scene >= SCENES.size()) {
+                    finish(mc);
+                    return;
+                }
+            } while (!SCENES.get(scene).isPossible());
             sceneTicks = 0;
             opened = false;
             traced = false;
@@ -273,6 +298,15 @@ public final class ClientBenchmark {
                 lastFrame = 0;
                 worstGap = 0;
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            }
+            return;
+        }
+        if (clicks == null && sceneTicks == SETTLE_TICKS && SCENES.get(scene).name().equals("clicks")) {
+            clicks = new ClickChecks(mc);
+        }
+        if (clicks != null) {
+            if (!clicks.tick()) {
+                finish(mc);
             }
             return;
         }
@@ -399,7 +433,8 @@ public final class ClientBenchmark {
             case CURIOS -> ModItems.CURIOS_CARD;
             case TOOL_SLOTS_BOX -> ModItems.TOOL_SLOTS_BOX_CARD;
             case TOOLKIT -> ModItems.TOOLKIT_CARD;
-            default -> null;
+            case RESONATING_LIGHTNING_PATTERN_CODING -> ModItems.RESONATING_LIGHTNING_PATTERN_CODING_CARD;
+            case DRIVE, NONE -> null;
         };
         if (card != null) {
             TestPlayer.install(terminal, new ItemStack(card.get()));

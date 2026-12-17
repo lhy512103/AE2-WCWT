@@ -46,7 +46,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -201,7 +201,7 @@ final class ProviderListView extends TerminalSection {
     }
 
     private boolean isCovered() {
-        return screen.isToolkitInProviderArea();
+        return screen.toolkit().isInProviderArea();
     }
 
     private List<Row> visibleRows() {
@@ -560,9 +560,14 @@ final class ProviderListView extends TerminalSection {
                 && scroll(scrollbar, mouseX, mouseY, delta);
     }
 
-    /** Puts a pattern from the inventory into a provider if the player holds shift. */
-    boolean quickInsert(@Nullable Slot slot) {
-        if (slot == null || !isShiftDown() || !PatternDetailsHelper.isEncodedPattern(slot.getItem())) {
+    /** Puts the pattern under the mouse from the inventory into a provider if the player holds shift. */
+    boolean quickInsert(double mouseX, double mouseY) {
+        if (!isShiftDown()) {
+            return false;
+        }
+        var slot = menu.slots.stream().filter(candidate -> candidate.container instanceof Inventory
+                && candidate.isActive() && screen.isMouseOver(candidate, mouseX, mouseY)).findFirst().orElse(null);
+        if (slot == null || !PatternDetailsHelper.isEncodedPattern(slot.getItem())) {
             return false;
         }
         String search = PatternUploadMetadata.getProviderSearchText(slot.getItem());

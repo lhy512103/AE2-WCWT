@@ -73,6 +73,7 @@ neoForge {
             sourceSet = project.findProperty('clientMods') == 'full' ? sourceSets.gametestFull : sourceSets.gametest
             loadedMods = [mods.named(mod_id).get(), mods.named('wcwt_gametest').get()]
             systemProperty 'wcwt.clientBenchmark', 'true'
+            systemProperty 'wcwt.clientBenchmark.onlyClicks', project.hasProperty('onlyClicks').toString()
             programArguments.addAll('--width', '1280', '--height', '720', '--username', 'Benchmark')
         }
         // Add -Pjfr=/path/to/out.jfr to record a Flight Recorder profile.

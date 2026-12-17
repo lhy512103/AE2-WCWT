@@ -1,12 +1,15 @@
 package com.lhy.wcwt.client;
 
 import appeng.api.config.ActionItems;
+import appeng.api.stacks.GenericStack;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.ActionButton;
 import appeng.client.gui.widgets.Scrollbar;
 import appeng.client.gui.widgets.TabButton;
 import appeng.client.gui.widgets.ToggleButton;
 import appeng.core.localization.ButtonToolTips;
+import appeng.core.network.serverbound.InventoryActionPacket;
+import appeng.helpers.InventoryAction;
 import appeng.menu.SlotSemantics;
 import appeng.parts.encoding.EncodingMode;
 import com.lhy.wcwt.WcwtMod;
@@ -32,7 +35,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -339,8 +341,25 @@ final class PatternEncodingView extends TerminalSection {
                 && (scroll(processingScrollbar, mouseX, mouseY, wheel) || stonecutting.scrolled(mouseX, mouseY, wheel));
     }
 
-    ItemStack productAt(double mouseX, double mouseY) {
-        return stonecutting.productAt(mouseX, mouseY);
+    /** Asks for another amount of the ingredient or product under the mouse. */
+    boolean editAmount(double mouseX, double mouseY) {
+        for (var slot : menu.slots) {
+            if (menu.canModifyAmountForSlot(slot) && slot.isActive() && screen.isMouseOver(slot, mouseX, mouseY)) {
+                var stack = GenericStack.fromItemStack(slot.getItem());
+                if (stack == null) {
+                    return false;
+                }
+                screen.switchToScreen(new PatternAmountSubScreen(screen, stack,
+                        changed -> PacketDistributor.sendToServer(new InventoryActionPacket(InventoryAction.SET_FILTER,
+                                slot.index, GenericStack.wrapInItemStack(changed)))));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        return stonecutting.renderTooltip(graphics, mouseX, mouseY);
     }
 
     /** Draws at the position of the terminal on the screen. */

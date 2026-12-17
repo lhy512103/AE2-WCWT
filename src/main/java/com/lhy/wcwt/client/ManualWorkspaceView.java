@@ -25,7 +25,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -276,8 +275,8 @@ final class ManualWorkspaceView extends TerminalSection {
                 && isOver(stonecutterArea(), mouseX, mouseY) && recipes.scrolled(mouseX, mouseY, wheel);
     }
 
-    ItemStack productAt(double mouseX, double mouseY) {
-        return recipes.productAt(mouseX, mouseY);
+    boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        return recipes.renderTooltip(graphics, mouseX, mouseY);
     }
 
     private Rect stonecutterArea() {

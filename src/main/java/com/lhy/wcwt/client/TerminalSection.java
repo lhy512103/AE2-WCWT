@@ -10,9 +10,11 @@ import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -61,6 +63,25 @@ abstract class TerminalSection {
     /** The same for a layout from a resource pack that may lack the slot. */
     protected final Rect slot(String id, int left, int bottom) {
         return slot(id, new Rect(left, screen.getYSize() - bottom, 18, 18));
+    }
+
+    protected final Rect2i onScreen(Rect rect, int margin) {
+        return new Rect2i(screen.getGuiLeft() + rect.left() - margin, screen.getGuiTop() + rect.top() - margin,
+                rect.width() + 2 * margin, rect.height() + 2 * margin);
+    }
+
+    /** The smallest area around all of the widgets that are visible, null if none is. */
+    @Nullable
+    static Rect2i onScreen(Collection<? extends AbstractWidget> widgets, int margin) {
+        var visible = widgets.stream().filter(widget -> widget.visible).toList();
+        if (visible.isEmpty()) {
+            return null;
+        }
+        int left = visible.stream().mapToInt(AbstractWidget::getX).min().getAsInt();
+        int top = visible.stream().mapToInt(AbstractWidget::getY).min().getAsInt();
+        int right = visible.stream().mapToInt(AbstractWidget::getRight).max().getAsInt();
+        int bottom = visible.stream().mapToInt(AbstractWidget::getBottom).max().getAsInt();
+        return new Rect2i(left - margin, top - margin, right - left + 2 * margin, bottom - top + 2 * margin);
     }
 
     protected final void move(@Nullable AbstractWidget widget, int x, int y) {

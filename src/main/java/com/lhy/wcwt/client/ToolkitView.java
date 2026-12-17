@@ -40,7 +40,7 @@ final class ToolkitView extends TerminalSection implements Renderable {
 
     private final ExtendedPanelLayout layout = ExtendedPanelLayout.load("wcwt_management_toolkit.json");
     private final Scrollbar scrollbar;
-    private @Nullable ToolkitPanel panel;
+    private final ToolkitPanel panel;
     /** Where the toolkit is in the area of the provider list. */
     private Rect area = new Rect(176, 210, 162, 72);
     private Rect areaSlots = new Rect(177, 211, 16, 16);
@@ -55,8 +55,9 @@ final class ToolkitView extends TerminalSection implements Renderable {
     private @Nullable Slot lastClicked;
     private long lastClickedAt;
 
-    ToolkitView(WirelessComprehensiveWorkTerminalScreen screen) {
+    ToolkitView(WirelessComprehensiveWorkTerminalScreen screen, ToolkitPanel panel) {
         super(screen);
+        this.panel = panel;
         scrollbar = screen.addScrollbar("toolkit_scrollbar");
     }
 
@@ -64,8 +65,7 @@ final class ToolkitView extends TerminalSection implements Renderable {
         memoryMode = previous.memoryMode;
     }
 
-    void init(ToolkitPanel panel) {
-        this.panel = panel;
+    void init() {
         int width = screen.getXSize();
         int height = screen.getYSize();
         area = layout.widget("management_toolkit_background", area, width, height);
@@ -81,7 +81,7 @@ final class ToolkitView extends TerminalSection implements Renderable {
     }
 
     private boolean isPanelOpen() {
-        return panel != null && panel.isVisible();
+        return panel.isVisible();
     }
 
     boolean isOpen() {
@@ -184,8 +184,7 @@ final class ToolkitView extends TerminalSection implements Renderable {
             remember(slot, button == 0);
             return true;
         }
-        return isPanelOpen() && panel.mouseClicked(mouseX, mouseY, button)
-                || slot != null && button == 0 && doubleClicked(slot);
+        return slot != null && button == 0 && doubleClicked(slot);
     }
 
     /** Lets the slot only take the tool that is in it now, or any tool again. */
@@ -230,8 +229,15 @@ final class ToolkitView extends TerminalSection implements Renderable {
                 && scroll(scrollbar, mouseX, mouseY, delta);
     }
 
-    @Nullable
-    Component tooltip(double mouseX, double mouseY) {
+    boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        var text = tooltip(mouseX, mouseY);
+        if (text != null) {
+            graphics.renderTooltip(font(), text, mouseX, mouseY);
+        }
+        return text != null;
+    }
+
+    private @Nullable Component tooltip(double mouseX, double mouseY) {
         var button = memoryButton();
         if (button == null) {
             return null;

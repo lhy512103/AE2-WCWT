@@ -87,6 +87,14 @@ public abstract class ExtendedUIPanel implements Renderable, GuiEventListener {
         return visible;
     }
 
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
+    }
+
     public Rect2i getBounds() {
         return new Rect2i(x, y, width, height);
     }
@@ -143,41 +151,6 @@ public abstract class ExtendedUIPanel implements Renderable, GuiEventListener {
             }
         }
         
-        return false;
-    }
-    
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (!visible) return false;
-
-        // ⚠️ 关键：vanilla AbstractWidget.mouseReleased 在 button==0 时无条件返回 true（不查边界）。
-        // 如果这里像 mouseClicked 那样裸跑 `for(child) child.mouseReleased(...)`，
-        // 任意鼠标抬起都会被第一个子按钮"吞掉"，导致 Screen.mouseReleased 不再调用 slotClicked，
-        // 玩家拿着任何物品都无法放回 / 丢弃。
-        // 所以仿照 vanilla ContainerEventHandler.mouseReleased，只转发给鼠标实际命中的子组件。
-        if (returnButton != null && returnButton.isMouseOver(mouseX, mouseY)
-                && returnButton.mouseReleased(mouseX, mouseY, button)) {
-            return true;
-        }
-        for (var child : children) {
-            if (child.isMouseOver(mouseX, mouseY) && child.mouseReleased(mouseX, mouseY, button)) {
-                return true;
-            }
-        }
-        return false;
-    }
-    
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (!visible) return false;
-
-        // 同 mouseReleased：AbstractWidget.mouseDragged 也是无条件返回 true，必须先查边界。
-        for (var child : children) {
-            if (child.isMouseOver(mouseX, mouseY)
-                    && child.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
-                return true;
-            }
-        }
         return false;
     }
     

@@ -114,9 +114,12 @@ final class StonecuttingRecipeGrid extends TerminalSection {
         return scroll(scrollbar, mouseX, mouseY, wheel);
     }
 
-    ItemStack productAt(double mouseX, double mouseY) {
+    boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         var recipe = recipeAt(mouseX, mouseY);
-        return recipe == null ? ItemStack.EMPTY : productOf(recipe);
+        if (recipe != null) {
+            graphics.renderTooltip(font(), productOf(recipe), mouseX, mouseY);
+        }
+        return recipe != null;
     }
 
     private ItemStack productOf(RecipeHolder<StonecutterRecipe> recipe) {

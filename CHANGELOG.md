@@ -39,6 +39,10 @@
 33. Fixed: The provider list and the toolkit in its place shared one scroll position.
 34. Optimized: The small multiplier buttons are drawn in one step, which halves the draw calls in processing mode.
 35. Optimized: The manual workspace, the pattern cache and the encoding area of the terminal screen are classes of their own.
+36. Optimized: The extended panels, the guide, the type filters and the item list of the terminal screen are classes of their own.
+37. Fixed: Clicking an extension button or a free area of an extended panel dropped the item on the cursor.
+38. Fixed: One click on the result of the smithing table, the anvil or the stonecutter in the manual workspace crafted twice.
+39. Fixed: Right-clicking a setting button or the terminal switch button went forward instead of back to the previous option.
 
 ### 中文
 
@@ -77,6 +81,10 @@
 33. 修复：供应器列表和显示在同一位置的工具包共用一个滚动位置。
 34. 优化：小号倍率按钮一次绘制完成，处理样板模式的绘制调用减少一半。
 35. 优化：手动工作区、样板缓存和编码区界面拆成独立的类。
+36. 优化：终端界面的扩展面板、新手引导、类型筛选和物品列表独立成类。
+37. 修复：点击扩展按钮或扩展面板空白处时，光标上的物品会被丢出。
+38. 修复：手动工作区中锻造台、铁砧和切石机的成品点一次会制作两次。
+39. 修复：右键点击设置按钮或终端切换按钮时不会切回上一个选项。
 
 ## v1.4.1
 

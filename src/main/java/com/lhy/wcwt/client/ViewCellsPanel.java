@@ -63,7 +63,14 @@ final class ViewCellsPanel implements Renderable {
     }
 
     void updateSlots() {
-        screen.setPanelSlotsHidden(SlotSemantics.VIEW_CELL, !shown);
+        for (var slot : screen.getMenu().getSlots(SlotSemantics.VIEW_CELL)) {
+            if (shown) {
+                // AE2 moves the slots to where its panel is.
+                TerminalSection.setActive(slot, true);
+            } else {
+                TerminalSection.hide(slot);
+            }
+        }
         button.setMessage(Component.translatable(shown ? "gui.wcwt.view_cells.visible" : "gui.wcwt.view_cells.hidden"));
     }
 

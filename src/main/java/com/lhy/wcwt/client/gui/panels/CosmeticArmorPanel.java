@@ -1,10 +1,11 @@
 package com.lhy.wcwt.client.gui.panels;
+
 import com.lhy.wcwt.compat.CosmeticArmorReworkedBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -58,12 +59,13 @@ public class CosmeticArmorPanel extends ExtendedUIPanel {
     
     @Override
     protected void renderContent(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // 渲染显示开关图标
-        // 暗图标位置: (192, 0) 大小5x5
-        // 亮图标位置: (208, 0) 大小5x5
+    }
+
+    /** Draws the buttons that show or hide the armor. They are in front of the items in the slots. */
+    public void renderToggles(GuiGraphics guiGraphics) {
         var poseStack = guiGraphics.pose();
         poseStack.pushPose();
-        poseStack.translate(0, 0, 300);
+        poseStack.translate(0, 0, 400);
         refreshSkinArmorStateOncePerTick();
         for (int i = 0; i < 4; i++) {
             int iconX = x + TOGGLE_X + i * SLOT_SPACING;

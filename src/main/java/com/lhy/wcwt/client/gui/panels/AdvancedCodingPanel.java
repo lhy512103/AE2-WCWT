@@ -1,40 +1,49 @@
 package com.lhy.wcwt.client.gui.panels;
+
+import appeng.api.config.CopyMode;
+import appeng.api.crafting.PatternDetailsHelper;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
+import appeng.api.storage.cells.ICellWorkbenchItem;
+import appeng.client.Point;
+import appeng.client.gui.Icon;
+import appeng.client.gui.widgets.ITooltip;
+import appeng.client.gui.widgets.Scrollbar;
+import appeng.crafting.pattern.AEProcessingPattern;
+import appeng.menu.SlotSemantic;
+import appeng.menu.SlotSemantics;
 import com.lhy.wcwt.WcwtMod;
-import com.lhy.wcwt.client.gui.widgets.BulkCompressionCutoffButton;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.client.gui.widgets.BulkCompressionCutoffButton;
 import com.lhy.wcwt.client.gui.widgets.DirectionInputButton;
 import com.lhy.wcwt.client.gui.widgets.IconButton;
 import com.lhy.wcwt.compat.AdvancedAePatternCompat;
 import com.lhy.wcwt.compat.WcwtMegaCellsCompat;
-import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.menu.WcwtSlotSemantics;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
 import com.lhy.wcwt.network.CellConfigSetPacket;
 import com.lhy.wcwt.network.CellWorkbenchActionPacket;
 import com.lhy.wcwt.network.CopyPatternPacket;
 import com.lhy.wcwt.network.DirectionChangePacket;
 import com.lhy.wcwt.network.ReplacePatternPacket;
 import com.mojang.datafixers.util.Pair;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
-import appeng.api.config.CopyMode;
-import appeng.api.stacks.AEItemKey;
-import appeng.api.stacks.AEKey;
-import appeng.api.stacks.GenericStack;
-import appeng.api.storage.cells.ICellWorkbenchItem;
-import appeng.client.gui.Icon;
-import appeng.client.gui.widgets.ITooltip;
-import appeng.client.gui.widgets.Scrollbar;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -150,7 +159,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
     private Rect2i currentTooltipArea = new Rect2i(0, 0, 0, 0);
 
     /** 上次解码过的当前选中缓存样板，用于检测变化并避免每帧重解码。 */
-    private net.minecraft.world.item.ItemStack lastDecodedPattern = net.minecraft.world.item.ItemStack.EMPTY;
+    private ItemStack lastDecodedPattern = ItemStack.EMPTY;
     /**
      * 元件 config 的客户端乐观覆盖层。
      *
@@ -160,7 +169,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
      * 覆盖值：containsKey(idx)==true 且 value==null 表示该格刚被清空。</p>
      */
     private final HashMap<Integer, AEKey> localCellConfigOverrides = new HashMap<>();
-    private net.minecraft.world.item.ItemStack lastCellStackForOverrides = net.minecraft.world.item.ItemStack.EMPTY;
+    private ItemStack lastCellStackForOverrides = ItemStack.EMPTY;
     private boolean bulkCompressionCutoffDirty = true;
 
     /** 样板替换区两个 ghost 标记：左侧为被替换对象，右侧为空时表示删除匹配项。 */
@@ -202,11 +211,11 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
         }
         // 滑块只渲染、不接事件，但渲染前必须有正确的 displayX/Y。
         if (manageScrollbar != null) {
-            manageScrollbar.setPosition(new appeng.client.Point(
+            manageScrollbar.setPosition(new Point(
                     x + MANAGE_SCROLLBAR_X, y + MANAGE_SCROLLBAR_Y));
         }
         if (cellScrollbar != null) {
-            cellScrollbar.setPosition(new appeng.client.Point(
+            cellScrollbar.setPosition(new Point(
                     x + CELL_SCROLLBAR_X, y + CELL_SCROLLBAR_Y));
         }
     }
@@ -216,8 +225,6 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
     }
 
     /** 面板左上角绝对 X（Screen 用来定位升级槽实际坐标）。 */
-    public int getX() { return x; }
-    public int getY() { return y; }
 
     public void setMenuSupplier(Supplier<WirelessComprehensiveWorkTerminalMenu> menuSupplier) {
         this.menuSupplier = menuSupplier;
@@ -270,7 +277,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
 
     public void hideBulkCompressionCutoffButton() {
         if (bulkCompressionCutoffBtn != null) {
-            bulkCompressionCutoffBtn.setItem(net.minecraft.world.item.ItemStack.EMPTY);
+            bulkCompressionCutoffBtn.setItem(ItemStack.EMPTY);
         }
     }
 
@@ -283,7 +290,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
         return row >= 0 && row < CELL_CONFIG_ROWS;
     }
 
-    public void setCellConfigSlotFromItem(int slotIdx, net.minecraft.world.item.ItemStack stack) {
+    public void setCellConfigSlotFromItem(int slotIdx, ItemStack stack) {
         if (slotIdx < 0 || stack.isEmpty()) {
             return;
         }
@@ -526,12 +533,12 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
     }
 
     /** 当前放入的元件 ItemStack（可能为 EMPTY）。 */
-    private net.minecraft.world.item.ItemStack getCellStack() {
-        if (menuSupplier == null) return net.minecraft.world.item.ItemStack.EMPTY;
+    private ItemStack getCellStack() {
+        if (menuSupplier == null) return ItemStack.EMPTY;
         var menu = menuSupplier.get();
-        if (menu == null) return net.minecraft.world.item.ItemStack.EMPTY;
+        if (menu == null) return ItemStack.EMPTY;
         var slots = menu.getSlots(WcwtSlotSemantics.WCWT_STORAGE_CELL);
-        return slots.isEmpty() ? net.minecraft.world.item.ItemStack.EMPTY : slots.get(0).getItem();
+        return slots.isEmpty() ? ItemStack.EMPTY : slots.get(0).getItem();
     }
 
     /** 当前元件的 config 槽数（无元件则 0）。 */
@@ -554,7 +561,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
 
     private void syncLocalCellConfigOverridesWithCellStack() {
         var stack = getCellStack();
-        if (!net.minecraft.world.item.ItemStack.matches(stack, lastCellStackForOverrides)) {
+        if (!ItemStack.matches(stack, lastCellStackForOverrides)) {
             localCellConfigOverrides.clear();
             lastCellStackForOverrides = stack.copy();
             bulkCompressionCutoffDirty = true;
@@ -604,26 +611,26 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
         var host = menu.getMenuHost();
         if (host == null) {
             if (!lastDecodedPattern.isEmpty()) {
-                lastDecodedPattern = net.minecraft.world.item.ItemStack.EMPTY;
+                lastDecodedPattern = ItemStack.EMPTY;
                 updateInputList(new LinkedHashMap<>());
             }
             return;
         }
-        net.minecraft.world.item.ItemStack stack;
+        ItemStack stack;
         if (menu.isTerminalCollapsed()) {
-            var encodedSlots = menu.getSlots(appeng.menu.SlotSemantics.ENCODED_PATTERN);
+            var encodedSlots = menu.getSlots(SlotSemantics.ENCODED_PATTERN);
             stack = encodedSlots.isEmpty()
-                    ? net.minecraft.world.item.ItemStack.EMPTY
+                    ? ItemStack.EMPTY
                     : encodedSlots.get(0).getItem();
         } else {
             var cacheSlots = menu.getSlots(WcwtSlotSemantics.WCWT_PATTERN_CACHE);
             int selectedIndex = host.getSelectedPatternIndex();
             stack = selectedIndex >= 0 && selectedIndex < cacheSlots.size()
                     ? cacheSlots.get(selectedIndex).getItem()
-                    : net.minecraft.world.item.ItemStack.EMPTY;
+                    : ItemStack.EMPTY;
         }
         // 仅当槽位物品发生实际变化时才重新解码（避免每帧重建按钮）
-        if (net.minecraft.world.item.ItemStack.matches(stack, lastDecodedPattern)) return;
+        if (ItemStack.matches(stack, lastDecodedPattern)) return;
         lastDecodedPattern = stack.copy();
 
         var newList = new LinkedHashMap<AEKey, Direction>();
@@ -638,8 +645,8 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
                         }
                     }
                 } else {
-                    var detail = appeng.api.crafting.PatternDetailsHelper.decodePattern(stack, level);
-                    if (detail instanceof appeng.crafting.pattern.AEProcessingPattern proc) {
+                    var detail = PatternDetailsHelper.decodePattern(stack, level);
+                    if (detail instanceof AEProcessingPattern proc) {
                         for (var input : proc.getSparseInputs()) {
                             if (input != null && input.what() != null) {
                                 newList.putIfAbsent(input.what(), null);
@@ -761,7 +768,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
         renderCellConfigGrid(guiGraphics, mouseX, mouseY);
 
         // ─── 滑块手柄（仅渲染；range==0 → 自动渲染 disabled 灰底色样式） ─────
-        var mousePoint = new appeng.client.Point(mouseX, mouseY);
+        var mousePoint = new Point(mouseX, mouseY);
         if (manageScrollbar != null) {
             manageScrollbar.drawForegroundLayer(guiGraphics, manageScrollbar.getBounds(), mousePoint);
         }
@@ -856,11 +863,11 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
 
     private static List<Component> tooltipForKey(AEKey key) {
         return key.wrapForDisplayOrFilter().getTooltipLines(
-                net.minecraft.world.item.Item.TooltipContext.EMPTY,
+                Item.TooltipContext.EMPTY,
                 Minecraft.getInstance().player,
                 Minecraft.getInstance().options.advancedItemTooltips
-                        ? net.minecraft.world.item.TooltipFlag.ADVANCED
-                        : net.minecraft.world.item.TooltipFlag.NORMAL);
+                        ? TooltipFlag.ADVANCED
+                        : TooltipFlag.NORMAL);
     }
 
     /** 当前悬停的 cell config 槽格索引（-1 = 无）。在 renderContent 里更新，结尾统一输出 tooltip。 */
@@ -976,7 +983,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
      * 坐标相对面板左上角，与 JSON 中 left/top 一致（无需 +1 偏移）。
      */
     private void renderSlotItem(GuiGraphics g, WirelessComprehensiveWorkTerminalMenu menu,
-                                appeng.menu.SlotSemantic semantic, int relX, int relY) {
+                                SlotSemantic semantic, int relX, int relY) {
         var slots = menu.getSlots(semantic);
         if (slots.isEmpty()) return;
         var item = slots.get(0).getItem();
@@ -999,11 +1006,11 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!visible) return false;
         if (manageScrollbar != null && hits(manageScrollbar, mouseX, mouseY)
-                && manageScrollbar.onMouseDown(new appeng.client.Point((int) mouseX, (int) mouseY), button)) {
+                && manageScrollbar.onMouseDown(new Point((int) mouseX, (int) mouseY), button)) {
             return true;
         }
         if (cellScrollbar != null && hits(cellScrollbar, mouseX, mouseY)
-                && cellScrollbar.onMouseDown(new appeng.client.Point((int) mouseX, (int) mouseY), button)) {
+                && cellScrollbar.onMouseDown(new Point((int) mouseX, (int) mouseY), button)) {
             return true;
         }
         if (button == 0 || button == 1) {
@@ -1088,7 +1095,7 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (!visible) return false;
-        var p = new appeng.client.Point((int) mouseX, (int) mouseY);
+        var p = new Point((int) mouseX, (int) mouseY);
         if (manageScrollbar != null) manageScrollbar.onMouseUp(p, button);
         if (cellScrollbar != null) cellScrollbar.onMouseUp(p, button);
         // 关键：玩家可以从背包拿着物品拖到元件伪槽再松开。
@@ -1100,23 +1107,24 @@ public class AdvancedCodingPanel extends ExtendedUIPanel implements ITooltip {
         if ((button == 0 || button == 1) && handleCellGridClick(mouseX, mouseY, button)) {
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return false;
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (!visible) return false;
-        var p = new appeng.client.Point((int) mouseX, (int) mouseY);
+        var p = new Point((int) mouseX, (int) mouseY);
         if (manageScrollbar != null && manageScrollbar.onMouseDrag(p, button)) return true;
         if (cellScrollbar != null && cellScrollbar.onMouseDrag(p, button)) return true;
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return false;
     }
 
     /** 鼠标滚轮：只有当指针落在面板矩形内才转发（避免抢全屏滚轮）。 */
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
         if (!visible) return false;
         if (mouseX < x || mouseX >= x + width || mouseY < y || mouseY >= y + height) return false;
-        var p = new appeng.client.Point((int) mouseX, (int) mouseY);
+        var p = new Point((int) mouseX, (int) mouseY);
         // 先按鼠标所在区域分发。Scrollbar.onMouseWheel 本身不区分上下区域，
         // 所以不能无条件先给 manageScrollbar，否则元件区滚轮会带动上半区。
         if (isInCellScrollArea(mouseX, mouseY)) {

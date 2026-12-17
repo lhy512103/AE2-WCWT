@@ -1,26 +1,28 @@
 package com.lhy.wcwt.client.gui.panels;
 
-import appeng.client.gui.Icon;
-import appeng.client.gui.widgets.ITooltip;
-import appeng.client.gui.widgets.Scrollbar;
-import com.lhy.wcwt.client.gui.widgets.IconButton;
-import com.lhy.wcwt.compat.LightningTechOverloadCompat;
-import com.lhy.wcwt.client.gui.WcwtTextRendering;
-import com.lhy.wcwt.menu.WcwtSlotSemantics;
-import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
-import com.lhy.wcwt.network.ResonatingLightningPatternActionPacket;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
-import net.minecraft.util.Mth;
+import appeng.client.Point;
+import appeng.client.gui.Icon;
+import appeng.client.gui.widgets.ITooltip;
+import appeng.client.gui.widgets.Scrollbar;
+import appeng.menu.SlotSemantics;
+import com.lhy.wcwt.client.gui.WcwtTextRendering;
+import com.lhy.wcwt.client.gui.widgets.IconButton;
+import com.lhy.wcwt.compat.LightningTechOverloadCompat;
+import com.lhy.wcwt.menu.WcwtSlotSemantics;
+import com.lhy.wcwt.menu.WirelessComprehensiveWorkTerminalMenu;
+import com.lhy.wcwt.network.ResonatingLightningPatternActionPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -130,7 +132,7 @@ public class ResonatingLightningPatternCodingPanel extends ExtendedUIPanel imple
     }
 
     private void repositionControls() {
-        lightningScrollbar.setPosition(new appeng.client.Point(
+        lightningScrollbar.setPosition(new Point(
                 x + lightningScrollbarRect.left(), y + lightningScrollbarRect.top()));
         if (resonatingConvertButton != null) {
             resonatingConvertButton.setX(x + resonatingConvertRect.left());
@@ -270,7 +272,8 @@ public class ResonatingLightningPatternCodingPanel extends ExtendedUIPanel imple
         // 当前 21 格固定全部可见，预留接口给 Screen 定位逻辑复用。
     }
 
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
         if (!visible || !HAS_AE2LT) {
             return false;
         }
@@ -312,7 +315,7 @@ public class ResonatingLightningPatternCodingPanel extends ExtendedUIPanel imple
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         draggingScrollbar = false;
-        return super.mouseReleased(mouseX, mouseY, button);
+        return false;
     }
 
     @Override
@@ -321,7 +324,7 @@ public class ResonatingLightningPatternCodingPanel extends ExtendedUIPanel imple
             updateScrollbarFromMouse(mouseY);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return false;
     }
 
     private boolean isWithinScrollbar(double mouseX, double mouseY) {
@@ -380,7 +383,7 @@ public class ResonatingLightningPatternCodingPanel extends ExtendedUIPanel imple
         ItemStack selectedStack = ItemStack.EMPTY;
         if (menu.isTerminalCollapsed()) {
             selectedIndex = -2;
-            List<Slot> encodedSlots = menu.getSlots(appeng.menu.SlotSemantics.ENCODED_PATTERN);
+            List<Slot> encodedSlots = menu.getSlots(SlotSemantics.ENCODED_PATTERN);
             if (!encodedSlots.isEmpty()) {
                 selectedStack = encodedSlots.get(0).getItem();
             }
