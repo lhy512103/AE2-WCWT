@@ -6,7 +6,7 @@ import appeng.api.stacks.GenericStack;
 import appeng.core.localization.ItemModText;
 import appeng.integration.modules.jeirei.TransferHelper;
 import appeng.parts.encoding.EncodingMode;
-import com.lhy.wcwt.compat.GtceuRecipeTransferExclusions;
+import com.lhy.wcwt.compat.GtceuRecipeInputs;
 import com.lhy.wcwt.compat.WcwtManualWorkspaceRecipeSwitch;
 import com.lhy.wcwt.compat.WcwtRecipeSearchKeyResolver;
 import com.lhy.wcwt.compat.WcwtRecipeViewerBookmarkKeys;
@@ -194,7 +194,8 @@ public class WcwtEmiRecipeHandler implements EmiRecipeHandler<WirelessComprehens
         List<@Nullable GenericStack> inputs = collectEncodingInputs(priorityContext, recipe, widgets);
         List<@Nullable GenericStack> outputs = collectEncodingOutputs(recipe);
         if (mode == EncodingMode.PROCESSING) {
-            inputs = GtceuRecipeTransferExclusions.removeNonConsumableInputs(recipe, inputs);
+            inputs = GtceuRecipeInputs.forPattern(recipe, inputs, () -> recipe.getCatalysts().stream()
+                    .map(catalyst -> toGenericStack(priorityContext, catalyst)).toList());
         }
         if (inputs.stream().allMatch(Objects::isNull) && outputs.stream().allMatch(Objects::isNull)) {
             return false;
