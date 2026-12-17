@@ -8,6 +8,7 @@ import com.lhy.wcwt.client.gui.WcwtTextRendering;
 import com.lhy.wcwt.client.gui.WcwtTextureBatch;
 import com.lhy.wcwt.compat.JecSearchCompat;
 import com.lhy.wcwt.compat.neoeco.NeoEcoDriveCompat;
+import com.lhy.wcwt.drive.DriveHost.CellStats;
 import com.lhy.wcwt.network.DriveListPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 /** The scrolling list of the drive panel: one card per drive with its cells and usage bars. */
@@ -95,9 +97,13 @@ final class DriveCardList {
     // ───────────────────────────── data ─────────────────────────────
 
     void setDrives(List<DriveListPacket.Drive> drives, String filter) {
+        // Most drives are the same as before.
+        var known = new IdentityHashMap<DriveListPacket.Drive, Card>();
+        all.forEach(card -> known.put(card.drive(), card));
         var cards = new ArrayList<Card>(drives.size());
         for (var drive : drives) {
-            cards.add(createCard(drive));
+            var card = known.get(drive);
+            cards.add(card != null ? card : createCard(drive));
         }
         cards.sort(Comparator.<Card>comparingInt(card -> card.drive().priority()).reversed()
                 .thenComparingLong(Card::pos));
@@ -129,18 +135,15 @@ final class DriveCardList {
         boolean infinite = false;
         for (int slot = 0; slot < stacks.length; slot++) {
             var cell = cells.get(slot);
-            if (cell.isEmpty()) {
-                stacks[slot] = ItemStack.EMPTY;
-                continue;
-            }
-            stacks[slot] = !cell.stack().isEmpty() ? cell.stack() : new ItemStack(cell.item());
-            if (!stacks[slot].isEmpty()) {
-                search.append(' ').append(stacks[slot].getHoverName().getString());
-                usedBytes += cell.usedBytes();
-                totalBytes += cell.totalBytes();
-                usedTypes += cell.usedTypes();
-                totalTypes += cell.totalTypes();
-                infinite |= cell.infiniteFull();
+            stacks[slot] = cell.stack();
+            if (!cell.isEmpty()) {
+                var stats = cell.stats();
+                search.append(' ').append(cell.stack().getHoverName().getString());
+                usedBytes += stats.usedBytes();
+                totalBytes += stats.totalBytes();
+                usedTypes += stats.usedTypes();
+                totalTypes += stats.totalTypes();
+                infinite |= stats.infiniteFull();
             }
         }
         int rows = Math.max(1, (stacks.length + COLUMNS - 1) / COLUMNS);
@@ -281,7 +284,7 @@ final class DriveCardList {
         g.pose().pushPose();
         g.pose().translate(0, 0, 200);
         g.drawManaged(() -> forEachCell(x, (card, slot, cellX, cellY) -> renderCellUsage(g, cellX, cellY,
-                card.cell(slot))));
+                card.cell(slot).stats())));
         g.pose().popPose();
         renderHeaders(g, x, hit, isLight(textColor) ? 0xFFE0E0E6 : 0xFF303038);
     }
@@ -445,7 +448,7 @@ final class DriveCardList {
     }
 
     /** Two thin usage bars inside the bottom edge of the slot. */
-    private static void renderCellUsage(GuiGraphics g, int slotX, int slotY, DriveListPacket.Cell cell) {
+    private static void renderCellUsage(GuiGraphics g, int slotX, int slotY, CellStats cell) {
         int width = 14;
         int x = slotX + 1;
         int y = slotY + 14;

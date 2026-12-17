@@ -8,6 +8,8 @@
 2. Optimized: The terminal draws the items and amounts of the network slots together, which more than halves the draw calls of the terminal.
 3. Optimized: The drive panel draws its list layer by layer and reads the state of each storage cell once per tick instead of several times per frame.
 4. Fixed: Inventory Profiles Next no longer takes most of the render time of the terminal.
+5. Optimized: The drive panel only sends the storage cells that changed instead of the contents of all drives.
+6. Fixed: Drives can no longer be operated through the terminal without an installed Drive Card.
 
 ### 中文
 
@@ -15,6 +17,8 @@
 2. 优化：网络物品区合批绘制，绘制调用减少一半以上。
 3. 优化：驱动器面板分层合批绘制，存储元件状态每刻只读取一次。
 4. 修复：安装 Inventory Profiles Next 时终端帧耗时大幅升高。
+5. 优化：驱动器面板只同步有变化的存储元件，不再重发全部驱动器内容。
+6. 修复：未安装驱动器卡时仍可通过终端操作驱动器。
 
 ## v1.4.1
 

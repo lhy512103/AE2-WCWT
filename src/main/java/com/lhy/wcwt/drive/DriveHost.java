@@ -1,4 +1,4 @@
-package com.lhy.wcwt.helpers;
+package com.lhy.wcwt.drive;
 
 import appeng.api.storage.cells.CellState;
 import appeng.api.storage.cells.ICellWorkbenchItem;
@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * Abstraction over a storage drive host on an AE2 grid (vanilla AE2 {@code DriveBlockEntity} or
  * optional Neo ECO AE {@code ECOStorageSystemBlockEntity}).
  */
-public interface WcwtDriveHost {
+public interface DriveHost {
     @FunctionalInterface
     interface CellEdit {
         boolean apply(ItemStack stack, ICellWorkbenchItem cwi);
@@ -49,7 +49,7 @@ public interface WcwtDriveHost {
         return false;
     }
 
-    /** Flushes deferred cell persistence and returns a live/copy ItemStack for the given global slot. */
+    /** The cell in the slot, with its current contents. Must not be modified. */
     ItemStack getCellStack(int slot);
 
     CellState getCellState(int slot);

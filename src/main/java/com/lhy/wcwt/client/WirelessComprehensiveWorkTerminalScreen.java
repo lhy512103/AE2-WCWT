@@ -310,7 +310,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     private ResonatingLightningPatternCodingPanel resonatingLightningPatternCodingPanel;
     private com.lhy.wcwt.client.gui.panels.DrivePanel drivePanel;
     /** Last drive data from the server, kept so a re-init (resize, returning from a sub screen) needs no re-sync. */
-    private @Nullable List<com.lhy.wcwt.network.DriveListPacket.Drive> lastDriveList;
+    private List<com.lhy.wcwt.network.DriveListPacket.Drive> lastDriveList = List.of();
     private @Nullable com.lhy.wcwt.network.DriveCellDetailPacket lastDriveDetail;
 
     // 滚动升级槽面板（当前恢复为 WTLib 原版实现）
@@ -1816,9 +1816,7 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         drivePanel.setOnCloseAction(this::closeExtendedUIFromPanel);
         drivePanel.init();
         drivePanel.setPosition(guiRight - 1, guiBottom - drivePanel.getBounds().getHeight() - 1);
-        if (lastDriveList != null) {
-            drivePanel.setDrives(lastDriveList);
-        }
+        drivePanel.setDrives(lastDriveList);
         if (lastDriveDetail != null) {
             drivePanel.setDetail(lastDriveDetail);
         }
@@ -3224,7 +3222,11 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
         return resolved;
     }
 
-    public void updateDriveList(List<com.lhy.wcwt.network.DriveListPacket.Drive> drives) {
+    public void updateDriveList(com.lhy.wcwt.network.DriveListPacket packet) {
+        setDriveList(packet.applyTo(lastDriveList));
+    }
+
+    private void setDriveList(List<com.lhy.wcwt.network.DriveListPacket.Drive> drives) {
         lastDriveList = drives;
         if (drivePanel != null) {
             drivePanel.setDrives(drives);
@@ -3239,21 +3241,9 @@ public class WirelessComprehensiveWorkTerminalScreen extends CraftingTermScreen<
     }
 
     private void openDrivePriority(long pos, int priority) {
-        switchToScreen(new com.lhy.wcwt.client.gui.WcwtDrivePrioritySubScreen(this, pos, priority, value -> {
-            if (lastDriveList != null) {
-                var updated = new ArrayList<com.lhy.wcwt.network.DriveListPacket.Drive>(lastDriveList.size());
-                for (var drive : lastDriveList) {
-                    if (drive.pos() == pos) {
-                        updated.add(new com.lhy.wcwt.network.DriveListPacket.Drive(
-                                drive.pos(), drive.name(), drive.dimension(), value,
-                                drive.ecoDrive(), drive.blockIcon(), drive.cells()));
-                    } else {
-                        updated.add(drive);
-                    }
-                }
-                updateDriveList(updated);
-            }
-        }));
+        switchToScreen(new com.lhy.wcwt.client.gui.WcwtDrivePrioritySubScreen(this, pos, priority, value ->
+                setDriveList(lastDriveList.stream()
+                        .map(drive -> drive.pos() == pos ? drive.withPriority(value) : drive).toList())));
     }
 
     public void updatePatternProviders(List<PatternProviderListPacket.Entry> entries, String resolvedSearchText) {

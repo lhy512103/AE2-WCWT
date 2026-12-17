@@ -275,7 +275,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
      * 样板管理区不是实时容器，而是服务端构建的供应器快照。
      * 打开界面期间定期推送一次，避免只能重开终端才能看到外部变化。
      */
-    private final com.lhy.wcwt.helpers.WcwtDriveSession driveSession = new com.lhy.wcwt.helpers.WcwtDriveSession();
+    private final com.lhy.wcwt.drive.DriveSession driveSession = new com.lhy.wcwt.drive.DriveSession();
     private int patternProviderSyncCooldown;
     private long patternProviderSyncSubscriptionUntilTick;
     private long lastPatternProviderRequestTick = Long.MIN_VALUE;
@@ -2352,7 +2352,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     /** Server: one drive panel action; the session validates drive and slot against this grid. */
     public void handleDriveAction(ServerPlayer player, com.lhy.wcwt.network.DriveActionPacket packet) {
-        if (menuHost == null || menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.DRIVE) {
+        if (!isDrivePanelOpen()) {
             return;
         }
         driveSession.handle(player, this, getMenuGrid(), packet);
@@ -2363,7 +2363,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
     /** Server: batch-import JEI/EMI bookmarks into the currently selected drive cell's config inventory. */
     public void handleDriveImportBookmarks(ServerPlayer player,
                                            com.lhy.wcwt.network.DriveImportBookmarksPacket packet) {
-        if (menuHost == null || menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.DRIVE) {
+        if (!isDrivePanelOpen()) {
             return;
         }
         driveSession.importBookmarks(player, getMenuGrid(), packet);
@@ -2373,7 +2373,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
 
     /** Server: records the client's currently visible/filtered drive order for Shift-click cell insertion. */
     public void handleDriveVisibleOrder(com.lhy.wcwt.network.DriveVisibleOrderPacket packet) {
-        if (menuHost == null || menuHost.getCurrentExtendedUI() != IExtendedUIHost.ExtendedUIType.DRIVE) {
+        if (!isDrivePanelOpen()) {
             return;
         }
         driveSession.setVisibleDriveOrder(packet.positions());
@@ -3614,8 +3614,7 @@ public class WirelessComprehensiveWorkTerminalMenu extends CraftingTermMenu impl
                     }
                 }
 
-                if (fromPlayerInventory && menuHost != null
-                        && menuHost.getCurrentExtendedUI() == IExtendedUIHost.ExtendedUIType.DRIVE) {
+                if (fromPlayerInventory && isDrivePanelOpen()) {
                     ItemStack original = sourceStack.copy();
                     if (driveSession.tryQuickInsertCell(getMenuGrid(), sourceStack)) {
                         finishPriorityQuickMove(player, sourceSlot, sourceStack);

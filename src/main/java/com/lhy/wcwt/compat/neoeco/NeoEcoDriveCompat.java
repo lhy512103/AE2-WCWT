@@ -9,8 +9,8 @@ import cn.dancingsnow.neoecoae.api.storage.IECOCellWorkbenchDrive;
 import cn.dancingsnow.neoecoae.api.storage.IECOConfigurableCellHost;
 import cn.dancingsnow.neoecoae.api.storage.IECOStorageCell;
 import cn.dancingsnow.neoecoae.api.storage.IECOStoragePriorityHost;
-import com.lhy.wcwt.helpers.WcwtDriveHost;
-import com.lhy.wcwt.helpers.WcwtDriveSession;
+import com.lhy.wcwt.drive.DriveHost;
+import com.lhy.wcwt.drive.DriveHosts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,7 +40,7 @@ public final class NeoEcoDriveCompat {
         return ModList.get().isLoaded(MOD_ID);
     }
 
-    public static void collectHosts(IGrid grid, List<WcwtDriveHost> out, Set<Long> seenPositions) {
+    public static void collectHosts(IGrid grid, List<DriveHost> out, Set<Long> seenPositions) {
         if (!isLoaded()) {
             return;
         }
@@ -48,7 +48,7 @@ public final class NeoEcoDriveCompat {
     }
 
     @Nullable
-    public static WcwtDriveHost findHost(IGrid grid, long pos) {
+    public static DriveHost findHost(IGrid grid, long pos) {
         if (!isLoaded()) {
             return null;
         }
@@ -59,7 +59,7 @@ public final class NeoEcoDriveCompat {
         private Impl() {
         }
 
-        private static void collectHosts(IGrid grid, List<WcwtDriveHost> out, Set<Long> seenPositions) {
+        private static void collectHosts(IGrid grid, List<DriveHost> out, Set<Long> seenPositions) {
             for (var machineClass : grid.getMachineClasses()) {
                 if (!IECOConfigurableCellHost.class.isAssignableFrom(machineClass)) {
                     continue;
@@ -76,7 +76,7 @@ public final class NeoEcoDriveCompat {
         }
 
         @Nullable
-        private static WcwtDriveHost findHost(IGrid grid, long pos) {
+        private static DriveHost findHost(IGrid grid, long pos) {
             for (var machineClass : grid.getMachineClasses()) {
                 if (!IECOConfigurableCellHost.class.isAssignableFrom(machineClass)) {
                     continue;
@@ -100,7 +100,7 @@ public final class NeoEcoDriveCompat {
         }
     }
 
-    private static final class EcoStorageHost implements WcwtDriveHost {
+    private static final class EcoStorageHost implements DriveHost {
         private final IECOConfigurableCellHost host;
         private final BlockEntity controller;
         private final List<? extends IECOCellWorkbenchDrive> drives;
@@ -228,7 +228,7 @@ public final class NeoEcoDriveCompat {
                 long usedTypes = Math.max(0L, inv.getStoredItemTypes());
                 long totalTypes = inv.hasInfiniteTypeCapacity() ? 0L : Math.max(0L, inv.getTotalItemTypes());
                 boolean infiniteFull = totalBytes == 0L
-                        && WcwtDriveSession.isInfiniteOrFullState(nonNullStack(drive.getCellStack()), inv.getStatus());
+                        && DriveHosts.isInfiniteOrFullState(nonNullStack(drive.getCellStack()), inv.getStatus());
                 return new CellStats(usedBytes, totalBytes, usedTypes, totalTypes, infiniteFull);
             }
             ItemStack stack = nonNullStack(drive.getCellStack());
@@ -237,7 +237,7 @@ public final class NeoEcoDriveCompat {
             }
             // A drive holding an installed cell without a local cell inventory (e.g. infinite-mode member) renders full.
             boolean lockedInfinite = !drive.canExtractCell()
-                    || WcwtDriveSession.isInfiniteOrFullState(stack, getCellState(slot));
+                    || DriveHosts.isInfiniteOrFullState(stack, getCellState(slot));
             return new CellStats(0, 0, 0, 0, lockedInfinite);
         }
 
@@ -332,7 +332,7 @@ public final class NeoEcoDriveCompat {
                 inv.persist();
             }
             ItemStack current = nonNullStack(drive.getCellStack());
-            if (!WcwtDriveSession.isWorkbenchEditable(current)
+            if (!DriveHosts.isWorkbenchEditable(current)
                     || !(current.getItem() instanceof ICellWorkbenchItem cwi)) {
                 return false;
             }

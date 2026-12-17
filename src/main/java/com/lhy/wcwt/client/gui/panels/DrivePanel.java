@@ -15,6 +15,7 @@ import appeng.items.storage.StorageCellTooltipComponent;
 import com.lhy.wcwt.client.gui.WcwtTextRendering;
 import com.lhy.wcwt.compat.jei.WcwtJeiBookmarkKeys;
 import com.lhy.wcwt.compat.neoeco.NeoEcoDriveCompat;
+import com.lhy.wcwt.drive.DriveHost.CellStats;
 import com.lhy.wcwt.network.DriveActionPacket;
 import com.lhy.wcwt.network.DriveCellDetailPacket;
 import com.lhy.wcwt.network.DriveImportBookmarksPacket;
@@ -485,59 +486,46 @@ public class DrivePanel extends ExtendedUIPanel implements ITooltip {
         if (hoveredCell == null) {
             return false;
         }
-        if (hoveredCell.hasFullStack()) {
-            var lines = new ArrayList<>(Screen.getTooltipFromItem(mc, hoveredCellStack));
-            if (hoveredCell.editable()) {
-                lines.add(Component.translatable("gui.wcwt.drive.cell_hint").withStyle(ChatFormatting.DARK_GRAY));
+        var lines = new ArrayList<>(Screen.getTooltipFromItem(mc, hoveredCellStack));
+        var image = hoveredCellStack.getTooltipImage();
+        var summary = hoveredCell.summary();
+        if (summary != null) {
+            addCellStats(lines, hoveredCell.stats(), summary);
+            if (!summary.upgrades().isEmpty() || !summary.contents().isEmpty()) {
+                image = Optional.of(new StorageCellTooltipComponent(summary.upgrades(), summary.contents(),
+                        summary.hasMoreContent(), true));
             }
-            g.renderTooltip(mc.font, lines, hoveredCellStack.getTooltipImage(), hoveredCellStack, mouseX, mouseY);
-            return true;
-        }
-        // Compact fallback when a huge network exceeded the stack serialization budget.
-        var rawLines = Screen.getTooltipFromItem(mc, hoveredCellStack);
-        var lines = new ArrayList<Component>(rawLines.size() + 4);
-        String zeroBytesText = hoveredCell.totalBytes() > 0
-                ? Tooltips.bytesUsed(0, hoveredCell.totalBytes()).getString()
-                : "";
-        String zeroTypesText = hoveredCell.totalTypes() > 0
-                ? Tooltips.typesUsed(0, hoveredCell.totalTypes()).getString()
-                : "";
-        int insertIndex = -1;
-        for (var line : rawLines) {
-            String s = line.getString();
-            if ((!zeroBytesText.isEmpty() && s.equals(zeroBytesText))
-                    || (!zeroTypesText.isEmpty() && s.equals(zeroTypesText))) {
-                if (insertIndex < 0) {
-                    insertIndex = lines.size();
-                }
-                continue;
-            }
-            lines.add(line);
-        }
-        var cellStats = new ArrayList<Component>();
-        if (hoveredCell.totalBytes() > 0) {
-            cellStats.add(Tooltips.bytesUsed(hoveredCell.usedBytes(), hoveredCell.totalBytes()));
-            cellStats.add(Tooltips.typesUsed(hoveredCell.usedTypes(), hoveredCell.totalTypes()));
-        }
-        if (hoveredCell.preformatted()) {
-            var mode = (hoveredCell.whitelist() ? GuiText.Included : GuiText.Excluded).text();
-            var match = (hoveredCell.fuzzy() ? GuiText.Fuzzy : GuiText.Precise).text();
-            cellStats.add(GuiText.Partitioned.withSuffix(" - ").append(mode).append(" ").append(match));
-        }
-        if (!cellStats.isEmpty()) {
-            int at = insertIndex >= 0 ? insertIndex : Math.min(1, lines.size());
-            lines.addAll(at, cellStats);
         }
         if (hoveredCell.editable()) {
             lines.add(Component.translatable("gui.wcwt.drive.cell_hint").withStyle(ChatFormatting.DARK_GRAY));
         }
-        Optional<TooltipComponent> image = (!hoveredCell.upgrades().isEmpty()
-                || !hoveredCell.contentPreview().isEmpty())
-                ? Optional.of(new StorageCellTooltipComponent(
-                        hoveredCell.upgrades(), hoveredCell.contentPreview(), hoveredCell.hasMoreContent(), true))
-                : hoveredCellStack.getTooltipImage();
         g.renderTooltip(mc.font, lines, image, hoveredCellStack, mouseX, mouseY);
         return true;
+    }
+
+    /** The stack of a summarized cell looks empty, so its own usage lines are replaced. */
+    private static void addCellStats(List<Component> lines, CellStats stats, DriveListPacket.CellSummary summary) {
+        var usage = new ArrayList<Component>();
+        int at = Math.min(1, lines.size());
+        if (stats.totalBytes() > 0) {
+            var emptyBytes = Tooltips.bytesUsed(0, stats.totalBytes()).getString();
+            var emptyTypes = Tooltips.typesUsed(0, stats.totalTypes()).getString();
+            for (int i = lines.size() - 1; i >= 0; i--) {
+                var line = lines.get(i).getString();
+                if (line.equals(emptyBytes) || line.equals(emptyTypes)) {
+                    lines.remove(i);
+                    at = i;
+                }
+            }
+            usage.add(Tooltips.bytesUsed(stats.usedBytes(), stats.totalBytes()));
+            usage.add(Tooltips.typesUsed(stats.usedTypes(), stats.totalTypes()));
+        }
+        if (summary.preformatted()) {
+            var mode = (summary.whitelist() ? GuiText.Included : GuiText.Excluded).text();
+            var match = (summary.fuzzy() ? GuiText.Fuzzy : GuiText.Precise).text();
+            usage.add(GuiText.Partitioned.withSuffix(" - ").append(mode).append(" ").append(match));
+        }
+        lines.addAll(at, usage);
     }
 
     private void renderDrawer(GuiGraphics g, int mouseX, int mouseY, int textColor) {
